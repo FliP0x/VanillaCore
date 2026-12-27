@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="pictures/logo.png" alt="VanillaCore logo: a cube with a glowing core and a vanilla flower" width="240">
+
 # VanillaCore
 
 **Everything for a good survival server, in one simple program.**
