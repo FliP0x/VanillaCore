@@ -1,0 +1,24 @@
+VanillaCore licence
+Copyright (c) 2026 FliP0x
+
+This licence covers the VanillaCore server and the VanillaSuite mod ("the software").
+
+You may
+- use the software free of charge, for private and public servers
+- share it with others free of charge, as long as it is complete and unchanged
+  and this file stays with it
+
+You may not
+- change the software, or share changed versions of it
+- sell the software itself
+- say that you made it
+
+The software is provided as it is, without any warranty. The author is not liable
+for any damage or lost data that comes from using it. Keep backups.
+
+Parts made by others keep their own licences, which are in LICENSES-OTHERS.txt.
+Nothing here limits the rights those licences or the law give you.
+
+VanillaCore is not an official Minecraft product. It is not approved by or
+associated with Mojang or Microsoft. Minecraft's own EULA applies to Minecraft
+and to the data that the setup makes from it: https://aka.ms/MinecraftEULA

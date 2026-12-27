@@ -1,97 +1,116 @@
+<div align="center">
+
 # VanillaCore
 
-A Minecraft: Java Edition server written from scratch in Rust, for Minecraft **26.3**. It aims to play exactly like the original server, but with much less work for the computer.
+**Everything for a good survival server, in one simple program.**
 
-> **Status: early development, no download yet.** The first release is being prepared. Until then, this page shows what the project is and how far it has come.
+A fast Minecraft: Java Edition server, written from scratch in Rust, with land claims, homes, shops, maps and backups already built in.
 
-## Goals
+![Minecraft 26.3](https://img.shields.io/badge/Minecraft-26.3-3FB8AF?style=for-the-badge)
+![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-242A33?style=for-the-badge)
+![Early version](https://img.shields.io/badge/status-early%20version-F5A623?style=for-the-badge)
 
-1. **Plays like Vanilla.** Redstone, farms and mobs should behave as on Mojang's server, including the quirks that contraptions depend on.
-2. **Fast.** Areas of the world that don't touch each other run at the same time on different processor cores. If the server can't keep up, the whole world slows down together instead of getting out of step.
-3. **Ready for playing with friends.** Land claims, parties, homes, shops, backups and more are built in, and each can be switched off.
+### [⬇️ Download](https://github.com/FliP0x/VanillaCore/releases) · [🐞 Report a problem](https://github.com/FliP0x/VanillaCore/issues)
 
-It is not a version of Paper, Spigot or Fabric. **Plugins, server mods and data packs do not work.**
+<img src="pictures/map.jpg" alt="The world map of VanillaSuite with a village and a claimed area" width="850">
 
-## What works
+</div>
 
-**The game**
+## 💡 Why VanillaCore?
 
-- Overworld, Nether and End with their structures
-- Building, redstone, pistons, fluids, hoppers and other machines
-- Mobs and their behaviour, breeding, villagers and trading, raids and bosses
-- Crafting, enchanting, brewing, combat, elytra and vehicles
-- Advancements and most commands
+A good survival server usually means a server program, a long list of plugins or mods, a config file for each, and hoping that all of them still fit together after the next update.
 
-"Works" means built and tested, not flawless. Many situations are played on this server and Mojang's side by side and compared, but far from all. Differences are bugs, so please report them.
+VanillaCore should make that simple: **unpack it, start it, play with your friends.** What a survival server needs is already inside, works together, and is changed in one menu in the game.
 
-**Built-in extras**
+- 🟢 **Easy.** One folder and one double-click. No plugins to collect, no config files to learn.
+- 🌱 **Still Vanilla.** The game should play like the original, down to redstone, farms and mobs. Every extra can be switched off.
+- ⚡ **Fast.** It uses many processor cores and little memory, so it doesn't need an expensive computer.
+
+## ✨ What's inside
 
 | | |
 |---|---|
-| Land | Claims, trust for single players, parties, party chat |
-| Travel | `/home`, `/spawn`, `/back`, `/tpa`, waystones |
-| Trade | Safe trading between players, shops in chests |
-| Comfort | Tree felling, vein mining, harvesting with a right-click, double doors, sitting, graves (off at first) |
-| Running a server | Settings inside the game (`/dashboard`), backups that store only changes, block history with `/undo`, lag protection, daily restart, messages to Discord |
+| 🏡 **Land** | Claim land on the map, trust single players, start a party with its own chat |
+| 🧭 **Travel** | `/home`, `/spawn`, `/back`, `/tpa`, and waystones |
+| 💰 **Trade** | Safe trading between players, and shops in ordinary chests |
+| 🪓 **Comfort** | Tree felling, vein mining, harvesting with a click, double doors, sitting, graves |
+| 🛡️ **Safety** | Automatic backups that store only what changed, and a block history with `/undo` |
+| 🎛️ **Running it** | All settings in `/dashboard`, lag protection, daily restart, messages to Discord |
 
-**VanillaSuite, the client mod**
+### VanillaSuite, the mod for players
 
-One Fabric mod with a minimap, world map, claiming on the map, sorting, chest search, recipes, zoom and more. Every part can be switched off. Its maps also work on other servers.
+One Fabric mod with a minimap, world map, markers, sorting, chest search, recipes, zoom and more. Every part can be switched off, and the maps also work on other servers.
 
-## What doesn't work yet
+<div align="center">
+<img src="pictures/minimap.jpg" alt="Minimap with claimed land" width="420">
+<img src="pictures/recipes.jpg" alt="Recipe browser" width="420">
+</div>
 
-- **Joining with a Microsoft account.** Accounts are not checked with Mojang. When a server is open to other computers, players join with an invite and a password instead, and that **needs VanillaSuite**. An unmodified game can only join a server on the same computer.
-- **Some commands**, among them `/scoreboard`, `/team`, `/worldborder`, `/bossbar`, `/function`, `/schedule`, `/particle`, `/forceload`, `/whitelist`, `/tick freeze` and `/tick rate`. A few others lack rare options.
-- **Some mob details**, for example how happy ghasts follow players and how rabbits hop.
-- **One very busy area** still depends mostly on a single core, because its mobs act one after the other.
-- **Other Minecraft versions.** Only 26.3 can join.
+## 🚀 Getting started
 
-**Not tested yet**
+1. **[Download](https://github.com/FliP0x/VanillaCore/releases)** the zip and unpack it.
+2. Double-click **`start.bat`**. The first time, it gets the game data from Mojang, which takes a few minutes.
+3. Join **`localhost`** with Minecraft 26.3.
 
-- Linux. Only Windows is used so far.
-- Playing over the internet, and more than one real player at a time. Larger groups have only been simulated.
-- Moving worlds from or to another server. VanillaCore stores worlds in Vanilla's file format, with extra data of its own.
+**With friends:** use `start-for-friends.bat` instead, and send each player an invite. They need [Fabric](https://fabricmc.net/use/), [Fabric API](https://modrinth.com/mod/fabric-api) and VanillaSuite, which is in the folder `client`. `README.txt` in the download explains every step.
 
-**Known problem:** in overnight stress tests the server crashed or froze three times. The cause is not proven. The test computer has reported processor errors, so it may be the hardware, but it could also be a bug. **Keep backups, and don't use this for a world you can't afford to lose.**
+> [!NOTE]
+> Windows may warn you about an unknown program, because VanillaCore isn't signed. Only download it from this page.
 
-## Speed
+## 📊 Speed and memory
 
-Average time per game tick in milliseconds. Lower is better, and above 50 the game runs slower than it should.
+Milliseconds per game tick. Lower is better; above 50, the game slows down.
 
-| Scene | VanillaCore | Fabric | Paper |
-|---|---:|---:|---:|
-| 100 players in 20 places | **25.2** | 83.7 | 78.4 |
-| 100 players in one place | **2.3** | 8.3 | 6.9 |
-| 1,200 mobs in tight pens | **10.9** | 22.6 | 23.3 |
-| 3,000 item stacks on the ground | **3.8** | 7.5 | 3.8 |
-| 600 pairs of hoppers, 200 redstone clocks | **7.0** | 10.4 | 13.3 |
-| 20 players flying over new land | **11.0** | 16.7 | 26.1 |
+| Scene | VanillaCore | Fabric | Paper | VanillaCore's memory |
+|---|---:|---:|---:|---:|
+| 100 players in 20 places | **25.2** | 83.7 | 78.4 | 282 MB |
+| 100 players in one place | **2.3** | 8.3 | 6.9 | 87 MB |
+| 1,200 mobs in tight pens | **10.9** | 22.6 | 23.3 | 62 MB |
+| 3,000 item stacks on the ground | **3.8** | 7.5 | 3.8 | 53 MB |
+| 600 hopper pairs, 200 redstone clocks | **7.0** | 10.4 | 13.3 | 44 MB |
+| 20 players flying over new land | **11.0** | 16.7 | 26.1 | 869 MB |
 
-Please read these with care:
+Fabric and Paper were given a fixed 6 GB each and used about 6.7 GB in total. They can run with less, so that is not what they need at least.
 
-- They are our own measurements, with simulated players, on one computer (Ryzen 9 5900X, 12 threads for the server), in December 2026.
-- VanillaCore was still being changed, so newer versions may be faster or slower.
+<details>
+<summary>How this was measured</summary>
+
+- Our own test with simulated players on one computer (Ryzen 9 5900X, 12 threads for the server), December 2026, on a development version shortly before the first release.
 - Fabric ran with performance mods, some of them alpha versions for 26.3. It can probably do better.
 - Paper changes some game rules on purpose to save time.
-- VanillaCore does not yet do everything the others do.
+- VanillaCore does not do everything yet that the others do.
+</details>
 
-## Reporting a problem
+## 🚧 What doesn't work yet
 
-Open an issue and tell us:
+VanillaCore is young. The Overworld, Nether, End, mobs, redstone, trading, raids, bosses and advancements are all there, but you will find mistakes. **Please keep backups.**
 
-1. What you did, what happened, and what Vanilla does instead
-2. The version, from `/version` or the first line of the log
-3. The part of `logs/latest.log` around that time
-4. For crashes: your processor and Windows version
+- **Joining from another computer needs an invite and VanillaSuite.** Microsoft accounts are not checked yet.
+- **No plugins, server mods or data packs.**
+- **Some commands are missing**, such as `/scoreboard`, `/team`, `/worldborder`, `/function` and `/whitelist`.
+- **Some mob details are missing**, for example how rabbits hop.
+- **Not tested yet:** Linux, larger groups of real players, and moving worlds from or to other servers.
 
-One problem per issue, please. **Check logs before posting:** they contain player names, places and chat. Never post `accounts.json`, `accounts.key`, an invite or your Discord webhook address. If you find a way to break into a server or to copy items, please don't describe it in a public issue. Open one that only asks for a private contact.
+Something behaves differently from Vanilla? That's a bug, so [tell us](https://github.com/FliP0x/VanillaCore/issues). Say what you did, what happened, and which version you have (`/version`). Logs can contain names, places and chat, so look through them before posting, and never post an invite, `accounts.json` or `accounts.key`.
 
-## Credits
+## ❤️ Credits
 
-- Claims and parties follow [Open Parties and Claims](https://github.com/thexaero/open-parties-and-claims) by Xaero (LGPL-3.0).
-- Java's exact arithmetic comes from [OpenJDK](https://github.com/openjdk/jdk25u), by Intel, Tencent, Oracle and contributors (GPL-2.0).
-- VanillaSuite runs on [Fabric](https://fabricmc.net) and [Mixin](https://github.com/SpongePowered/Mixin).
-- The server uses many open-source libraries. [THIRD_PARTY.md](THIRD_PARTY.md) names all of them, with their licences, and the projects that inspired us.
-- The project is developed with the help of AI (Claude).
+**Used in VanillaCore**
+- [Intel's math routines](https://android.googlesource.com/platform/bionic/+/refs/tags/android-7.0.0_r1/libm/x86_64/) from Android, for the same results as Java
+- Many open-source Rust libraries, among them [Tokio](https://tokio.rs), [Serde](https://serde.rs), [RustCrypto](https://github.com/RustCrypto), [rustls](https://github.com/rustls/rustls), [mimalloc](https://github.com/microsoft/mimalloc) and [zlib-rs](https://github.com/trifectatechfoundation/zlib-rs). All of them are listed in `LICENSES-OTHERS.txt` in the download.
 
-VanillaCore is not an official Minecraft product. It is not approved by or associated with Mojang or Microsoft. Minecraft is a trademark of Microsoft.
+**Used by VanillaSuite**
+- [Fabric](https://fabricmc.net) and [Mixin](https://github.com/SpongePowered/Mixin)
+
+**Inspired by**
+- [Open Parties and Claims](https://github.com/thexaero/open-parties-and-claims), Xaero's Minimap and Xaero's World Map, by Xaero
+- [AppleSkin](https://github.com/squeek502/AppleSkin) by squeek502, which also works with VanillaCore
+- Universal Shops, QuickShop, JEI, EMI, and OptiFine's zoom
+
+**Developed with** the help of AI (Claude).
+
+## 📄 Licence
+
+**Use it and share it for free, but don't change it.** You may run VanillaCore and VanillaSuite on private and public servers, and pass them on complete and unchanged. You may not modify them, sell them, or say that you made them. The full text is in [LICENSE.txt](LICENSE.txt).
+
+<div align="center"><sub>VanillaCore is not an official Minecraft product. It is not approved by or associated with Mojang or Microsoft.</sub></div>
