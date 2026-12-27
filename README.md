@@ -4,9 +4,9 @@
 
 # VanillaCore
 
-**Everything for a good survival server, in one simple program.**
+**Performance first. Everything for a good survival server, in one simple program.**
 
-A fast Minecraft: Java Edition server, written from scratch in Rust, with land claims, homes, shops, maps and backups already built in.
+A Minecraft: Java Edition server written from scratch in Rust. It uses all your processor cores and very little memory, and brings land claims, homes, shops, maps and backups along.
 
 <img src="pictures/badge-minecraft.svg" alt="Minecraft 26.3"> <img src="pictures/badge-windows.svg" alt="Windows 10 and 11"> <img src="pictures/badge-status.svg" alt="Early version">
 
@@ -18,13 +18,24 @@ A fast Minecraft: Java Edition server, written from scratch in Rust, with land c
 
 ## 💡 Why VanillaCore?
 
-A good survival server usually means a server program, a long list of plugins or mods, a config file for each, and hoping that all of them still fit together after the next update.
+A good survival server usually means a server program, a long list of plugins or mods, a config file for each, and an expensive computer to run it all. VanillaCore should make that simple: **unpack it, start it, play with your friends.**
 
-VanillaCore should make that simple: **unpack it, start it, play with your friends.** What a survival server needs is already inside, works together, and is changed in one menu in the game.
+### ⚡ Performance first
 
-- 🟢 **Easy.** One folder and one double-click. No plugins to collect, no config files to learn.
-- 🌱 **Still Vanilla.** The game should play like the original, down to redstone, farms and mobs. Every extra can be switched off.
-- ⚡ **Fast.** It uses many processor cores and little memory, so it doesn't need an expensive computer.
+Speed isn't an extra here. VanillaCore was designed around it from the first line.
+
+- **Made for many cores.** Parts of the world that don't touch each other run at the same time on different cores. Making new land, saving and other heavy work is spread over the cores, too. You decide how many the server may use.
+- **Little memory.** 282 MB with 100 simulated players in our test. No Java, and no gigabytes to set aside for it.
+- **Three times as fast** as Fabric and Paper in that same test. [See the numbers](#-speed-and-memory)
+- **Smooth when it gets busy.** If the server can't keep up, lag protection steps in, and the world slows down together instead of getting out of step.
+
+### 🟢 Easy to run
+
+One folder and one double-click. What a survival server needs is already inside, works together, and is changed in one menu in the game. No plugins to collect, no config files to learn.
+
+### 🌱 Still Vanilla
+
+The game should play like the original, down to redstone, farms and mobs. Every extra can be switched off.
 
 ## ✨ What's inside
 
@@ -89,6 +100,7 @@ VanillaCore is young. The Overworld, Nether, End, mobs, redstone, trading, raids
 - **No plugins, server mods or data packs.**
 - **Some commands are missing**, such as `/scoreboard`, `/team`, `/worldborder`, `/function` and `/whitelist`.
 - **Some mob details are missing**, for example how rabbits hop.
+- **One very crowded place** still depends mostly on a single core, because its mobs act one after the other.
 - **Not tested yet:** Linux, larger groups of real players, and moving worlds from or to other servers.
 
 Something behaves differently from Vanilla? That's a bug, so [tell us](https://github.com/FliP0x/VanillaCore/issues). Say what you did, what happened, and which version you have (`/version`). Logs can contain names, places and chat, so look through them before posting, and never post an invite, `accounts.json` or `accounts.key`.
