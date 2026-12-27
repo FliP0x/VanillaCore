@@ -8,9 +8,7 @@
 
 A fast Minecraft: Java Edition server, written from scratch in Rust, with land claims, homes, shops, maps and backups already built in.
 
-![Minecraft 26.3](https://img.shields.io/badge/Minecraft-26.3-3FB8AF?style=for-the-badge)
-![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-242A33?style=for-the-badge)
-![Early version](https://img.shields.io/badge/status-early%20version-F5A623?style=for-the-badge)
+<img src="pictures/badge-minecraft.svg" alt="Minecraft 26.3"> <img src="pictures/badge-windows.svg" alt="Windows 10 and 11"> <img src="pictures/badge-status.svg" alt="Early version">
 
 ### [⬇️ Download](https://github.com/FliP0x/VanillaCore/releases) · [🐞 Report a problem](https://github.com/FliP0x/VanillaCore/issues)
 
