@@ -10,7 +10,7 @@ A Minecraft: Java Edition server written from scratch in Rust. It uses all your 
 
 <img src="pictures/badge-minecraft.svg" alt="Minecraft 26.3"> <img src="pictures/badge-windows.svg" alt="Windows 10 and 11"> <img src="pictures/badge-status.svg" alt="Early version">
 
-### [⬇️ Download](https://github.com/FliP0x/VanillaCore/releases) · [🐞 Report a problem](https://github.com/FliP0x/VanillaCore/issues)
+### [⬇️ Download](https://github.com/FliP0x/VanillaCore/releases) · [📖 Guide](guide/README.md) · [🐞 Report a problem](https://github.com/FliP0x/VanillaCore/issues)
 
 <img src="pictures/map.jpg" alt="The world map of VanillaSuite with a village and a claimed area" width="850">
 
@@ -63,7 +63,9 @@ One Fabric mod with a minimap, world map, markers, sorting, chest search, recipe
 2. Double-click **`start.bat`**. The first time, it gets the game data from Mojang, which takes a few minutes.
 3. Join **`localhost`** with Minecraft 26.3.
 
-**With friends:** use `start-for-friends.bat` instead, and send each player an invite. They need [Fabric](https://fabricmc.net/use/), [Fabric API](https://modrinth.com/mod/fabric-api) and VanillaSuite, which is in the folder `client`. `README.txt` in the download explains every step.
+**With friends:** use `start-for-friends.bat` instead, and send each player an invite. They need [Fabric](https://fabricmc.net/use/), [Fabric API](https://modrinth.com/mod/fabric-api) and VanillaSuite, which is in the folder `client`. [Play with friends](guide/friends.md) explains every step.
+
+**Everything else**, from claiming land to undoing griefing, is in the **[guide](guide/README.md)**.
 
 > [!NOTE]
 > Windows may warn you about an unknown program, because VanillaCore isn't signed. Only download it from this page.
@@ -103,7 +105,7 @@ VanillaCore is young. The Overworld, Nether, End, mobs, redstone, trading, raids
 - **One very crowded place** still depends mostly on a single core, because its mobs act one after the other.
 - **Not tested yet:** Linux, larger groups of real players, and moving worlds from or to other servers.
 
-Something behaves differently from Vanilla? That's a bug, so [tell us](https://github.com/FliP0x/VanillaCore/issues). Say what you did, what happened, and which version you have (`/version`). Logs can contain names, places and chat, so look through them before posting, and never post an invite, `accounts.json` or `accounts.key`.
+Something behaves differently from Vanilla? That's a bug, so [tell us](https://github.com/FliP0x/VanillaCore/issues). Say what you did, what happened, and which version you have (the first line in the server window). Logs can contain names, places and chat, so look through them before posting, and never post an invite, `accounts.json` or `accounts.key`.
 
 ## ❤️ Credits
 
