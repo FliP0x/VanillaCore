@@ -1,28 +1,30 @@
 <div align="center">
 
-<img src="pictures/logo.png" alt="VanillaCore logo: a cube with a glowing core and a vanilla flower" width="240">
+<img src="pictures/banner.png" alt="Voxspire: a cut purple crystal, and the words Built to rise" width="850">
 
-# VanillaCore
+# Voxspire
 
 **Performance first. Everything for a good survival server, in one simple program.**
 
-A Minecraft: Java Edition server written from scratch in Rust. It uses all your processor cores and very little memory, and brings land claims, homes, shops, maps and backups along.
+A Minecraft: Java Edition server written from scratch in Rust, with public source code. It uses all your processor cores and very little memory, and brings land claims, homes, shops, maps and backups along.
 
 <img src="pictures/badge-minecraft.svg" alt="Minecraft 26.3"> <img src="pictures/badge-windows.svg" alt="Windows 10 and 11"> <img src="pictures/badge-status.svg" alt="Early version">
 
-### [⬇️ Download](https://github.com/FliP0x/VanillaCore/releases) · [📖 Guide](guide/README.md) · [🐞 Report a problem](https://github.com/FliP0x/VanillaCore/issues)
+### [⬇️ Download](https://github.com/FliP0x/Voxspire/releases) · [📖 Guide](guide/README.md) · [🐞 Report a problem](https://github.com/FliP0x/Voxspire/issues)
 
-<img src="pictures/map.jpg" alt="The world map of VanillaSuite with a village and a claimed area" width="850">
+<img src="pictures/map.jpg" alt="The world map of Voxspire Suite with a village and a claimed area" width="850">
 
 </div>
 
-## 💡 Why VanillaCore?
+> Voxspire was called **VanillaCore** until December 28, 2026.
 
-A good survival server usually means a server program, a long list of plugins or mods, a config file for each, and an expensive computer to run it all. VanillaCore should make that simple: **unpack it, start it, play with your friends.**
+## 💡 Why Voxspire?
+
+A good survival server usually means a server program, a long list of plugins or mods, a config file for each, and an expensive computer to run it all. Voxspire should make that simple: **unpack it, start it, play with your friends.**
 
 ### ⚡ Performance first
 
-Speed isn't an extra here. VanillaCore was designed around it from the first line.
+Speed isn't an extra here. Voxspire was designed around it from the first line.
 
 - **Made for many cores.** Parts of the world that don't touch each other run at the same time on different cores. Making new land, saving and other heavy work is spread over the cores, too. You decide how many the server may use.
 - **Little memory.** 282 MB with 100 simulated players in our test. No Java, and no gigabytes to set aside for it.
@@ -48,7 +50,7 @@ The game should play like the original, down to redstone, farms and mobs. Every 
 | 🛡️ **Safety** | Automatic backups that store only what changed, and a block history with `/undo` |
 | 🎛️ **Running it** | All settings in `/dashboard`, lag protection, daily restart, messages to Discord |
 
-### VanillaSuite, the mod for players
+### Voxspire Suite, the mod for players
 
 One Fabric mod with a minimap, world map, markers, sorting, chest search, recipes, zoom and more. Every part can be switched off, and the maps also work on other servers.
 
@@ -59,22 +61,22 @@ One Fabric mod with a minimap, world map, markers, sorting, chest search, recipe
 
 ## 🚀 Getting started
 
-1. **[Download](https://github.com/FliP0x/VanillaCore/releases)** the zip and unpack it.
+1. **[Download](https://github.com/FliP0x/Voxspire/releases)** the zip and unpack it.
 2. Double-click **`start.bat`**. The first time, it gets the game data from Mojang, which takes a few minutes.
 3. Join **`localhost`** with Minecraft 26.3.
 
-**With friends:** use `start-for-friends.bat` instead, and send each player an invite. They need [Fabric](https://fabricmc.net/use/), [Fabric API](https://modrinth.com/mod/fabric-api) and VanillaSuite, which is in the folder `client`. [Play with friends](guide/friends.md) explains every step.
+**With friends:** use `start-for-friends.bat` instead, and send each player an invite. They need [Fabric](https://fabricmc.net/use/), [Fabric API](https://modrinth.com/mod/fabric-api) and Voxspire Suite, which is in the folder `client`. [Play with friends](guide/friends.md) explains every step.
 
 **Everything else**, from claiming land to undoing griefing, is in the **[guide](guide/README.md)**.
 
 > [!NOTE]
-> Windows may warn you about an unknown program, because VanillaCore isn't signed. Only download it from this page.
+> Windows may warn you about an unknown program, because Voxspire isn't signed. Only download it from this page.
 
 ## 📊 Speed and memory
 
 Milliseconds per game tick. Lower is better; above 50, the game slows down.
 
-| Scene | VanillaCore | Fabric | Paper | VanillaCore's memory |
+| Scene | Voxspire | Fabric | Paper | Voxspire's memory |
 |---|---:|---:|---:|---:|
 | 100 players in 20 places | **25.2** | 83.7 | 78.4 | 282 MB |
 | 100 players in one place | **2.3** | 8.3 | 6.9 | 87 MB |
@@ -91,40 +93,42 @@ Fabric and Paper were given a fixed 6 GB each and used about 6.7 GB in total. Th
 - Our own test with simulated players on one computer (Ryzen 9 5900X, 12 threads for the server), December 2026, on a development version shortly before the first release.
 - Fabric ran with performance mods, some of them alpha versions for 26.3. It can probably do better.
 - Paper changes some game rules on purpose to save time.
-- VanillaCore does not do everything yet that the others do.
+- Voxspire does not do everything yet that the others do.
 </details>
 
 ## 🚧 What doesn't work yet
 
-VanillaCore is young. The Overworld, Nether, End, mobs, redstone, trading, raids, bosses and advancements are all there, but you will find mistakes. **Please keep backups.**
+Voxspire is young. The Overworld, Nether, End, mobs, redstone, trading, raids, bosses and advancements are all there, but you will find mistakes. **Please keep backups.**
 
-- **Joining from another computer needs an invite and VanillaSuite.** Microsoft accounts are not checked yet.
+- **Joining from another computer needs an invite and Voxspire Suite.** Microsoft accounts are not checked yet.
 - **No plugins, server mods or data packs.**
 - **Some commands are missing**, such as `/scoreboard`, `/team`, `/worldborder`, `/function` and `/whitelist`.
 - **Some mob details are missing**, for example how rabbits hop.
 - **One very crowded place** still depends mostly on a single core, because its mobs act one after the other.
 - **Not tested yet:** Linux, larger groups of real players, and moving worlds from or to other servers.
 
-Something behaves differently from Vanilla? That's a bug, so [tell us](https://github.com/FliP0x/VanillaCore/issues). Say what you did, what happened, and which version you have (the first line in the server window). Logs can contain names, places and chat, so look through them before posting, and never post an invite, `accounts.json` or `accounts.key`.
+Something behaves differently from Vanilla? That's a bug, so [tell us](https://github.com/FliP0x/Voxspire/issues). Say what you did, what happened, and which version you have (`/version`). Logs can contain names, places and chat, so look through them before posting, and never post an invite, `accounts.json` or `accounts.key`.
 
 ## ❤️ Credits
 
-**Used in VanillaCore**
+**Used in Voxspire**
 - [Intel's math routines](https://android.googlesource.com/platform/bionic/+/refs/tags/android-7.0.0_r1/libm/x86_64/) from Android, for the same results as Java
 - Many open-source Rust libraries, among them [Tokio](https://tokio.rs), [Serde](https://serde.rs), [RustCrypto](https://github.com/RustCrypto), [rustls](https://github.com/rustls/rustls), [mimalloc](https://github.com/microsoft/mimalloc) and [zlib-rs](https://github.com/trifectatechfoundation/zlib-rs). All of them are listed in `LICENSES-OTHERS.txt` in the download.
 
-**Used by VanillaSuite**
+**Used by Voxspire Suite**
 - [Fabric](https://fabricmc.net) and [Mixin](https://github.com/SpongePowered/Mixin)
 
 **Inspired by**
 - [Open Parties and Claims](https://github.com/thexaero/open-parties-and-claims), Xaero's Minimap and Xaero's World Map, by Xaero
-- [AppleSkin](https://github.com/squeek502/AppleSkin) by squeek502, which also works with VanillaCore
+- [AppleSkin](https://github.com/squeek502/AppleSkin) by squeek502, which also works with Voxspire
 - Universal Shops, QuickShop, JEI, EMI, and OptiFine's zoom
 
 **Developed with** the help of AI (Claude).
 
-## 📄 Licence
+## 📄 Source and licence
 
-**Use it and share it for free, but don't change it.** You may run VanillaCore and VanillaSuite on private and public servers, and pass them on complete and unchanged. You may not modify them, sell them, or say that you made them. The full text is in [LICENSE.txt](LICENSE.txt).
+The whole source code is here, so you can check what runs on your server, build it yourself, and [help to improve it](CONTRIBUTING.md).
 
-<div align="center"><sub>VanillaCore is not an official Minecraft product. It is not approved by or associated with Mojang or Microsoft.</sub></div>
+**Use it and share it for free, but don't publish changed versions.** You may run Voxspire and Voxspire Suite on private and public servers, and pass them on complete and unchanged. Changes are welcome as pull requests. You may not sell it, use its code in other projects, or say that you made it. This makes Voxspire source-available, not open source. The full text is in [LICENSE.txt](LICENSE.txt).
+
+<div align="center"><sub>Voxspire is not an official Minecraft product. It is not approved by or associated with Mojang or Microsoft.</sub></div>

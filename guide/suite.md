@@ -1,12 +1,12 @@
-# VanillaSuite
+# Voxspire Suite
 
 [← Guide](README.md)
 
-One Fabric mod for Minecraft 26.3 with everything players want on a VanillaCore server: minimap, world map, claims, parties, sorting, and joining with an invite. It needs Fabric API. It works on Windows, Linux and macOS.
+One Fabric mod for Minecraft 26.3 with everything players want on a Voxspire server: minimap, world map, claims, parties, sorting, and joining with an invite. It needs Fabric API. It works on Windows, Linux and macOS.
 
-**Install it:** put `vanillasuite.jar` and [Fabric API](https://modrinth.com/mod/fabric-api) into the `mods` folder of [Fabric](https://fabricmc.net/use/) for Minecraft 26.3.
+**Install it:** put `voxspire-suite.jar` and [Fabric API](https://modrinth.com/mod/fabric-api) into the `mods` folder of [Fabric](https://fabricmc.net/use/) for Minecraft 26.3.
 
-Every part has its own switch: **Options → VanillaSuite**, also from the title screen, or **Settings** on the world map.
+Every part has its own switch: **Options → Voxspire Suite**, also from the title screen, or **Settings** on the world map.
 
 ## Keys
 
@@ -30,17 +30,17 @@ You can change them under **Options → Controls**.
 - **K** sets a marker where you stand. Markers show on both maps and, with their distance, in the world. The places of your last three deaths are marked with a skull.
 - Right-click a chunk, or drag over several with the right button, to claim or free land and to keep it loaded.
 - Right-click a marker to edit or hide it, or to be guided there: an arrow shows the way and the distance until you arrive.
-- On VanillaCore servers the skull also shows how long your things will still lie there. The time stands still while nobody is near. Point at the skull on the world map to see what is left. Once you have picked up everything, the skull disappears.
+- On Voxspire servers the skull also shows how long your things will still lie there. The time stands still while nobody is near. Point at the skull on the world map to see what is left. Once you have picked up everything, the skull disappears.
 - Markers can be shared with the party, when they are made or later with a right-click. They show a ring and the name of whoever shared them. The one who shared a marker, moderators and the owner can remove it for everybody.
 - Nether portals you have been near are on the map. Point at one to see where it leads, or whether it would build a new portal; right-click it to look at the other side. On other servers only the calculated place is shown.
-- Operators can right-click any place, marker or player and teleport there. On VanillaCore servers this finds safe ground to stand on and does not stop the world while the land loads.
+- Operators can right-click any place, marker or player and teleport there. On Voxspire servers this finds safe ground to stand on and does not stop the world while the land loads.
 - **Lag** at the bottom of the world map colours the chunks that take the server's time, from green to red. Point at one to see how much and why. Only operators have this button.
 - The buttons at the bottom show another dimension, or caves at another height. In a dimension you are not in, you can look and teleport but not claim.
 - Members of your party show wherever they are in your dimension.
 - Players, monsters, animals and items can be shown or hidden one by one. Those above or below you are faint. Hold **Shift** to see their faces instead of dots; the settings can make that always or never.
 - Underground, the maps show the caves around your height. The Nether is always shown this way.
 
-The maps work on every server. Everything stays on your computer: in `vanillasuite` and `config/vanillasuite.json` in the game folder.
+The maps work on every server. Everything stays on your computer: in `voxspire` and `config/voxspire.json` in the game folder.
 
 ## Party and land
 
@@ -63,13 +63,13 @@ The commands `/oparties` and `/oclaims` do the same without the mod.
 
 **J** lists everything in the containers on your own claimed land, in all dimensions. Type part of a name, then click a line, or press Enter for everything in the list. The containers shine through walls and floors, with the number of things in each, and are dots on the maps. A container goes dark a few seconds after you have walked up to it, which you can switch off in the map settings. All of them go dark after a minute, or the time you set there.
 
-Things inside shulker boxes and bundles count too. Land of your party is not searched. This needs a VanillaCore server.
+Things inside shulker boxes and bundles count too. Land of your party is not searched. This needs a Voxspire server.
 
 ## Recipes, and crafting from chests
 
 **R** opens a list of all items, in a chest or crafting table for the item under the mouse. Click an item to see how to make it, right-click it for what it is used for, and see **Found** for where it comes from: loot, mobs, fishing and trades. Everything is read from the files of the game, so new versions bring their recipes along.
 
-On VanillaCore servers the same window crafts with what lies in the chests on your own land, 16 blocks around you:
+On Voxspire servers the same window crafts with what lies in the chests on your own land, 16 blocks around you:
 
 - Choose how often: 1, 16, 64, or a number of your own. Before you click, it shows what will be taken from you and from the chests, and what stays there. Your own things go first.
 - Recipes with three rows or columns need an open crafting table. The table itself works as always.
@@ -100,7 +100,7 @@ Each server decides which of these it offers.
 
 How it works is explained in [Play with friends](friends.md).
 
-- Your key lies outside the game folder, so a new profile or mod pack keeps it: `%APPDATA%\VanillaCore` on Windows, `~/.local/share/vanillacore` on Linux, and `VanillaCore` in Application Support on macOS. Nobody needs it but you.
+- Your key lies outside the game folder, so a new profile or mod pack keeps it: `%APPDATA%\Voxspire` on Windows, `~/.local/share/voxspire` on Linux, and `Voxspire` in Application Support on macOS. Nobody needs it but you.
 - A new computer or a forgotten password needs a new invite.
 
 ### What it protects against

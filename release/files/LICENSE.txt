@@ -1,0 +1,35 @@
+Voxspire licence
+Copyright (c) 2026 FliP0x
+
+This licence covers the Voxspire server, the Voxspire Suite mod and their source
+code ("the software"). The source is public so that everybody can see what the
+software does and help to improve it. It is not an open-source licence.
+
+You may
+- use the software free of charge, for private and public servers
+- read the source code, build it, and use what you have built
+- share the software free of charge, as long as it is complete and unchanged
+  and this file stays with it
+- change the source code to prepare and test a contribution to this project,
+  and show that change in public to propose it, for example as a pull request
+
+You may not
+- share changed versions in any other way, as source code or as a program
+- use the source code, or parts of it, in another project
+- sell the software
+- say that you made it
+
+Contributions: whoever sends in a change keeps the copyright in it, confirms
+that they have the right to send it in, and allows the author of Voxspire to
+use, change and share it as part of the software, under this or another licence.
+
+The software is provided as it is, without any warranty. The author is not liable
+for any damage or lost data that comes from using it. Keep backups.
+
+Parts made by others keep their own licences, which are in LICENSES-OTHERS.txt
+in the download. Nothing here limits the rights those licences, the law, or the
+terms of the website where you found the source code give you.
+
+Voxspire is not an official Minecraft product. It is not approved by or
+associated with Mojang or Microsoft. Minecraft's own EULA applies to Minecraft
+and to the data that the setup makes from it: https://aka.ms/MinecraftEULA

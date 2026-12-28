@@ -8,7 +8,7 @@ The owner of a server can switch each of these off. Without the mod, most of the
 
 On claimed land nobody else can build or open chests. Land is claimed in chunks, which are 16 × 16 blocks and reach from bottom to top.
 
-- **With VanillaSuite:** press **M** for the map and right-click a chunk, or drag over several with the right button.
+- **With Voxspire Suite:** press **M** for the map and right-click a chunk, or drag over several with the right button.
 - **Without:** `/oclaims claim` claims the chunk you stand in, `/oclaims claim 1` also those around it. `/oclaims unclaim` gives it up.
 
 You can claim up to 500 chunks. Up to 10 of them can be **force-loaded**: farms and machines there keep running while nobody is near.
@@ -30,7 +30,7 @@ Explosions, damage by mobs, fire and raids are kept off your land. You can allow
 
 Members of a party may use each other's land, see each other on the map and have their own chat.
 
-1. `/oparties create`, or press **U** with VanillaSuite.
+1. `/oparties create`, or press **U** with Voxspire Suite.
 2. `/oparties invite Michael`
 3. Michael clicks the message in the chat, or types `/oparties join`.
 
@@ -60,7 +60,7 @@ You have to stand still for 3 seconds, and wait 30 seconds between two journeys.
 
 **Shops** work in chests and barrels on claimed land:
 
-1. Look at the chest and type `/shop`, or press **Sell** in the chest with VanillaSuite.
+1. Look at the chest and type `/shop`, or press **Sell** in the chest with Voxspire Suite.
 2. Each column is an offer: on top what you sell, below it one or two prices. There is room for 10 offers.
 3. Put the goods into the chest.
 
@@ -71,11 +71,11 @@ Customers right-click the chest and see the window they know from villagers. The
 - **Harvest:** right-click ripe crops. They are planted again by themselves.
 - **Double doors** open together. Sneak to open only one.
 - **Sit** on stairs and slabs with a click of the empty hand.
-- **Trees and ore veins** come down as a whole while you hold a key. This needs [VanillaSuite](vanillasuite.md).
+- **Trees and ore veins** come down as a whole while you hold a key. This needs [Voxspire Suite](suite.md).
 
 ## When you die
 
-You drop your things as usual. With VanillaSuite, a skull on the map shows where they are and how long they will still lie there. If the server has **graves** switched on, everything stays in one place that only you can see. Walk over it, and your things go back to their slots.
+You drop your things as usual. With Voxspire Suite, a skull on the map shows where they are and how long they will still lie there. If the server has **graves** switched on, everything stays in one place that only you can see. Walk over it, and your things go back to their slots.
 
 ## Being away
 

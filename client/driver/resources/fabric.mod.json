@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "voxspire-driver",
+  "version": "1.0.0",
+  "name": "Voxspire Test Driver",
+  "description": "Only for tests: hides the game's window and takes orders from tools/client.py. Not for players.",
+  "environment": "client",
+  "entrypoints": { "client": ["voxspire.driver.Driver"] },
+  "mixins": ["voxspire-driver.mixins.json"],
+  "depends": { "fabricloader": ">=0.19", "minecraft": "~26.3", "java": ">=25" }
+}

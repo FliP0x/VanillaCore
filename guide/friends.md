@@ -8,12 +8,12 @@
 |---|---|---|
 | **Who can join** | Only this computer | Everybody who can reach your computer |
 | **Invite** | Not needed | Everybody needs one, you too |
-| **Mod** | Not needed | Everybody needs VanillaSuite |
+| **Mod** | Not needed | Everybody needs Voxspire Suite |
 | **Operators** | Everybody who joins | Only those you choose |
 
 Both use the same world and settings. Run only one at a time. To change over, type `stop` in the server window and start the other one.
 
-**Why invites?** VanillaCore doesn't check Microsoft accounts yet. Without invites, anybody could join under your name.
+**Why invites?** Voxspire doesn't check Microsoft accounts yet. Without invites, anybody could join under your name.
 
 ## 1. Find your address
 
@@ -34,7 +34,7 @@ Then make an invite for each player, with their exact Minecraft name, **capital 
 invite Michael
 ```
 
-The server answers with a long line that starts with `vanillacore:`. Copy the whole line and send it to Michael **in a private message**. Whoever uses it first gets the account.
+The server answers with a long line that starts with `voxspire:`. Copy the whole line and send it to Michael **in a private message**. Whoever uses it first gets the account.
 
 To make somebody an operator, who may use all commands, add `op`: `invite Michael op`.
 
@@ -43,7 +43,7 @@ An invite works **once** and for **24 hours**.
 ## 3. What your friends do
 
 1. Install [Fabric](https://fabricmc.net/use/) for Minecraft 26.3.
-2. Put [Fabric API](https://modrinth.com/mod/fabric-api) and `vanillasuite.jar` into the `mods` folder. You find the jar in the folder `client` of the download, and [with the releases](https://github.com/FliP0x/VanillaCore/releases).
+2. Put [Fabric API](https://modrinth.com/mod/fabric-api) and `voxspire-suite.jar` into the `mods` folder. You find the jar in the folder `client` of the download, and [with the releases](https://github.com/FliP0x/Voxspire/releases).
 3. Start the game, open **Multiplayer** and press **Use an invite**.
 4. Paste the whole line, choose a password with at least 8 characters, and press **Join**.
 
@@ -64,7 +64,7 @@ Then set the address for your friends again. An invite keeps the address that wa
 
 They reach you only if both of these are done:
 
-1. **Firewall:** allow `vc-server.exe` when Windows asks, or open port 25565 (TCP) yourself.
+1. **Firewall:** allow `voxspire.exe` when Windows asks, or open port 25565 (TCP) yourself.
 2. **Router:** forward port 25565 (TCP) to the computer that runs the server. The menu is often called *Port forwarding*.
 
 Some internet providers share one address between several customers. Port forwarding does not work then, so ask your provider.
@@ -89,7 +89,7 @@ Type these in the server window, or in the game with `/` in front if you are an 
 | Problem | What to do |
 |---|---|
 | "This invite is for …, but you are playing as …" | The name has to be the one in the game. Make a new invite with the right name |
-| "This invite is incomplete" | Copy the whole line, from `vanillacore:` to the end |
+| "This invite is incomplete" | Copy the whole line, from `voxspire:` to the end |
 | "This invite has expired, was cancelled, or is for another name" | Make a new invite |
 | Password forgotten, or a new computer | Make a new invite with the same name, capital letters included. Nothing in the world is lost |
 | "This account is locked" | Two copies of the player's key were used. If that wasn't the player, somebody else may have key and password. Make a new invite and choose a new password |

@@ -89,7 +89,7 @@ They are kept in `settings.json`. If you edit the file yourself, stop the server
 
 | Name | What it does | Default | Possible |
 |---|---|---|---|
-| `sorting` | Sorting buttons (needs VanillaSuite) | on | on, off |
+| `sorting` | Sorting buttons (needs Voxspire Suite) | on | on, off |
 | `appleskin` | Exact saturation for AppleSkin | on | on, off |
 | `death_info` | What you dropped where you died, and for how long | on | on, off |
 | `trading` | Trading between players who are close to each other | on | on, off |
@@ -164,7 +164,7 @@ An undo doesn't create items out of nothing: what was taken is collected again f
 ## When the server is slow
 
 - `/perf` shows the numbers at the side of the screen. Above 50 ms per tick, the game slows down.
-- With VanillaSuite, operators can press **Lag** on the world map to see which chunks take the time.
+- With Voxspire Suite, operators can press **Lag** on the world map to see which chunks take the time.
 - **Lag protection** shortens the simulation distance by itself while the server is too slow, and tells the operators.
 - You can lower `simulation_distance` and `view_distance` yourself.
 - `cores` limits how many processor cores the server uses, for example if you play on the same computer. `0` means all.
@@ -194,9 +194,17 @@ start.bat --seed 12345
 1. Type `stop` in the server window.
 2. Unpack the new version.
 3. Copy everything from it into your old folder and replace the files. Your world, settings and accounts are not part of the download, so they stay.
-4. Give your players the new `vanillasuite.jar` if the release says so.
+4. Give your players the new `voxspire-suite.jar` if the release says so.
 
 Make a copy of the whole folder first. This is an early version.
+
+### From VanillaCore
+
+Voxspire is the new name of VanillaCore. Your world, backups, settings and accounts work as before.
+
+1. Update as above, and delete `vc-server.exe` afterwards.
+2. Every player has to replace the mod: remove `vanillasuite.jar`, add `voxspire-suite.jar`. Maps, markers, settings, keys and logins are taken over. Nobody needs a new invite.
+3. Invites that nobody has used yet stop working. Make new ones.
 
 ## Your files
 

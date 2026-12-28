@@ -8,16 +8,16 @@
 Windows 10 or 11 with 64 bits, and the internet for the first start. You don't have to install Java. Players need Minecraft: Java Edition 26.3.
 
 **Does it cost anything?**
-No. You may use and share it for free, but not change or sell it.
+No. You may use and share it for free, but not sell it or publish changed versions.
 
 **Is it open source?**
-No. The program is free, the source code is not public.
+The source code is [public](https://github.com/FliP0x/Voxspire): you can read it, build it and send in improvements. You may not publish changed versions, so it is called *source-available* rather than open source.
 
 **Was AI used?**
-Yes, VanillaCore is developed with the help of AI (Claude).
+Yes, Voxspire is developed with the help of AI (Claude).
 
 **Windows warns me about an unknown program. Why?**
-The program isn't signed. Only download it from [the official page](https://github.com/FliP0x/VanillaCore/releases).
+The program isn't signed. Only download it from [the official page](https://github.com/FliP0x/Voxspire/releases).
 
 **What does the first start download?**
 The official server from Mojang and, if you don't have it, Java. The setup reads the game data out of Mojang's server on your computer and removes both downloads afterwards. We may not give you this data ourselves.
@@ -25,10 +25,13 @@ The official server from Mojang and, if you don't have it, Java. The setup reads
 **Does it run on Linux or macOS?**
 Not yet. The mod for players is made for Windows, Linux and macOS.
 
+**I have VanillaCore. How do I change to Voxspire?**
+It's the same project with a new name. See [Update](server.md#from-vanillacore).
+
 ## Joining
 
 **Do my friends need the mod?**
-Yes. Joining from another computer needs an invite, and only VanillaSuite can use it. If you play alone on the computer that runs the server, you don't need it.
+Yes. Joining from another computer needs an invite, and only Voxspire Suite can use it. If you play alone on the computer that runs the server, you don't need it.
 
 **How do I invite somebody?**
 Step by step in [Play with friends](friends.md).
@@ -54,7 +57,7 @@ No. What a survival server needs is built in.
 We haven't tested that yet. If you try it, only use a copy.
 
 **Do farms and redstone work as usual?**
-They should. If something behaves differently from Vanilla, that's a bug, so please [report it](https://github.com/FliP0x/VanillaCore/issues).
+They should. If something behaves differently from Vanilla, that's a bug, so please [report it](https://github.com/FliP0x/Voxspire/issues).
 
 **Can I play pure Vanilla?**
 Yes. Every extra can be switched off in `/dashboard`.
@@ -80,4 +83,4 @@ Start it again. It needs the internet, and you have to type `yes` to agree to Mi
 See [When something doesn't work](friends.md#when-something-doesnt-work).
 
 **How do I report a bug?**
-[Open an issue](https://github.com/FliP0x/VanillaCore/issues) and say what you did, what happened, and which version you have (the first line in the server window). Logs can contain names, places and chat, so look through them first. Never post an invite, `accounts.json`, `accounts.key` or `settings.json`.
+[Open an issue](https://github.com/FliP0x/Voxspire/issues) and say what you did, what happened, and which version you have (`/version`). Logs can contain names, places and chat, so look through them first. Never post an invite, `accounts.json`, `accounts.key` or `settings.json`.

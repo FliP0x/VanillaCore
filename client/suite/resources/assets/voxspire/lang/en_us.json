@@ -1,0 +1,17 @@
+{
+  "key.category.voxspire.keys": "Voxspire Suite",
+  "key.voxspire.world": "Open world map",
+  "key.voxspire.party": "Open party and land",
+  "key.voxspire.find": "Find in your chests",
+  "key.voxspire.marker": "New marker here",
+  "key.voxspire.whole": "Whole tree or vein (hold)",
+  "key.voxspire.recipes": "Recipes",
+  "key.voxspire.ping": "Show your party this place",
+  "key.voxspire.zoom": "Zoom",
+  "key.voxspire.accept": "Accept a request",
+  "key.voxspire.decline": "Decline a request",
+  "key.voxspire.settings": "Open Voxspire Suite settings",
+  "key.voxspire.minimap": "Show or hide minimap",
+  "key.voxspire.in": "Minimap: closer",
+  "key.voxspire.out": "Minimap: further away"
+}

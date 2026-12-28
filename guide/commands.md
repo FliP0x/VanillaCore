@@ -63,7 +63,7 @@ In the game, commands start with `/`. In the server window, leave it out. `<…>
 | `/discord`, `/discord test`, `/discord unlink` | [Messages in Discord](server.md#messages-in-discord) |
 | `/oclaims server-claim-mode`, `/oclaims player-claim-mode` | Claims for the server, or for yourself again |
 | `/oclaims admin-mode` | Ignores all claims, until you type it again |
-| `/version` | Which Minecraft version the server is for. Its own version is in the first line of the server window |
+| `/version` | Which version is running |
 
 `stop` and `discord link` only work in the server window.
 

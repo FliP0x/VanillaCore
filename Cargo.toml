@@ -1,0 +1,15 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0-alpha.2"
+edition = "2024"
+publish = false
+
+[profile.release]
+debug = 1
+
+# Parity tests push millions of values through the math code.
+[profile.test]
+opt-level = 2

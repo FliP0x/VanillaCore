@@ -1,0 +1,13 @@
+/reference/
+/target/
+/world/
+/logs/
+__pycache__/
+/accounts.json
+/settings.json
+/settings.new
+/accounts.new
+/accounts.key
+/backups/
+/world_before_*/
+/world_restoring_*/

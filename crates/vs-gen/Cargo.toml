@@ -1,0 +1,12 @@
+[package]
+name = "vs-gen"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+rustc-hash = "2"
+serde_json = "1"
+sha2 = "0.10"
+vs-data = { path = "../vs-data" }
+vs-math = { path = "../vs-math" }
