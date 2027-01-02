@@ -1,5 +1,7 @@
 //! The life of a villager: work, talk, food, children, sleep, and the golems they call.
 
+use crate::rare::{self, Rare};
+use vs_plugin::kit::Event;
 use super::super::mob::{Why, of_mut};
 use super::super::trade::{self, NITWIT, NONE, Rumour};
 use super::*;
@@ -132,6 +134,10 @@ pub struct Life {
     fed_last: i32,
     /// No new way is looked for before then.
     puzzled: i64,
+    /// Since when it talks, until when a talk holds it in place, and who wants to talk to it.
+    talking: Option<i64>,
+    held: i64,
+    called: Option<i32>,
 }
 
 fn nutrition(s: &Stack) -> i32 {
@@ -281,9 +287,6 @@ impl Turn<'_> {
         if panics && now % 100 == 0 {
             self.call_golem(now, 3);
         }
-        if self.e.m().clock > 0 {
-            self.e.m().clock -= 1;
-        }
         let here = self.e.block();
         if self.e.rng.next_int_bounded(100) == 0 && self.w.raids.at(here).is_some_and(|r| r.1.is_active() && !r.1.is_over()) {
             self.e.event(self.w, 42);
@@ -339,7 +342,7 @@ impl Turn<'_> {
     fn foe(&mut self) -> Option<i32> {
         use entity::*;
         let far = |k: u16| match k {
-            DROWNED | HUSK | VEX | ZOMBIE | ZOMBIE_VILLAGER => 8.0,
+            DROWNED | FROSTBITE | HUSK | VEX | ZOMBIE | ZOMBIE_VILLAGER => 8.0,
             VINDICATOR | ZOGLIN => 10.0,
             EVOKER | ILLUSIONER | RAVAGER => 12.0,
             PILLAGER => 15.0,
@@ -412,9 +415,10 @@ impl Turn<'_> {
             self.e.event(self.w, 14);
             if job == NONE
                 && let Some(q) = self.w.point(p)
+                && let Some(j) = self.new_job(job_of(q.kind))
                 && let Some(t) = &mut self.e.m().trade
             {
-                t.set_job(job_of(q.kind));
+                t.set_job(j);
             }
         } else if let Some(p) = l.wanted
             && job == NONE
@@ -436,10 +440,23 @@ impl Turn<'_> {
         }
         if l.site.is_none()
             && !matches!(job, NONE | NITWIT)
-            && let Some(t) = self.e.m().trade.as_mut().filter(|t| !t.is_bound())
+            && self.e.m().trade.as_ref().is_some_and(|t| !t.is_bound())
+            && let Some(j) = self.new_job(NONE)
+            && let Some(t) = &mut self.e.m().trade
         {
-            t.set_job(NONE);
+            t.set_job(j);
         }
+    }
+
+    /// What plugins make of a new profession, if they allow it.
+    fn new_job(&mut self, job: u8) -> Option<u8> {
+        if !rare::on(Rare::Career) {
+            return Some(job);
+        }
+        let all = data().entries("villager_profession");
+        let ev = Event { screen: all[job as usize].clone(), ..rare::about(self.e) };
+        let ev = self.w.rare(Some(&mut *self.e), Rare::Career, ev)?;
+        Some(all.iter().position(|n| *n == ev.screen).map_or(job, |n| n as u8))
     }
 
     fn who_lost(&self, p: BlockPos) -> Option<i32> {
@@ -589,6 +606,9 @@ impl Turn<'_> {
             let x = self.w.rng.next_int_between_inclusive(-8, 8);
             let z = self.w.rng.next_int_between_inclusive(-8, 8);
             let mut p = start.add(x, 6, z);
+            if !self.w.env.border().has(p) {
+                continue;
+            }
             let mut above = self.w.get(p);
             let mut found = false;
             for _ in 0..13 {
@@ -613,6 +633,7 @@ impl Turn<'_> {
             let mut g = mob::make(self.w, entity::IRON_GOLEM, at, yaw);
             mob::settle(&mut g, self.w, Why::Other);
             if crate::spawn::golem_fits(self.w, &g, p) {
+                g.why = "village_defense";
                 self.w.add_entity(g);
                 return true;
             }
@@ -631,7 +652,12 @@ impl Turn<'_> {
 
     fn live_with(&mut self, l: &mut Life) {
         let now = self.w.env.game_time;
-        let does = schedule(self.w.env.day_time, self.e.is_baby());
+        // Work needs a work block, and a meeting a bell.
+        let does = match schedule(self.w.env.day_time, self.e.is_baby()) {
+            Does::Work if l.site.is_none() => Does::Idle,
+            Does::Meet if l.bell.is_none() => Does::Idle,
+            d => d,
+        };
         if let Some(bed) = self.e.living.as_ref().and_then(|l| l.sleeping) {
             let good = l.mode == Mode::Day && does == Does::Rest && l.home == Some(bed) && self.e.pos[1] > bed.y as f64 + 0.4 && near(bed, self.e.pos, 1.14);
             if !good {
@@ -647,7 +673,11 @@ impl Turn<'_> {
             return self.put_away(l);
         }
         if let Some(w) = l.walk {
-            if self.c.idle() {
+            let there = l.mode == Mode::Day && (now <= l.held || w.reach > 0 && dist_steps(w.to, self.e.block()) <= w.reach);
+            if there {
+                self.c.halt();
+            }
+            if there || self.c.idle() {
                 l.walk = None;
                 if dist_steps(w.to, self.e.block()) <= w.reach {
                     l.lost_since = None;
@@ -656,6 +686,9 @@ impl Turn<'_> {
                 let at = add(w.to.center(), [0.0, 1.0, 0.0]);
                 self.c.look_at(self.e, at);
             }
+        }
+        if let Some(at) = l.called.take().filter(|_| l.mode == Mode::Day).and_then(|i| self.w.entities.get(i)).map(Entity::block) {
+            self.walk(l, at, SPEED, 2, now);
         }
         if l.walk.is_none() {
             if let Some(p) = l.wanted.filter(|_| l.mode == Mode::Day && does != Does::Rest && does != Does::Meet) {
@@ -1151,6 +1184,9 @@ impl Turn<'_> {
             l.lost_since = None;
             return true;
         }
+        if now <= l.held && l.mode == Mode::Day {
+            return true;
+        }
         if now < l.puzzled {
             return false;
         }
@@ -1196,14 +1232,6 @@ impl Turn<'_> {
         true
     }
 
-    fn wander(&mut self, l: &mut Life, now: i64, part: f32) {
-        if self.e.rng.next_float() < part
-            && let Some(p) = somewhere(self.e, self.w, 10, 7, true, None)
-        {
-            self.walk(l, block_at(p), SPEED, 0, now);
-        }
-    }
-
     fn rest(&mut self, l: &mut Life, now: i64) {
         let Some(bed) = l.home else {
             return self.homeless(l, now);
@@ -1224,7 +1252,12 @@ impl Turn<'_> {
 
     /// A night without a bed: near one, or under a roof at least.
     fn homeless(&mut self, l: &mut Life, now: i64) {
-        if l.walk.is_some() || now < l.rest_until {
+        if now < l.rest_until {
+            return;
+        }
+        if l.walk.is_some() {
+            // It begins to rest while it still walks.
+            l.rest_until = now + 20 + self.w.rng.next_int_bounded(21) as i64;
             return;
         }
         let here = self.e.block();
@@ -1248,7 +1281,11 @@ impl Turn<'_> {
                     true
                 }
                 2 if !self.w.is_village(here) => {
-                    self.stroll(l, SPEED, 15, 7, now);
+                    if self.stroll(l, SPEED, 15, 7, now)
+                        && let Some(w) = &mut l.walk
+                    {
+                        w.reach = 4;
+                    }
                     true
                 }
                 3 => {
@@ -1265,10 +1302,6 @@ impl Turn<'_> {
 
     fn do_work(&mut self, l: &mut Life, now: i64) {
         let Some(site) = l.site else {
-            if l.walk.is_none() && now >= l.rest_until {
-                self.wander(l, now, 0.5);
-                l.rest_until = now + 30 + self.e.rng.next_int_bounded(30) as i64;
-            }
             return;
         };
         if !self.head_for(l, site, 9, 100, 1200, now) {
@@ -1420,9 +1453,7 @@ impl Turn<'_> {
             self.compost(l, site);
         }
         let day = self.w.env.day_time / 24000;
-        if let Some(t) = &mut self.e.m().trade {
-            t.restock(now, day);
-        }
+        trade::restock(self.e, self.w, now, day);
     }
 
     fn bake(&mut self, l: &mut Life) {
@@ -1459,7 +1490,7 @@ impl Turn<'_> {
                 left -= 1;
                 let s = self.w.get(site);
                 let it = l.bag[i].clone();
-                crate::blocks::container::compost(self.w, s, site, &it, true);
+                crate::blocks::container::compost(Some(&mut *self.e), self.w, s, site, &it, true);
                 l.bag[i].shrink(1);
                 if self.w.get(site).get(Prop::Level) == Some(7) {
                     left = 0;
@@ -1621,6 +1652,14 @@ impl Turn<'_> {
         far <= 5.0
     }
 
+    /// Two that are busy with each other stay where they are.
+    fn hold_both(&mut self, l: &mut Life, id: i32, now: i64) {
+        l.held = now + 1;
+        if let Some(o) = self.w.entities.get_mut(id).and_then(of_mut).and_then(|m| m.life.as_mut()) {
+            o.held = now + 1;
+        }
+    }
+
     fn both(&mut self, other: i32, code: u8) {
         self.w.with_entity(other, |w, o| o.event(w, code));
         self.e.event(self.w, code);
@@ -1628,15 +1667,28 @@ impl Turn<'_> {
 
     /// `TradeWithVillager`.
     fn talk(&mut self, l: &mut Life, now: i64) {
-        let Some(id) = l.talks else { return };
+        let Some(id) = l.talks else { return l.talking = None };
+        if l.talking.is_none() {
+            // Both set out for each other.
+            if let Some(o) = self.w.entities.get_mut(id).and_then(of_mut).and_then(|m| m.life.as_mut()) {
+                o.called = Some(self.e.id);
+            }
+        }
+        let since = *l.talking.get_or_insert(now);
         let there = self.w.entities.get(id).is_some_and(|o| !o.is_dead()) && self.far(id) < 256.0;
-        if !there || self.e.rng.next_int_bounded(200) == 0 {
-            l.talks = None;
+        if !there || now > since + 60 {
+            (l.talks, l.talking) = (None, None);
             return;
         }
-        if !self.meet_up(l, id, now) {
+        self.look_to(id);
+        if since == now {
+            let at = self.w.entities.get(id).map_or(self.e.block(), Entity::block);
+            self.walk(l, at, SPEED, 2, now);
+        }
+        if self.far(id) > 5.0 {
             return;
         }
+        self.hold_both(l, id, now);
         let rested = |t: i64| now < t || now >= t + 1200;
         let theirs = self.w.entities.get(id).and_then(life).map(|o| (o.gossiped, o.stock()));
         let Some((last, stock)) = theirs else { return };
@@ -1685,6 +1737,7 @@ impl Turn<'_> {
         if !self.meet_up(l, id, now) {
             return;
         }
+        self.hold_both(l, id, now);
         if now < birth {
             if self.e.rng.next_int_bounded(35) == 0 {
                 self.both(id, 12);

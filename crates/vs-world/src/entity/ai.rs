@@ -3,6 +3,9 @@
 //! The goals of each kind come from the game's data and are translated once into a plain list. A mob itself only
 //! keeps a few numbers per goal, so thinking touches little memory and allocates nothing.
 
+use crate::rare::{self, Rare};
+use crate::update::FluidBlock;
+use vs_plugin::kit::{Event, On};
 use crate::advance::{Feat, Snap};
 use super::living::{ENCHANTS, Gear, Voice};
 use super::mob::{self, bit};
@@ -22,6 +25,7 @@ use vs_data::{GoalInfo, data, default_state};
 use vs_math::mth;
 use vs_math::random::RandomSource;
 
+pub mod glad;
 pub mod grudge;
 pub mod habits;
 pub mod more;
@@ -39,6 +43,8 @@ pub mod village;
 const MOVE: u8 = 1;
 const LOOK: u8 = 2;
 const JUMP: u8 = 4;
+/// Only for plugins that take over finding targets.
+const TARGET: u8 = 8;
 const AIM: u8 = 8;
 
 /// Whom a goal is about.
@@ -75,6 +81,8 @@ enum Goal {
     CubeAttack,
     CubeTurn,
     CubeTempt,
+    /// With the rule `universal_anger` one player's blow turns it against all of them.
+    HateAll { others: bool },
     CubeSeek,
     CubeHop,
     Drift,
@@ -139,6 +147,8 @@ enum Only {
     Adult,
     /// Along its wall.
     InView,
+    /// Shulkers on a team go for monsters that are not.
+    Allies,
     /// Not too close.
     Apart,
     /// Only with young ones to protect.
@@ -222,6 +232,8 @@ struct Ctl {
     tilt: f32,
     looking: i32,
     jump: bool,
+    /// A command turned it this tick, so it does not look elsewhere.
+    held: bool,
     /// Keep out of the sun when planning a way.
     shade: bool,
     /// For slimes: where to face, ticks until the next jump, and whether they attack.
@@ -229,6 +241,7 @@ struct Ctl {
     hop: i32,
     /// A cube that is about to hop.
     sings: bool,
+    leap: Hops,
     fierce: bool,
     /// Where squid and others without a path are drifting.
     drift: V3,
@@ -242,6 +255,19 @@ struct Ctl {
     /// Where a long jump could go, and the one that was chosen: its speed and its end.
     landings: Vec<BlockPos>,
     aim: (V3, V3),
+}
+
+/// How far a rabbit is with its hop.
+#[derive(Debug, Default)]
+struct Hops {
+    /// Ticks to rest after landing.
+    rest: i32,
+    done: i32,
+    length: i32,
+    stood: bool,
+    leaping: bool,
+    /// How fast the next one goes.
+    next: f64,
 }
 
 struct Mind {
@@ -258,13 +284,20 @@ pub struct Brain {
     pub animal: bool,
     /// Has young ones.
     pub ageable: bool,
+    /// It was too young a tick ago.
+    young: bool,
+    /// Ticks it still shows that food made it grow, or that a golden dandelion did something.
+    pub fed: u8,
+    pub sealed: u8,
     /// An entity to sit down on once this one is in the world.
     pub wants_ride: Option<i32>,
     /// Who is to sit on this one.
     pub on_top: Option<u16>,
     halt: bool,
+    /// Kinds of goals that plugins have taken over: moving, looking, jumping, finding targets.
+    pub off: u8,
     /// Where the holder of the lead wants it to go.
-    called: Option<V3>,
+    called: Option<(V3, f64)>,
     mind: Option<Box<Mind>>,
 }
 
@@ -278,7 +311,7 @@ impl Brain {
                 | STRIDER | HOGLIN | SNIFFER | SKELETON_HORSE | ZOMBIE_HORSE | HAPPY_GHAST | NAUTILUS | ZOMBIE_NAUTILUS
         );
         let baby = data().entities[kind as usize].mob.as_ref().is_some_and(|m| m.baby.is_some());
-        let undead = matches!(kind, ZOMBIE | HUSK | DROWNED | ZOMBIE_VILLAGER | ZOMBIFIED_PIGLIN | ZOGLIN | PIGLIN | PIGLIN_BRUTE);
+        let undead = matches!(kind, ZOMBIE | HUSK | DROWNED | FROSTBITE | ZOMBIE_VILLAGER | ZOMBIFIED_PIGLIN | ZOGLIN | PIGLIN | PIGLIN_BRUTE);
         Self { animal, ageable: animal || baby && !undead, ..Self::default() }
     }
 
@@ -286,12 +319,20 @@ impl Brain {
     pub fn stop(&mut self) {
         self.halt = true;
     }
+
+    /// Walks after whoever holds the lead.
+    pub fn follow_lead(&mut self, goal: V3, speed: f64) {
+        self.called = Some((goal, speed));
+    }
+
+    /// Stops steering, but keeps its plans.
+    pub fn wait(&mut self) {
+        if let Some(m) = &mut self.mind {
+            m.ctl.step = Step::Wait;
+        }
+    }
 }
 
-/// Walks after whoever holds the lead.
-pub fn follow_lead(e: &mut Entity, _w: &mut World, goal: V3) {
-    e.m().brain.called = Some(goal);
-}
 
 // ---- turning the game's data into plans ----
 
@@ -306,7 +347,7 @@ fn class(name: &str) -> Vec<u16> {
         "AbstractSkeleton" => vec![SKELETON, STRAY, BOGGED, PARCHED, WITHER_SKELETON],
         "AbstractIllager" => vec![PILLAGER, VINDICATOR, EVOKER, ILLUSIONER],
         "AbstractPiglin" => vec![PIGLIN, PIGLIN_BRUTE],
-        "Zombie" => vec![ZOMBIE, HUSK, DROWNED, ZOMBIE_VILLAGER, ZOMBIFIED_PIGLIN],
+        "Zombie" => vec![ZOMBIE, HUSK, DROWNED, FROSTBITE, ZOMBIE_VILLAGER, ZOMBIFIED_PIGLIN],
         "Spider" => vec![SPIDER, CAVE_SPIDER],
         "Guardian" => vec![GUARDIAN, ELDER_GUARDIAN],
         "Raider" => vec![PILLAGER, VINDICATOR, EVOKER, ILLUSIONER, RAVAGER, WITCH],
@@ -340,6 +381,15 @@ fn plans(kind: u16) -> Option<Plans> {
     let mut goals = read(&info.goals);
     let mut targets = read(&info.targets);
     let mut plan = |priority, flags, goal| goals.push(Plan { priority, flags, always: matches!(goal, Goal::Live), goal });
+    if kind == RABBIT {
+        // Only for the killer, see `habit_allows`.
+        plan(4, MOVE | LOOK, Goal::Melee { speed: 1.4, chase: true });
+        let mut aim = |priority, goal| targets.push(Plan { priority, flags: AIM, always: false, goal });
+        aim(1, Goal::Revenge { calls: true, spares: false });
+        for who in [Who::Player, Who::Kinds(vec![WOLF])] {
+            aim(2, Goal::Nearest { who, every: half(10), see: true, only_if: Only::Always });
+        }
+    }
     let at = |kind_far: f64| Goal::LookAt { who: Who::Player, far: kind_far, chance: 0.02 };
     let stroll = |speed| Goal::Stroll { speed, every: 120, dry: Some(0.001), idle: true };
     // Kinds that Mojang drives in another way get goals that come close.
@@ -353,7 +403,7 @@ fn plans(kind: u16) -> Option<Plans> {
                 plan(0, 0, Goal::Own(Own::Drink { milk: false }));
                 plan(0, 0, Goal::Own(Own::Drink { milk: true }));
                 plan(1, JUMP | MOVE, Goal::Own(Own::Trading));
-                let foes = [(vec![ZOMBIE, HUSK, DROWNED, ZOMBIE_VILLAGER, ZOMBIFIED_PIGLIN], 8.0), (vec![EVOKER], 12.0), (vec![VINDICATOR], 8.0), (vec![VEX], 8.0), (vec![PILLAGER], 15.0), (vec![ILLUSIONER], 12.0), (vec![ZOGLIN], 10.0)];
+                let foes = [(class("Zombie"), 8.0), (vec![EVOKER], 12.0), (vec![VINDICATOR], 8.0), (vec![VEX], 8.0), (vec![PILLAGER], 15.0), (vec![ILLUSIONER], 12.0), (vec![ZOGLIN], 10.0)];
                 for (who, far) in foes {
                     plan(1, MOVE, Goal::Avoid { who: Who::Kinds(who), far, walk: 0.5, run: 0.5 });
                 }
@@ -367,15 +417,25 @@ fn plans(kind: u16) -> Option<Plans> {
             }
         }
         CAMEL | GOAT | ARMADILLO | SNIFFER | FROG => {
-            let run = if kind == CAMEL { 4.0 } else { 2.0 };
-            plan(0, JUMP, Goal::Float);
+            let (run, tempted, about) = if kind == CAMEL { (4.0, 2.5, 2.0) } else { (2.0, 1.25, 1.0) };
+            let stop = match kind {
+                CAMEL | SNIFFER => 3.5,
+                ARMADILLO => 2.0,
+                _ => 2.5,
+            };
+            if kind != FROG {
+                plan(0, JUMP, Goal::Float);
+            }
             plan(1, MOVE, Goal::Panic { speed: run });
             plan(2, MOVE | LOOK, Goal::Breed { speed: 1.0 });
-            plan(3, MOVE | LOOK, Goal::Tempt { speed: 1.25, stop: 2.5 });
-            plan(4, 0, Goal::FollowParent { speed: 1.25 });
-            plan(5, MOVE, stroll(1.0));
+            plan(3, MOVE | LOOK, Goal::Tempt { speed: tempted, stop });
+            if !matches!(kind, SNIFFER | FROG) {
+                plan(4, MOVE, Goal::FollowParent { speed: tempted });
+            }
             plan(6, LOOK, at(6.0));
-            plan(7, MOVE | LOOK, Goal::LookAround);
+            if matches!(kind, CAMEL | ARMADILLO) {
+                plan(7, LOOK, Goal::LookAround);
+            }
             use wild::Does::*;
             match kind {
                 GOAT => {
@@ -388,18 +448,20 @@ fn plans(kind: u16) -> Option<Plans> {
                     plan(3, MOVE, Goal::Wild(Spawn));
                     plan(4, MOVE, Goal::Wild(Ashore { far: 8, speed: 1.5 }));
                     plan(5, MOVE, Goal::Wild(Croak));
+                    plan(5, MOVE, Goal::Swim { speed: 0.75, every: 0 });
                 }
                 ARMADILLO => plan(0, MOVE | LOOK | JUMP, Goal::Wild(BallUp)),
                 SNIFFER => plan(4, MOVE | LOOK, Goal::Wild(Dig)),
                 CAMEL => plan(5, MOVE, Goal::Wild(Sit)),
                 _ => {}
             }
+            plan(5, MOVE, Goal::Wild(Mull { speed: about }));
         }
         SKELETON | STRAY | BOGGED | PARCHED | WITHER_SKELETON => {
             let wait = if matches!(kind, BOGGED | PARCHED) { 50 } else { 20 };
             plan(4, MOVE | LOOK, Goal::Bow { speed: 1.0, wait, far: 15.0 });
         }
-        ZOMBIE | HUSK | ZOMBIE_VILLAGER => plan(1, MOVE, Goal::Own(Own::BreakDoor { hard: true })),
+        ZOMBIE | HUSK | FROSTBITE | ZOMBIE_VILLAGER => plan(1, MOVE, Goal::Own(Own::BreakDoor { hard: true })),
         BREEZE => {
             plan(0, JUMP, Goal::Float);
             plan(1, MOVE | LOOK, Goal::Breeze);
@@ -428,14 +490,30 @@ fn plans(kind: u16) -> Option<Plans> {
             hunt(6, vec![TURTLE], Only::WhiteHatchlings, 10);
         }
         AXOLOTL | NAUTILUS | ZOMBIE_NAUTILUS | TADPOLE => {
-            plan(2, MOVE | LOOK, Goal::Breed { speed: 0.5 });
-            plan(3, MOVE | LOOK, Goal::Tempt { speed: 0.5, stop: 2.5 });
-            plan(4, MOVE, Goal::Swim { speed: 0.5, every: 40 });
+            let (breed, tempt, stop, swim) = match kind {
+                AXOLOTL => (0.2, 0.5, 2.5, 0.5),
+                NAUTILUS => (0.4, 1.3, 3.5, 1.0),
+                ZOMBIE_NAUTILUS => (0.4, 0.9, 3.5, 1.0),
+                _ => (0.5, 1.25, 2.5, 0.5),
+            };
+            plan(2, MOVE | LOOK, Goal::Breed { speed: breed });
+            plan(3, MOVE | LOOK, Goal::Tempt { speed: tempt, stop });
+            plan(4, MOVE, Goal::Swim { speed: swim, every: 0 });
             if kind == AXOLOTL {
+                plan(3, MOVE, Goal::FollowParent { speed: 0.6 });
                 plan(0, MOVE | LOOK | JUMP, Goal::Wild(wild::Does::PlayDead));
                 plan(1, MOVE | LOOK, Goal::Wild(wild::Does::Hunt));
                 plan(4, MOVE, Goal::Wild(wild::Does::IntoWater));
             }
+        }
+        HAPPY_GHAST => {
+            goals.clear();
+            let mut plan = |priority, flags, goal| goals.push(Plan { priority, flags, always: false, goal });
+            plan(0, JUMP, Goal::Float);
+            plan(1, MOVE, Goal::Panic { speed: 2.0 });
+            plan(1, MOVE | LOOK, Goal::Wild(wild::Does::Drift));
+            plan(2, MOVE | LOOK, Goal::Tempt { speed: 1.25, stop: 3.0 });
+            plan(3, MOVE | LOOK, Goal::Wild(wild::Does::Tag));
         }
         ALLAY => {
             plan(1, MOVE, Goal::Panic { speed: 2.5 });
@@ -459,13 +537,19 @@ fn plans(kind: u16) -> Option<Plans> {
     let gait = match kind {
         AXOLOTL | DROWNED | TURTLE | FROG => Gait::Both,
         COD | SALMON | PUFFERFISH | TROPICAL_FISH | DOLPHIN | GUARDIAN | ELDER_GUARDIAN | TADPOLE | NAUTILUS | ZOMBIE_NAUTILUS => Gait::Swim,
-        ALLAY => Gait::Fly,
+        ALLAY | HAPPY_GHAST => Gait::Fly,
         _ if n.contains("Flying") => Gait::Fly,
         _ => Gait::Walk,
     };
-    let floats = goals.iter().any(|p| matches!(p.goal, Goal::Float | Goal::CubeFloat));
+    let floats = matches!(kind, ALLAY | ARMADILLO | CAMEL | CAMEL_HUSK | GOAT | HAPPY_GHAST | PARROT | SNIFFER | WITHER | CREAKING | WARDEN | VILLAGER)
+        || kind != BEE && goals.iter().any(|p| matches!(p.goal, Goal::Float | Goal::CubeFloat));
     goals.iter_mut().filter(|p| matches!(p.goal, Goal::Live | Goal::Wild(_) | Goal::Warden | Goal::Breeze | Goal::Horde)).for_each(|p| p.always = true);
     Some(Plans { goals, targets, gait, floats, doors: matches!(kind, VILLAGER | VINDICATOR | PIGLIN | PIGLIN_BRUTE) })
+}
+
+/// Whether creatures of this kind plan to swim at the surface.
+pub fn floats(kind: u16) -> bool {
+    PLANS[kind as usize].as_ref().is_none_or(|p| p.floats)
 }
 
 fn always(g: &Goal) -> bool {
@@ -511,7 +595,7 @@ fn translate(kind: u16, g: &GoalInfo) -> Option<Plan> {
         "BreedGoal" | "FoxBreedGoal" | "PandaBreedGoal" | "TurtleBreedGoal" => (MOVE | LOOK, Goal::Breed { speed }),
         "TemptGoal" | "CatTemptGoal" | "OcelotTemptGoal" => (MOVE | LOOK, Goal::Tempt { speed, stop: n("stopDistance").max(1.0) }),
         "FollowParentGoal" | "FoxFollowParentGoal" => (0, Goal::FollowParent { speed }),
-        "MeleeAttackGoal" | "ZombieAttackGoal" | "SpiderAttackGoal" | "FoxMeleeAttackGoal" | "PolarBearMeleeAttackGoal" | "PandaAttackGoal"
+        "MeleeAttackGoal" | "ZombieAttackGoal" | "RangedZombieMeleeAttackGoal" | "SpiderAttackGoal" | "FoxMeleeAttackGoal" | "PolarBearMeleeAttackGoal" | "PandaAttackGoal"
         | "DrownedAttackGoal" | "BeeAttackGoal" | "RabbitAttackGoal" => (MOVE | LOOK, Goal::Melee { speed, chase: g.on("followingTargetEvenIfNotSeen") }),
         "WitherDoNothingGoal" => (MOVE | JUMP | LOOK, Goal::Gather),
         "ShulkerPeekGoal" => (0, Goal::Peek),
@@ -531,6 +615,7 @@ fn translate(kind: u16, g: &GoalInfo) -> Option<Plan> {
         "RestrictSunGoal" => (0, Goal::ShunSun),
         "FleeSunGoal" => (MOVE, Goal::FleeSun { speed }),
         "EatBlockGoal" => (MOVE | LOOK | JUMP, Goal::Graze),
+        "ResetUniversalAngerTargetGoal" => (0, Goal::HateAll { others: g.on("alertOthersOfSameType") }),
         "SwellGoal" => (MOVE, Goal::Swell),
         "CubeMobFloatGoal" => (JUMP | MOVE, Goal::CubeFloat),
         "CubeMobAttackGoal" => (LOOK, Goal::CubeAttack),
@@ -547,6 +632,8 @@ fn translate(kind: u16, g: &GoalInfo) -> Option<Plan> {
         "RangedAttackGoal" | "LlamaRangedAttackGoal" | "DrownedTridentAttackGoal" => {
             (MOVE | LOOK, Goal::Throw { speed, low: n("attackIntervalMin") as i32, high: n("attackIntervalMax") as i32, far: n("attackRadius") })
         }
+        // How often they throw depends on the difficulty.
+        "RangedZombieRangedAttackGoal" => (MOVE | LOOK, Goal::Throw { speed, low: 0, high: 0, far: n("attackRadius") }),
         "RangedCrossbowAttackGoal" => (MOVE | LOOK, Goal::Crossbow { speed, far: n("attackRadiusSqr").sqrt() }),
         "FollowOwnerGoal" => (MOVE | LOOK, Goal::FollowOwner { speed, start: n("startDistance"), stop: n("stopDistance") }),
         "SitWhenOrderedToGoal" => (MOVE | JUMP, Goal::Sit),
@@ -559,6 +646,9 @@ fn translate(kind: u16, g: &GoalInfo) -> Option<Plan> {
         "EndermanTakeBlockGoal" => (0, Goal::TakeBlock),
         "EndermanLeaveBlockGoal" => (0, Goal::LeaveBlock),
         "EndermanFreezeWhenLookedAt" => (MOVE | JUMP, Goal::Stare),
+        "ShulkerDefenseAttackGoal" => {
+            (AIM, Goal::Nearest { who: Who::Any, every: n("randomInterval") as i32, see: g.on("mustSee"), only_if: Only::Allies })
+        }
         "HurtByTargetGoal" | "BeeHurtByOtherGoal" | "LlamaHurtByTargetGoal" | "PolarBearHurtByTargetGoal" | "PandaHurtByTargetGoal" => {
             (AIM, Goal::Revenge { calls: g.on("alertSameType"), spares: g.text("toIgnoreDamage").ends_with("Raider") })
         }
@@ -575,7 +665,7 @@ fn translate(kind: u16, g: &GoalInfo) -> Option<Plan> {
                 (WITHER, _) => prey = Who::Kinds(class("LivingEntity").into_iter().filter(|k| wither::fights(*k)).collect()),
                 (FOX, "Animal") => prey = Who::Kinds(vec![CHICKEN, RABBIT]),
                 (FOX, "AbstractFish") => prey = Who::Kinds(vec![COD, SALMON, TROPICAL_FISH]),
-                (TRADER_LLAMA, "Zombie") => prey = Who::Kinds(vec![ZOMBIE, HUSK, DROWNED, ZOMBIE_VILLAGER]),
+                (TRADER_LLAMA, "Zombie") => prey = Who::Kinds(vec![ZOMBIE, HUSK, DROWNED, FROSTBITE, ZOMBIE_VILLAGER]),
                 (GUARDIAN | ELDER_GUARDIAN, _) => prey = Who::Kinds(vec![PLAYER, SQUID, GLOW_SQUID, AXOLOTL]),
                 (SNOW_GOLEM, "Mob") => prey = Who::Kinds((0..data().entities.len() as u16).filter(|k| data().entities[*k as usize].category == "monster").collect()),
                 _ => {}
@@ -696,11 +786,14 @@ fn opens_doors(e: &Entity, w: &World, p: &Plans) -> bool {
 
 /// Whether a mob may fight somebody at all.
 fn may_attack(w: &World, e: &Entity, t: &Entity) -> bool {
-    if t.id == e.id || !t.alive() || t.is_dead() || !t.info().is_living() || t.flags.invulnerable || t.kind == entity::GHAST {
+    if t.id == e.id || !t.alive() || t.is_dead() || !t.info().is_living() || t.untouchable() || t.kind == entity::GHAST {
         return false;
     }
     if let Some(p) = t.player() {
-        return !p.mode.invulnerable() && w.env.difficulty > 0;
+        return !p.mode.invulnerable() && w.env.difficulty > 0 && !w.allied(e, t);
+    }
+    if w.allied(e, t) {
+        return false;
     }
     // Illagers spare children, and vexes serve them.
     if crate::raid::is_illager(e.kind) && t.kind == entity::VILLAGER && t.is_baby() {
@@ -745,7 +838,8 @@ fn good_target(c: &mut Ctl, w: &World, e: &Entity, id: i32, far: f64, see: bool)
 }
 
 fn hates(e: &Entity, w: &World, t: &Entity) -> bool {
-    mob::of(e).is_some_and(|m| m.anger > w.env.game_time && m.hates == Some(t.uuid))
+    let all = || w.env.rules.universal_anger && w.env.difficulty > 0 && t.player().is_some_and(|p| !p.mode.invulnerable());
+    mob::of(e).is_some_and(|m| m.anger > w.env.game_time && (m.hates == Some(t.uuid) || m.hates.is_none() && all()))
 }
 
 /// The closest one that passes the test.
@@ -782,7 +876,19 @@ pub fn brightness(w: &World, p: BlockPos) -> f32 {
     f / (4.0 - 3.0 * f)
 }
 
-fn set_target(e: &mut Entity, w: &World, id: Option<i32>) {
+/// Mojang's `Enemy`.
+pub fn is_enemy(t: &Entity) -> bool {
+    t.info().category == "monster" && !super::vehicle::is_horse(t.kind)
+}
+
+/// Golems mind being touched by monsters.
+pub fn golem_bumped(e: &mut Entity, w: &World, by: i32) {
+    if w.entities.get(by).is_some_and(|t| is_enemy(t) && t.kind != entity::CREEPER) && e.rng.next_int_bounded(20) == 0 {
+        set_target(e, w, Some(by));
+    }
+}
+
+pub fn set_target(e: &mut Entity, w: &World, id: Option<i32>) {
     let uuid = id.and_then(|i| w.entities.get(i)).map(|t| t.uuid);
     let angry = grudge::holds(e.kind);
     let more = if angry { e.rng.next_int_bounded(391) as i64 } else { 0 };
@@ -798,6 +904,30 @@ fn set_target(e: &mut Entity, w: &World, id: Option<i32>) {
 
 // ---- finding places ----
 
+/// `getHomePosition` and `getHomeRadius`: what holds it near a place.
+fn bound(e: &Entity) -> Option<(BlockPos, i32)> {
+    let m = mob::of(e)?;
+    m.bound.or_else(|| m.home.filter(|_| e.kind == entity::WANDERING_TRADER).map(|h| (h, 16)))
+}
+
+/// `isWithinHome`.
+fn within_bound(e: &Entity, p: BlockPos) -> bool {
+    bound(e).is_none_or(|(h, r)| dist2(h.center(), p.center()) < (r * r) as f64)
+}
+
+/// `mobRestricted`: whether it is close enough to mind.
+fn near_bound(e: &Entity, (h, r): (BlockPos, i32), wide: f64) -> bool {
+    dist2(h.center(), e.pos) < (r as f64 + wide + 1.0).powi(2)
+}
+
+/// `checkRestriction`: stays around where it is once it was taken further away.
+fn settle_bound(e: &mut Entity, far: i32, slack: i32) {
+    let here = e.block();
+    if e.m().bound.is_none_or(|(h, r)| r != far || dist2(h.center(), here.center()) >= ((far + slack) as f64).powi(2)) {
+        e.m().bound = Some((here, far));
+    }
+}
+
 /// How much a mob likes a place.
 fn likes(e: &Entity, w: &World, p: BlockPos) -> f32 {
     use entity::*;
@@ -807,12 +937,16 @@ fn likes(e: &Entity, w: &World, p: BlockPos) -> f32 {
         HOGLIN => nether::likes_place(e, w, p),
         STRIDER if w.get(p).is_lava() => 10.0,
         STRIDER if e.in_lava() => f32::NEG_INFINITY,
-        STRIDER | AXOLOTL | FROG | TADPOLE => 0.0,
-        TURTLE | GUARDIAN | ELDER_GUARDIAN | NAUTILUS if w.get(p).is_water() => 10.0,
-        POLAR_BEAR | TURTLE => dark(),
-        MOOSHROOM if below().is(block::MYCELIUM) => 10.0,
-        SILVERFISH if below().tag(T::BaseStoneOverworld) => 10.0,
-        BEE | PARROT => if w.get(p).is_air() { 10.0 } else { 0.0 },
+        STRIDER | AXOLOTL | NAUTILUS | ZOMBIE_NAUTILUS | ENDERMAN | PILLAGER | CREAKING | WARDEN => 0.0,
+        HAPPY_GHAST if !w.get(p).is_air() => 0.0,
+        // Two blocks above the ground.
+        HAPPY_GHAST => if below().is_air() && !w.get(p.rel(Dir::Down).rel(Dir::Down)).is_air() { 10.0 } else { 5.0 },
+        GUARDIAN | ELDER_GUARDIAN if w.get(p).is_water() => 10.0 + dark(),
+        TURTLE if w.get(p).is_water() || below().tag(T::Sand) => 10.0,
+        TURTLE => dark(),
+        MOOSHROOM => if below().is(block::MYCELIUM) { 10.0 } else { dark() },
+        SILVERFISH if more::HOST.iter().any(|h| below().is(h.0)) => 10.0,
+        BEE => if w.get(p).is_air() { 10.0 } else { 0.0 },
         _ if mob::of(e).is_some_and(|m| m.is_animal()) => if below().is(block::GRASS_BLOCK) { 10.0 } else { dark() },
         _ if e.info().category == "monster" => -dark(),
         _ => 0.0,
@@ -824,11 +958,25 @@ fn somewhere(e: &mut Entity, w: &World, wide: i32, high: i32, dry: bool, towards
     somewhere_in(e, w, wide, high, dry, towards, std::f32::consts::FRAC_PI_2)
 }
 
+/// `getRandomSwimmablePos`: gives up after some tries, wherever that is.
+fn swimmable(e: &mut Entity, w: &World, wide: i32, high: i32) -> Option<V3> {
+    let mut p = None;
+    for _ in 0..11 {
+        p = Some(somewhere(e, w, wide, high, false, None)?);
+        if p.is_some_and(|p| w.get(block_at(p)).is_water()) {
+            break;
+        }
+    }
+    p
+}
+
 fn somewhere_in(e: &mut Entity, w: &World, wide: i32, high: i32, dry: bool, towards: Option<V3>, cone: f32) -> Option<V3> {
     let gait = PLANS[e.kind as usize].as_ref().map_or(Gait::Walk, |p| p.gait);
     let mut best: Option<(f32, BlockPos)> = None;
+    let home = bound(e);
+    let strict = home.is_some_and(|h| near_bound(e, h, wide as f64));
     for _ in 0..10 {
-        let by = match towards {
+        let mut by = match towards {
             None => {
                 let mut r = |n: i32| (e.rng.next_int_bounded(2 * n + 1) - n) as f64;
                 [r(wide), r(high), r(wide)]
@@ -844,13 +992,21 @@ fn somewhere_in(e: &mut Entity, w: &World, wide: i32, high: i32, dry: bool, towa
                 [x.floor(), (e.rng.next_int_bounded(2 * high + 1) - high) as f64, z.floor()]
             }
         };
+        if let Some((h, _)) = home.filter(|_| wide > 1) {
+            // A little towards home.
+            for (a, h) in [(0, h.x), (2, h.z)] {
+                let pull = e.rng.next_double() * wide as f64 / 2.0;
+                by[a] += if e.pos[a] > h as f64 { -pull } else { pull };
+            }
+        }
         let mut p = block_at(add(e.pos, by));
-        if !w.inside(p.y) || !w.loaded(p) {
+        if !w.inside(p.y) || !w.loaded(p) || strict && !within_bound(e, p) {
             continue;
         }
         let stable = match gait {
             Gait::Swim => !w.get(p).solid_render(),
             Gait::Both if w.get(p).is_water() => true,
+            Gait::Both => !w.get(p.rel(Dir::Down)).is_air(),
             _ => w.get(p.rel(Dir::Down)).solid_render() || e.kind == entity::STRIDER && w.get(p).is_lava(),
         };
         if !stable {
@@ -873,6 +1029,52 @@ fn somewhere_in(e: &mut Entity, w: &World, wide: i32, high: i32, dry: bool, towa
         }
     }
     best.map(|(_, p)| [p.x as f64 + 0.5, p.y as f64, p.z as f64 + 0.5])
+}
+
+// ---- what plugins ask of mobs ----
+
+fn ctl(e: &mut Entity) -> Option<&mut Ctl> {
+    Some(&mut mob::of_mut(e)?.brain.mind.as_mut()?.ctl)
+}
+
+/// The way a mob would take, and whether it leads there.
+pub fn way_to(e: &mut Entity, w: &World, at: V3) -> Option<(Vec<BlockPos>, bool)> {
+    let mut mind = e.m().brain.mind.take()?;
+    let old = std::mem::take(&mut mind.ctl.nav);
+    let p = mind.ctl.plan(e, w, block_at(at), 1);
+    mind.ctl.nav = old;
+    e.m().brain.mind = Some(mind);
+    p.map(|p| (p.nodes.iter().map(|n| n.0).collect(), p.reached))
+}
+
+pub fn walk_to(e: &mut Entity, w: &World, at: V3, speed: f64) -> bool {
+    let Some(mut mind) = e.m().brain.mind.take() else { return false };
+    let goes = mind.ctl.to(e, w, at, speed);
+    e.m().brain.mind = Some(mind);
+    goes
+}
+
+/// Where it walks right now, and how far along it is.
+pub fn way_of(e: &mut Entity) -> Option<(Vec<BlockPos>, usize)> {
+    let p = ctl(e)?.nav.path.as_ref().filter(|p| !p.done())?;
+    Some((p.nodes.iter().map(|n| n.0).collect(), p.next))
+}
+
+fn heads_for(e: &mut Entity) -> Option<BlockPos> {
+    ctl(e).filter(|c| !c.idle())?.nav.target
+}
+
+pub fn stop(e: &mut Entity) {
+    ctl(e).into_iter().for_each(Ctl::halt);
+}
+
+pub fn look_there(e: &mut Entity, at: V3, turn: Option<f32>, tilt: Option<f32>) {
+    let own = e.info().mob.as_ref().map_or((10.0, 40.0), |i| (i.head_speed, i.head_pitch));
+    ctl(e).into_iter().for_each(|c| c.look_with(at, turn.unwrap_or(own.0), tilt.unwrap_or(own.1)));
+}
+
+pub fn hop_now(e: &mut Entity) {
+    ctl(e).into_iter().for_each(|c| c.jump = true);
 }
 
 // ---- walking a path ----
@@ -927,7 +1129,8 @@ impl Ctl {
             self.nav.path = None;
             return false;
         };
-        if self.nav.path.as_ref().is_none_or(|o| o.nodes != p.nodes) {
+        let new = self.nav.path.as_ref().is_none_or(|o| o.nodes != p.nodes);
+        if new {
             self.nav.path = Some(p);
         }
         if self.idle() {
@@ -943,7 +1146,9 @@ impl Ctl {
             return false;
         }
         self.nav.speed = speed;
-        (self.nav.checked, self.nav.checked_at) = (self.nav.tick, e.pos);
+        if new {
+            (self.nav.checked, self.nav.checked_at) = (self.nav.tick, e.pos);
+        }
         true
     }
 
@@ -988,6 +1193,7 @@ impl Ctl {
             let b = e.block();
             if e.pos[1] > n.y as f64 && !e.on_ground && b.x == n.x && b.z == n.z {
                 p.next += 1;
+                (self.nav.checked, self.nav.checked_at) = (self.nav.tick, e.pos);
             }
         }
         if plans.doors && (e.kind != entity::VINDICATOR || raided(e, w)) {
@@ -996,8 +1202,11 @@ impl Ctl {
         if let Some(p) = self.nav.path.as_ref().filter(|p| !p.done()) {
             let at = node_pos(e, p.nodes[p.next].0);
             let q = block_at(at);
-            let y = if w.get(q.rel(Dir::Down)).is_air() { at[1] } else { path::floor_level(w, q) };
+            let y = if plans.gait != Gait::Walk || w.get(q.rel(Dir::Down)).is_air() { at[1] } else { path::floor_level(w, q) };
             self.go([at[0], y, at[2]], self.nav.speed);
+            if e.kind == entity::RABBIT {
+                self.heed(e);
+            }
         }
     }
 
@@ -1030,10 +1239,12 @@ impl Ctl {
         let (n, way) = p.nodes[p.next];
         let near = if e.width > 0.75 { e.width / 2.0 } else { 0.75 - e.width / 2.0 } as f64;
         let d = [(e.pos[0] - n.x as f64 - 0.5).abs(), (e.pos[1] - n.y as f64).abs(), (e.pos[2] - n.z as f64 - 0.5).abs()];
-        let there = d[0] < near && d[2] < near && d[1] < 1.0;
+        let swims = PLANS[e.kind as usize].as_ref().is_some_and(|p| p.gait == Gait::Swim);
+        let there = d[0] < near && d[2] < near && d[1] < if swims { 0.5 } else { 1.0 };
         let careful = [Way::FireNear, Way::DamagingNear, Way::WalkableDoor].iter().any(|w| *w as u8 == way);
         if there || !careful && cuts_corner(e, w, p) {
             p.next += 1;
+            (self.nav.checked, self.nav.checked_at) = (self.nav.tick, e.pos);
         }
         self.unstick(e, w);
     }
@@ -1077,20 +1288,22 @@ fn node_pos(e: &Entity, n: BlockPos) -> V3 {
 /// `shouldTargetNextNodeInDirection`.
 fn cuts_corner(e: &Entity, w: &World, p: &Path) -> bool {
     let Some(next) = p.nodes.get(p.next + 1) else { return false };
+    let gait = PLANS[e.kind as usize].as_ref().map_or(Gait::Walk, |p| p.gait);
+    // Swimmers go by their middle.
+    let me = if matches!(gait, Gait::Swim | Gait::Both) { [e.pos[0], e.pos[1] + e.height as f64 * 0.5, e.pos[2]] } else { e.pos };
     let bottom = |n: BlockPos| [n.x as f64 + 0.5, n.y as f64, n.z as f64 + 0.5];
     let cur = bottom(p.nodes[p.next].0);
-    if dist2(e.pos, cur) >= 4.0 {
+    if dist2(me, cur) >= 4.0 {
         return false;
     }
-    let gait = PLANS[e.kind as usize].as_ref().map_or(Gait::Walk, |p| p.gait);
-    if matches!(gait, Gait::Swim | Gait::Fly) {
+    if matches!(gait, Gait::Swim | Gait::Fly) || gait == Gait::Both && (e.in_water() || e.in_lava()) {
         let to = node_pos(e, p.nodes[p.next].0);
         let to = [to[0], to[1] + e.height as f64 * 0.5, to[2]];
-        if w.trace(e.pos, to, Aim::Solid, Mover3::of(e)).is_none() {
+        if w.trace(me, to, Aim::Solid, Mover3::of(e)).is_none() {
             return true;
         }
     }
-    let (a, b) = (sub(cur, e.pos), sub(bottom(next.0), e.pos));
+    let (a, b) = (sub(cur, me), sub(bottom(next.0), me));
     let (da, db) = (crate::geo::len2(a), crate::geo::len2(b));
     (db < da || da < 0.5) && crate::geo::dot(unit(a), unit(b)) < 0.0
 }
@@ -1157,32 +1370,22 @@ impl Ctl {
         use entity::*;
         match e.kind {
             SLIME | MAGMA_CUBE | SULFUR_CUBE => return self.move_cube(e),
-            GHAST => return self.move_ghost(e, w),
+            GHAST => return self.push_ghost(e, w, false),
+            HAPPY_GHAST if !e.is_baby() => return self.move_glad(e, w),
             VEX => return self.move_vex(e, w),
             PHANTOM => return self.move_phantom(e),
             COD | SALMON | PUFFERFISH | TROPICAL_FISH => return self.move_fish(e),
-            DOLPHIN | GUARDIAN | ELDER_GUARDIAN | TADPOLE | AXOLOTL | NAUTILUS | ZOMBIE_NAUTILUS if e.in_water() || e.kind != AXOLOTL => {
-                return self.move_smooth(e);
-            }
+            GUARDIAN | ELDER_GUARDIAN => return self.move_guardian(e),
+            _ if swims_smoothly(e.kind) => return self.move_smooth(e),
+            RABBIT => self.pace_hops(e),
             DROWNED => {
                 if self.move_drowned(e, w) {
                     return;
                 }
             }
-            PANDA if !habits::is_free(e, w) => {
-                // Slides on for a while.
-                if let Some(l) = &mut e.living {
-                    l.input = scale(l.input, 0.98f32 as f64);
-                }
-                return;
-            }
-            TURTLE if e.in_water() && self.step == Step::Go => {
-                // Swims up or down on its way.
-                let d = sub(self.want, e.pos);
-                let far = len(d).max(1e-6);
-                let speed = (self.speed * e.attr(attr::MOVEMENT_SPEED)) as f32;
-                e.vel[1] += speed as f64 * (d[1] / far) * 0.1;
-            }
+            // Slides on for a while.
+            PANDA if !habits::is_free(e, w) => return,
+            TURTLE => return self.move_turtle(e),
             _ => {}
         }
         let flies = PLANS[e.kind as usize].as_ref().is_some_and(|p| p.gait == Gait::Fly);
@@ -1217,7 +1420,9 @@ impl Ctl {
                     }
                     return;
                 }
-                e.yaw = turn_wrapped(e.yaw, yaw_of(d[0], d[2]), 90.0);
+                if !self.held {
+                    e.yaw = turn_wrapped(e.yaw, yaw_of(d[0], d[2]), 90.0);
+                }
                 if flies {
                     let a = if e.on_ground { attr::MOVEMENT_SPEED } else { attr::FLYING_SPEED };
                     let speed = (self.speed * e.attr(a)) as f32;
@@ -1255,6 +1460,65 @@ impl Ctl {
         }
     }
 
+    /// `RabbitMoveControl.setWantedPosition`.
+    fn heed(&mut self, e: &Entity) {
+        if e.in_water() {
+            self.speed = 1.5;
+        }
+        if self.speed > 0.0 {
+            self.leap.next = self.speed;
+        }
+    }
+
+    fn hop_at(&mut self, e: &Entity, speed: f64) {
+        self.nav.speed = speed;
+        self.go(self.want, speed);
+        self.heed(e);
+    }
+
+    /// Rabbits only get ahead while they are in the air.
+    fn pace_hops(&mut self, e: &Entity) {
+        if e.on_ground && !self.leap.leaping && !self.jump {
+            self.hop_at(e, 0.0);
+        } else if matches!(self.step, Step::Go | Step::Jumping) {
+            self.hop_at(e, self.leap.next);
+        }
+    }
+
+    fn start_hop(&mut self, e: &mut Entity, w: &mut World) {
+        self.leap = Hops { done: 0, length: 15, leaping: true, ..std::mem::take(&mut self.leap) };
+        let pitch = (e.spread() * 0.2 + 1.0) * 0.8;
+        e.sound(w, sound::ENTITY_RABBIT_JUMP, 1.0, pitch);
+    }
+
+    /// `Rabbit.customServerAiStep`.
+    fn tick_hops(&mut self, e: &mut Entity, w: &mut World) {
+        self.leap.rest = (self.leap.rest - 1).max(0);
+        if e.on_ground {
+            if !self.leap.stood {
+                self.leap.leaping = false;
+                self.leap.rest = if self.speed < 2.2 { 10 } else { 3 };
+            }
+            let mut sprang = false;
+            if e.m().look == mob::KILLER
+                && self.leap.rest == 0
+                && let Some(t) = alive(w, e.m().target).map(|t| t.pos).filter(|t| dist2(*t, e.pos) < 16.0)
+            {
+                e.yaw = yaw_of(t[0] - e.pos[0], t[2] - e.pos[2]);
+                self.go(t, self.speed);
+                self.heed(e);
+                self.start_hop(e, w);
+                sprang = true;
+            }
+            if !self.jump && !sprang && self.step == Step::Go && self.leap.rest == 0 {
+                let to = self.nav.path.as_ref().filter(|p| !p.done()).map_or(self.want, |p| node_pos(e, p.nodes[p.next].0));
+                e.yaw = yaw_of(to[0] - e.pos[0], to[2] - e.pos[2]);
+                self.start_hop(e, w);
+            }
+        }
+        self.leap.stood = e.on_ground;
+    }
+
     fn move_cube(&mut self, e: &mut Entity) {
         e.yaw = turn_wrapped(e.yaw, self.face, 90.0);
         e.head = e.yaw;
@@ -1288,33 +1552,6 @@ impl Ctl {
         self.sings = true;
     }
 
-    /// Ghosts push themselves towards where they want to be.
-    fn move_ghost(&mut self, e: &mut Entity, w: &World) {
-        if self.step != Step::Go {
-            return;
-        }
-        let d = sub(self.want, e.pos);
-        let far = len(d);
-        if e.kind == entity::GHAST {
-            self.hop -= 1;
-            if self.hop >= 0 {
-                return;
-            }
-            self.hop += e.rng.next_int_bounded(5) + 2;
-            let way = unit(d);
-            let b = e.aabb();
-            let free = (1..far.ceil() as i32).all(|i| w.is_free(&crate::geo::shifted(b, scale(way, i as f64)), Mover3::of(e), e.id));
-            if free { e.vel = add(e.vel, scale(way, 0.1)) } else { self.step = Step::Wait }
-        } else if far < ((e.width * 2.0 + e.height) / 3.0) as f64 {
-            self.step = Step::Wait;
-            e.vel = scale(e.vel, 0.5);
-        } else {
-            e.vel = add(e.vel, scale(d, self.speed * 0.05 / far));
-            e.yaw = yaw_of(e.vel[0], e.vel[2]);
-        }
-        e.needs_sync = true;
-    }
-
     fn move_fish(&mut self, e: &mut Entity) {
         if e.water.eyes {
             e.vel[1] += 0.005;
@@ -1338,40 +1575,155 @@ impl Ctl {
         }
     }
 
+    /// `SmoothSwimmingMoveControl`: it tilts its body to where it swims.
     fn move_smooth(&mut self, e: &mut Entity) {
-        if e.in_water() {
+        // Its speed in the water and on land, and whether it is held up.
+        let (wet, dry, held) = match e.kind {
+            entity::AXOLOTL => (0.1f32, 0.5f32, false),
+            entity::NAUTILUS | entity::ZOMBIE_NAUTILUS => (0.011, 0.0, true),
+            _ => (0.02, 0.1, true),
+        };
+        if e.kind == entity::AXOLOTL && wild::of(e).is_some_and(|w| w.danger > 0) && e.in_water() {
+            return;
+        }
+        let swims = e.in_water();
+        if held && swims {
             e.vel[1] += 0.005;
         }
-        let d = sub(self.want, e.pos);
         if self.step != Step::Go || self.idle() {
             if let Some(l) = &mut e.living {
                 (l.speed, l.input) = (0.0, [0.0; 3]);
             }
             return;
         }
-        e.yaw = turn_wrapped(e.yaw, yaw_of(d[0], d[2]), 10.0);
+        let d = sub(self.want, e.pos);
+        if crate::geo::len2(d) < 2.5000003e-7f32 as f64 {
+            if let Some(l) = &mut e.living {
+                l.input[2] = 0.0;
+            }
+            return;
+        }
+        let to = yaw_of(d[0], d[2]);
+        e.yaw = turn_wrapped(e.yaw, to, 10.0);
         e.head = e.yaw;
+        if let Some(l) = &mut e.living {
+            l.body_yaw = e.yaw;
+        }
         let speed = (self.speed * e.attr(attr::MOVEMENT_SPEED)) as f32;
-        if !e.in_water() {
-            return set_speed(e, speed * 0.1);
+        if !swims {
+            let left = crate::player::wrap_degrees(e.yaw - to).abs();
+            return set_speed(e, speed * dry * (1.0 - ((left - 10.0) / 50.0).clamp(0.0, 1.0)));
         }
         let flat = flat2(d).sqrt();
-        let pitch = (-(mth::atan2(d[1], flat) * (180.0f32 / std::f32::consts::PI) as f64) as f32).clamp(-85.0, 85.0);
-        e.pitch = turn_to(e.pitch, pitch, 5.0);
+        if d[1].abs() > 1e-5f32 as f64 || flat > 1e-5f32 as f64 {
+            let pitch = (-(mth::atan2(d[1], flat) * (180.0f32 / std::f32::consts::PI) as f64) as f32).clamp(-85.0, 85.0);
+            e.pitch = turn_to(e.pitch, pitch, 5.0);
+        }
         let a = (e.pitch * (std::f32::consts::PI / 180.0)) as f64;
         let (sin, cos) = (mth::sin(a), mth::cos(a));
         if let Some(l) = &mut e.living {
-            l.speed = speed * 0.02;
-            l.body_yaw = e.yaw;
-            l.input = [0.0, (-sin * speed) as f64, (cos * speed) as f64];
+            l.speed = speed * wet;
+            l.input = [l.input[0], (-sin * speed) as f64, (cos * speed) as f64];
         }
-        if matches!(e.kind, entity::GUARDIAN | entity::ELDER_GUARDIAN) {
-            let v = scale(unit(d), speed as f64 * 0.1);
-            e.vel = add(e.vel, v);
+    }
+
+    /// `TurtleMoveControl`: slow on land, and in the water once it is far from home.
+    fn move_turtle(&mut self, e: &mut Entity) {
+        let now = e.living.as_ref().map_or(0.0, |l| l.speed);
+        let mut speed = now;
+        if e.in_water() {
+            e.vel[1] += 0.005;
+            if e.m().home.is_none_or(|h| dist2(h.center(), e.pos) >= 256.0) {
+                speed = (speed / 2.0).max(0.08);
+            }
+            if e.is_baby() {
+                speed = (speed / 3.0).max(0.06);
+            }
+        } else if e.on_ground {
+            speed = (speed / 2.0).max(0.06);
+        }
+        if self.step != Step::Go || self.idle() {
+            return set_speed(e, 0.0);
+        }
+        let d = sub(self.want, e.pos);
+        let far = len(d);
+        if far < 1e-5f32 as f64 {
+            return set_speed(e, 0.0);
+        }
+        e.yaw = turn_wrapped(e.yaw, yaw_of(d[0], d[2]), 90.0);
+        let want = (self.speed * e.attr(attr::MOVEMENT_SPEED)) as f32;
+        speed += 0.125 * (want - speed);
+        set_speed(e, speed);
+        if let Some(l) = &mut e.living {
+            l.body_yaw = e.yaw;
+        }
+        e.vel[1] += speed as f64 * (d[1] / far) * 0.1;
+    }
+
+    /// `GuardianMoveControl`: it wriggles, and looks to where it swims.
+    fn move_guardian(&mut self, e: &mut Entity) {
+        if self.step != Step::Go || self.idle() {
+            return set_speed(e, 0.0);
+        }
+        let d = sub(self.want, e.pos);
+        let far = len(d);
+        let dir = scale(d, 1.0 / far);
+        e.yaw = turn_wrapped(e.yaw, yaw_of(d[0], d[2]), 90.0);
+        let want = (self.speed * e.attr(attr::MOVEMENT_SPEED)) as f32;
+        let now = e.living.as_ref().map_or(0.0, |l| l.speed);
+        let speed = now + 0.125 * (want - now);
+        set_speed(e, speed);
+        if let Some(l) = &mut e.living {
+            l.body_yaw = e.yaw;
+        }
+        let beat = (e.ticks + e.id) as f64;
+        let push = (beat * 0.5).sin() * 0.05;
+        let (sin, cos) = ((e.yaw * (std::f32::consts::PI / 180.0)) as f64).sin_cos();
+        let lift = (beat * 0.75).sin() * 0.05;
+        e.vel = add(e.vel, [push * cos, lift * (sin + cos) * 0.25 + speed as f64 * dir[1] * 0.1, push * sin]);
+        // The height is divided twice, as in the original.
+        let ahead = add(e.eyes(), [dir[0] * 2.0, dir[1] / far, dir[2] * 2.0]);
+        let old = if self.looking > 0 { self.look } else { ahead };
+        self.look_with(add(old, scale(sub(ahead, old), 0.125)), 10.0, 40.0);
+    }
+
+    /// `SmoothSwimmingLookControl`: the tilt stays, and the body follows a head that turns too far.
+    fn look_smooth(&mut self, e: &mut Entity) {
+        if e.kind == entity::AXOLOTL && wild::of(e).is_some_and(|w| w.danger > 0) && e.in_water() {
+            return;
+        }
+        let body = e.living.as_ref().map_or(e.yaw, |l| l.body_yaw);
+        if self.looking > 0 {
+            self.looking -= 1;
+            let d = sub(self.look, e.eyes());
+            let flat = flat2(d).sqrt();
+            if d[0].abs() > 1e-5 || d[2].abs() > 1e-5 {
+                e.head = turn_to(e.head, yaw_of(d[0], d[2]) + 20.0, self.turn);
+            }
+            if d[1].abs() > 1e-5 || flat > 1e-5 {
+                let pitch = -(mth::atan2(d[1], flat) * (180.0f32 / std::f32::consts::PI) as f64) as f32;
+                e.pitch = turn_to(e.pitch, pitch + 10.0, self.tilt);
+            }
+        } else {
+            if self.idle() {
+                e.pitch = turn_to(e.pitch, 0.0, 5.0);
+            }
+            e.head = turn_to(e.head, body, self.turn);
+        }
+        let free = if e.kind == entity::AXOLOTL { 20.0 } else { 10.0 };
+        let off = crate::player::wrap_degrees(e.head - body);
+        if let Some(l) = &mut e.living && off.abs() > free {
+            l.body_yaw += if off < 0.0 { -4.0 } else { 4.0 };
         }
     }
 
     fn tick_look(&mut self, e: &mut Entity) {
+        if e.kind == entity::HAPPY_GHAST && !e.is_baby() {
+            return self.look_glad(e);
+        }
+        if e.kind != entity::FROG && swims_smoothly(e.kind) {
+            return self.look_smooth(e);
+        }
         if matches!(e.kind, entity::SLIME | entity::MAGMA_CUBE | entity::SULFUR_CUBE | entity::SQUID | entity::GLOW_SQUID | entity::PHANTOM) {
             return;
         }
@@ -1436,8 +1788,32 @@ impl Ctl {
     }
 }
 
+fn swims_smoothly(kind: u16) -> bool {
+    use entity::*;
+    matches!(kind, DOLPHIN | TADPOLE | FROG | AXOLOTL | NAUTILUS | ZOMBIE_NAUTILUS)
+}
+
 fn neck(e: &Entity) -> f32 {
     e.info().mob.as_ref().map_or(75.0, |m| m.head_yaw)
+}
+
+/// `Rabbit.getJumpPower` as a share of the usual, and whether the jump itself has to push it forward.
+pub fn hop_power(e: &Entity) -> (f32, bool) {
+    let Some(c) = mob::of(e).and_then(|m| m.brain.mind.as_ref()).map(|m| &m.ctl) else { return (1.0, false) };
+    let step = c.nav.path.as_ref().filter(|p| !p.done()).is_some_and(|p| p.nodes[p.next].0.y as f64 > e.pos[1] + 0.5);
+    let high = step || e.hit_wall || c.leap.leaping && c.want[1] > e.pos[1] + 0.5;
+    (if high { 0.5 } else if c.speed <= 0.6 { 0.2 } else { 0.3f32 } / 0.42, c.speed > 0.0)
+}
+
+/// `Rabbit.aiStep` after everything else: how long a hop lasts.
+pub fn end_hop(e: &mut Entity) {
+    let Some(m) = &mut e.m().brain.mind else { return };
+    let h = &mut m.ctl.leap;
+    if h.done != h.length {
+        h.done += 1;
+    } else if h.length != 0 {
+        (h.done, h.length, h.leaping) = (0, 0, false);
+    }
 }
 
 /// Movement of those who do not walk or swim like the rest. False if the usual way applies.
@@ -1456,23 +1832,35 @@ pub fn drift(e: &mut Entity, w: &mut World, input: V3) -> bool {
             e.vel = scale(e.vel, 0.9);
             true
         }
-        GHAST | PHANTOM | HAPPY_GHAST => {
-            let (speed, drag) = if e.in_water() { (0.02, 0.8f32) } else if e.in_lava() { (0.02, 0.5) } else { (0.02, 0.91) };
+        GHAST | PHANTOM | HAPPY_GHAST | ALLAY => {
+            let drag = if e.in_lava() { 0.5f32 } else if e.in_water() { 0.8 } else { 0.91 };
+            let speed = match e.kind {
+                HAPPY_GHAST => e.attr(attr::FLYING_SPEED) as f32 * 5.0 / 3.0,
+                _ if drag != 0.91 => 0.02,
+                PHANTOM => 0.2,
+                ALLAY => e.living.as_ref().map_or(0.0, |l| l.speed),
+                _ => 0.02,
+            };
             push(e, speed);
             e.travel(w, Mover::Own, e.vel);
             e.vel = scale(e.vel, drag as f64);
             true
         }
-        COD | SALMON | PUFFERFISH | TROPICAL_FISH | DOLPHIN | GUARDIAN | ELDER_GUARDIAN | TADPOLE | AXOLOTL | NAUTILUS | ZOMBIE_NAUTILUS if e.in_water() => {
+        COD | SALMON | PUFFERFISH | TROPICAL_FISH | DOLPHIN | GUARDIAN | ELDER_GUARDIAN | TADPOLE | FROG | TURTLE | AXOLOTL | NAUTILUS | ZOMBIE_NAUTILUS if e.in_water() => {
             let speed = match e.kind {
-                GUARDIAN | ELDER_GUARDIAN => 0.1,
+                GUARDIAN | ELDER_GUARDIAN | TURTLE => 0.1,
                 COD | SALMON | PUFFERFISH | TROPICAL_FISH => 0.01,
                 _ => e.living.as_ref().map_or(0.0, |l| l.speed),
             };
             push(e, speed);
             e.travel(w, Mover::Own, e.vel);
             e.vel = scale(e.vel, 0.9);
-            if !hunts {
+            let sinks = match e.kind {
+                FROG | AXOLOTL | NAUTILUS | ZOMBIE_NAUTILUS => false,
+                GUARDIAN | ELDER_GUARDIAN => !hunts && e.living.as_ref().is_none_or(|l| l.speed == 0.0),
+                _ => !hunts,
+            };
+            if sinks {
                 e.vel[1] -= 0.005;
             }
             true
@@ -1513,6 +1901,26 @@ impl Turn<'_> {
         n <= 1 || self.e.rng.next_int_bounded(n) == 0
     }
 
+    /// `getTargetSwimPos`: a place close by, and from there as far on in the same direction as there is water.
+    fn farther_water(&mut self) -> Option<V3> {
+        let mut good: Option<V3> = None;
+        for (wide, high) in [(1, 1), (3, 3), (5, 5), (6, 5), (7, 7), (10, 7)] {
+            let p = match good {
+                None => swimmable(self.e, self.w, wide, high)?,
+                Some(g) => {
+                    let d = unit(sub(g, self.e.pos));
+                    add(self.e.pos, [d[0] * wide as f64, d[1] * high as f64, d[2] * wide as f64])
+                }
+            };
+            let q = block_at(p);
+            if !self.w.loaded(q) || !self.w.get(q).has_fluid() {
+                break;
+            }
+            good = Some(p);
+        }
+        good
+    }
+
     fn stroll_to(&mut self, dry: Option<f32>) -> Option<V3> {
         let (e, w) = (&mut *self.e, &*self.w);
         match dry {
@@ -1520,6 +1928,13 @@ impl Turn<'_> {
             Some(chance) if e.rng.next_float() >= chance => somewhere(e, w, 10, 7, true, None),
             _ => somewhere(e, w, 10, 7, false, None),
         }
+    }
+
+    /// Blocks between it and another, along the axes.
+    fn steps_to(&self, id: i32) -> i32 {
+        let Some(o) = self.w.entities.get(id) else { return 0 };
+        let (a, b) = (self.e.block(), o.block());
+        (a.x - b.x).abs() + (a.y - b.y).abs() + (a.z - b.z).abs()
     }
 
     fn driven(&self) -> bool {
@@ -1532,7 +1947,9 @@ impl Turn<'_> {
         let food = &e.info().mob.as_ref()?.food;
         let (cube, young) = (e.kind == entity::SULFUR_CUBE, e.is_baby());
         nearest(self.w, e, &Who::Player, [0.0; 3], |p| {
+            let bare = e.kind == entity::HAPPY_GHAST && !young && e.gear(Gear::Body).is_empty();
             let wants = |s: &Stack| match (cube, young) {
+                _ if bare => s.tag(ItemTag::HappyGhastTemptItems),
                 (true, true) => s.tag(ItemTag::SulfurCubeFood),
                 (true, _) => sulfur::edible(s),
                 _ => food.contains(&s.item),
@@ -1558,7 +1975,17 @@ impl Turn<'_> {
         });
     }
 
-    fn stared_at(&self, id: i32) -> bool {
+    /// Whether somebody looks an enderman in the eye, or a plugin says so.
+    fn stared_at(&mut self, id: i32) -> bool {
+        let yes = self.meets_eyes(id);
+        if !rare::on(Rare::Stares) || self.w.entities.player(id).is_none() {
+            return yes;
+        }
+        let ev = vs_plugin::kit::Event { by: rare::who(self.w, Some(id)), number: yes as i32 as f64, ..rare::about(self.e) };
+        self.w.rare(Some(&mut *self.e), Rare::Stares, ev).is_some_and(|ev| ev.number != 0.0)
+    }
+
+    fn meets_eyes(&self, id: i32) -> bool {
         let Some(p) = self.w.entities.get(id) else { return false };
         if p.gear(Gear::Head).is(item::CARVED_PUMPKIN) {
             return false;
@@ -1596,6 +2023,7 @@ impl Turn<'_> {
                 m.who = nearest(w, e, who, [*far, 3.0, *far], |p| !p.is_spectator() && dist2(p.pos, e.pos) <= (far * visible(p, e.kind)).max(2.0).powi(2) && c.sees(w, e, p.id));
                 m.who.is_some()
             }
+            Goal::LookAround if wild::has_habits(self.e.kind) => self.chance(half(200)),
             Goal::LookAround => self.e.rng.next_float() < 0.02,
             Goal::Stroll { every, dry, idle, .. } => {
                 if self.driven() || *idle && self.e.m().idle >= 100 || !more::may_wander(self.e) || !self.chance(half(*every)) {
@@ -1606,19 +2034,17 @@ impl Turn<'_> {
                     true
                 })
             }
+            // Those with a brain set out again at once.
+            Goal::Swim { every: 0, .. } => {
+                let at = if self.e.in_water() { self.farther_water() } else { None };
+                m.a = half(150 + self.e.rng.next_int_bounded(101));
+                at.map(|p| m.at = p).is_some()
+            }
             Goal::Swim { every, .. } => {
                 if self.e.m().idle >= 100 || !more::may_wander(self.e) || !self.chance(half(*every)) {
                     return false;
                 }
-                for _ in 0..10 {
-                    let [x, y, z] = [10, 7, 10].map(|n: i32| self.e.rng.next_int_bounded(2 * n + 1) - n);
-                    let q = self.e.block().add(x, y, z);
-                    if self.w.get(q).is_water() {
-                        m.at = q.center();
-                        return true;
-                    }
-                }
-                false
+                swimmable(self.e, self.w, 10, 7).map(|p| m.at = p).is_some()
             }
             Goal::Fly { .. } => {
                 let busy = if self.e.kind == entity::BEE { !self.c.idle() || !self.chance(10) } else { self.driven() || self.e.m().idle >= 100 || !self.chance(half(120)) };
@@ -1668,6 +2094,13 @@ impl Turn<'_> {
                     return false;
                 }
                 let e = &*self.e;
+                if wild::has_habits(e.kind) {
+                    if !self.c.idle() {
+                        return false;
+                    }
+                    m.who = nearest(self.w, e, &Who::Kinds(vec![e.kind]), [16.0; 3], |o| mob::of(o).is_some_and(|m| m.age >= 0));
+                    return m.who.is_some_and(|p| (25.0..289.0).contains(&self.far(p)));
+                }
                 m.who = nearest(self.w, e, &Who::Kinds(vec![e.kind]), [8.0, 4.0, 8.0], |o| mob::of(o).is_some_and(|m| m.age >= 0));
                 m.who.is_some_and(|p| self.far(p) >= 9.0)
             }
@@ -1718,7 +2151,8 @@ impl Turn<'_> {
                 ok
             }
             Goal::BuckOff { .. } => {
-                if self.e.has_bit(bit::TAME) || self.e.riders.is_empty() {
+                let ridden_by_mob = |e: &Entity| e.kind == entity::ZOMBIE_HORSE && e.riders.first().and_then(|r| self.w.entities.get(*r)).is_some_and(|r| mob::of(r).is_some());
+                if self.e.has_bit(bit::TAME) || self.e.riders.is_empty() || ridden_by_mob(self.e) {
                     return false;
                 }
                 somewhere(self.e, self.w, 5, 4, false, None).is_some_and(|p| {
@@ -1776,11 +2210,11 @@ impl Turn<'_> {
             Goal::Crossbow { .. } => self.target().is_some() && self.holds(item::CROSSBOW),
             Goal::Throw { .. } => {
                 m.who = self.target();
-                m.who.is_some() && (self.e.kind != entity::DROWNED || self.holds(item::TRIDENT))
+                m.who.is_some() && (self.e.kind != entity::DROWNED || self.holds(item::TRIDENT)) && (self.e.kind != entity::FROSTBITE || self.keeps_apart(25.0))
             }
             Goal::FollowOwner { start, .. } => {
                 m.who = self.owner();
-                let free = !self.e.m().sitting && self.e.vehicle.is_none() && self.e.m().leash.is_none();
+                let free = !self.e.m().sitting && self.e.vehicle.is_none() && self.e.leash().is_none();
                 if free && m.who.is_none() && self.w.many && self.e.ticks % 10 < 2 {
                     self.call_owner();
                 }
@@ -1828,13 +2262,24 @@ impl Turn<'_> {
                 m.who = self.target().filter(|t| self.w.entities.get(*t).is_some_and(|t| t.player().is_some()));
                 m.who.is_some_and(|t| self.far(t) <= 256.0 && self.stared_at(t))
             }
+            Goal::HateAll { .. } => {
+                if !self.w.env.rules.universal_anger {
+                    return false;
+                }
+                let Some((id, at)) = self.e.living.as_ref().and_then(|l| l.attacker.map(|a| (a, l.attacked_at))) else { return false };
+                let hit = at > m.a && self.w.entities.get(id).is_some_and(|o| o.player().is_some());
+                if hit {
+                    m.a = at;
+                }
+                hit
+            }
             Goal::Revenge { spares, .. } => {
                 let Some((id, at)) = self.e.living.as_ref().and_then(|l| l.attacker.map(|a| (a, l.attacked_at))) else { return false };
                 if at == m.a || !good_target(self.c, self.w, self.e, id, f64::from(range(self.e) as f32), false) {
                     return false;
                 }
-                let by = self.w.entities.get(id);
-                if *spares && by.is_some_and(|b| crate::raid::is_raider(b.kind)) || self.w.env.rules.universal_anger && by.is_some_and(|b| b.player().is_some()) {
+                let by = self.w.entities.get(id).filter(|b| within_bound(self.e, b.block()));
+                if by.is_none() || *spares && by.is_some_and(|b| crate::raid::is_raider(b.kind)) || self.w.env.rules.universal_anger && by.is_some_and(|b| b.player().is_some()) {
                     return false;
                 }
                 m.who = Some(id);
@@ -1859,6 +2304,7 @@ impl Turn<'_> {
                         }
                     }
                     Only::Always if self.e.kind == entity::WITCH && crate::raid::band(self.e).is_some_and(|b| b.heals_at > self.w.env.game_time) => return false,
+                    Only::Allies if self.w.team_of(self.e).is_none() => return false,
                     Only::Adult | Only::Cubs if self.e.is_baby() => return false,
                     Only::Hated if self.e.m().anger <= self.w.env.game_time => return false,
                     _ => {}
@@ -1871,12 +2317,13 @@ impl Turn<'_> {
                         Only::Hatchlings | Only::WhiteHatchlings => t.is_baby() && !t.in_water(),
                         Only::Level => (t.pos[1] - e.pos[1]).abs() <= 4.0,
                         Only::Grown => !t.is_baby(),
+                        Only::Allies => is_enemy(t) && shulker::in_view(e, t, far),
                         Only::InView => w.env.difficulty > 0 && shulker::in_view(e, t, far),
                         Only::Apart => crate::geo::dist2(t.pos, e.pos) > 9.0,
                         Only::Cubs => dist2(t.pos, e.pos) < range(e) * range(e) / 4.0 && w.entities.any(&inflate(e.aabb(), [8.0, 4.0, 8.0]), |o| o.kind == entity::POLAR_BEAR && o.is_baby()),
                         Only::Strays => !t.has_bit(bit::TAME) && dist2(t.pos, e.pos) <= (range(e) * 0.25).powi(2),
                         Only::Always if e.kind == entity::DROWNED && t.player().is_some() => habits::within_reach(t, w),
-                        Only::Monsters => t.info().category == "monster" && t.kind != entity::CREEPER,
+                        Only::Monsters => is_enemy(t) && t.kind != entity::CREEPER,
                         _ => true,
                     };
                     // Whoever it goes for has to be in sight at first. `see` only tells whether it stays that way.
@@ -1893,7 +2340,9 @@ impl Turn<'_> {
                 let (id, at) = if matches!(g, Goal::Protect) { (l.attacker, l.attacked_at) } else { (l.last_target, l.last_target_at) };
                 let Some(id) = id.filter(|_| at != m.a) else { return false };
                 let peaceful = self.w.entities.get(id).is_some_and(|t| matches!(t.kind, entity::CREEPER | entity::GHAST | entity::ARMOR_STAND));
-                if peaceful || !good_target(self.c, self.w, self.e, id, f64::MAX, true) {
+                // Wolves do not fight other players for owners who could not hurt them.
+                let kept = self.e.kind == entity::WOLF && self.w.entities.get(id).is_some_and(|t| t.player().is_some() && o.player().is_some() && (!self.w.env.rules.pvp || self.w.spares(o, t)));
+                if peaceful || kept || !good_target(self.c, self.w, self.e, id, f64::MAX, true) {
                     return false;
                 }
                 (m.who, m.b) = (Some(id), at);
@@ -1934,6 +2383,9 @@ impl Turn<'_> {
             Goal::Breed { .. } => {
                 m.a < 60 && self.e.m().love > 0 && alive(self.w, m.who).and_then(mob::of).is_some_and(|o| o.love > 0)
             }
+            Goal::FollowParent { .. } if wild::has_habits(self.e.kind) => {
+                self.e.m().age < 0 && alive(self.w, m.who).is_some() && !self.c.idle() && m.who.is_some_and(|p| self.steps_to(p) > 4)
+            }
             Goal::FollowParent { .. } => {
                 self.e.m().age < 0 && alive(self.w, m.who).is_some() && m.who.is_some_and(|p| (9.0..=256.0).contains(&self.far(p)))
             }
@@ -1946,7 +2398,7 @@ impl Turn<'_> {
                     return false;
                 }
                 let Some(t) = self.target() else { return false };
-                if !chase { !self.c.idle() } else { self.w.entities.get(t).is_some_and(|t| t.player().is_none_or(|p| !p.mode.invulnerable())) }
+                if !chase { !self.c.idle() } else { self.w.entities.get(t).is_some_and(|t| within_bound(self.e, t.block()) && t.player().is_none_or(|p| !p.mode.invulnerable())) }
             }
             Goal::Pounce => {
                 let live = alive(self.w, m.who).is_some() && m.who.is_some_and(|t| self.far(t) <= 225.0);
@@ -1958,6 +2410,10 @@ impl Turn<'_> {
             Goal::CubeAttack => {
                 m.a -= 1;
                 self.target().is_some() && m.a > 0
+            }
+            Goal::Throw { .. } if self.e.kind == entity::FROSTBITE => {
+                m.who = self.target().or(m.who);
+                self.keeps_apart(9.0)
             }
             Goal::Throw { .. } => self.wants(g, m) || alive(self.w, m.who).is_some() && !self.c.idle(),
             Goal::Gather => wither::asleep(self.e),
@@ -2038,7 +2494,13 @@ impl Turn<'_> {
             Goal::Wild(o) => self.wild_begin(*o, m),
             Goal::More(a) => self.more_begin(*a, m),
             Goal::Habit(h) => self.habit_begin(*h, m),
-            Goal::LookAt { .. } => m.a = half(40 + self.e.rng.next_int_bounded(40)),
+            Goal::LookAt { .. } => {
+                m.a = half(40 + self.e.rng.next_int_bounded(40));
+                if let Some(x) = &mut self.e.m().wild {
+                    x.gaze = m.who;
+                }
+            }
+            Goal::HateAll { others } => grudge::hate_all(self.e, self.w, *others),
             Goal::LookAround => {
                 let a = std::f64::consts::TAU * self.e.rng.next_double();
                 m.at = [a.cos(), 0.0, a.sin()];
@@ -2067,7 +2529,12 @@ impl Turn<'_> {
                 self.e.m().mark(bit::ANGRY, true);
                 (m.a, m.b, m.c) = (-1, 0, -1);
             }
-            Goal::Throw { .. } => (m.a, m.b) = (-1, 0),
+            Goal::Throw { .. } => {
+                (m.a, m.b) = (-1, 0);
+                if self.e.kind == entity::FROSTBITE {
+                    self.e.m().mark(bit::ANGRY, true);
+                }
+            }
             Goal::Crossbow { .. } => (m.a, m.b, m.c) = (0, 0, 0),
             Goal::Leap { up } => {
                 let Some(t) = self.target().and_then(|t| self.w.entities.get(t)).map(|t| t.pos) else { return };
@@ -2135,7 +2602,7 @@ impl Turn<'_> {
         let friends = self.w.entities.find(&b, |o| o.kind == kind && o.id != me && Some(o.id) != at && mob::of(o).is_some_and(|m| m.target.is_none()));
         for f in friends {
             self.w.with_entity(f, |w, o| {
-                if !o.has_bit(bit::TAME) && habits::joins_in(o) {
+                if !o.has_bit(bit::TAME) && !at.and_then(|t| w.entities.get(t)).is_some_and(|t| w.allied(o, t)) && habits::joins_in(o) {
                     set_target(o, w, at);
                 }
             });
@@ -2146,6 +2613,11 @@ impl Turn<'_> {
         m.who = if matches!(g, Goal::Revenge { .. }) { m.who } else { None };
         match g {
             Goal::Own(o) => self.own_end(*o, m),
+            Goal::LookAt { .. } => {
+                if let Some(x) = &mut self.e.m().wild {
+                    x.gaze = None;
+                }
+            }
             Goal::Peek if self.target().is_some() => {}
             Goal::Peek | Goal::Besiege => self.opens(0),
             Goal::Wild(o) => self.wild_end(*o, m),
@@ -2162,6 +2634,9 @@ impl Turn<'_> {
                     self.e.m().target = None;
                 }
                 self.e.m().mark(bit::ANGRY, false);
+                if self.e.kind == entity::POLAR_BEAR {
+                    self.e.m().mark(bit::REARING, false);
+                }
                 self.c.halt();
             }
             Goal::Bow { .. } | Goal::Crossbow { .. } | Goal::Spear => {
@@ -2170,6 +2645,7 @@ impl Turn<'_> {
                     l.using = None;
                 }
             }
+            Goal::Throw { .. } if self.e.kind == entity::FROSTBITE => self.e.m().mark(bit::ANGRY, false),
             Goal::ShunSun => self.c.shade = false,
             Goal::Graze => m.a = 0,
             Goal::Swell => self.e.m().swell_dir = -1,
@@ -2189,6 +2665,18 @@ impl Turn<'_> {
 
     fn work(&mut self, g: &Goal, m: &mut Memo) {
         match g {
+            // Tadpoles have the brain of an animal and the goals of a fish, and those are faster.
+            Goal::Swim { every: 0, .. } if self.e.kind == entity::TADPOLE => {
+                if self.c.nav.speed < 1.0 && self.chance(half(40)) && let Some(p) = swimmable(self.e, self.w, 10, 7) {
+                    self.c.to(self.e, self.w, p, 1.0);
+                }
+            }
+            Goal::Swim { every: 0, .. } => {
+                m.a -= 1;
+                if m.a <= 0 {
+                    self.c.halt();
+                }
+            }
             Goal::Live => self.live(),
             Goal::Own(o) => self.own_work(*o, m),
             Goal::Wild(o) => self.wild_work(*o, m),
@@ -2201,6 +2689,7 @@ impl Turn<'_> {
             Goal::Breeze => self.breeze(),
             Goal::More(a) => self.more_work(*a, m),
             Goal::Habit(h) => self.habit_work(*h, m),
+            Goal::Panic { speed } if self.e.kind == entity::RABBIT => self.c.hop_at(self.e, *speed),
             Goal::Float | Goal::CubeFloat => {
                 if self.e.rng.next_float() < 0.8 {
                     self.c.jump = true;
@@ -2237,6 +2726,8 @@ impl Turn<'_> {
                 let Some(p) = m.who else { return };
                 let (neck, tilt) = (neck(self.e) + 20.0, self.tilt());
                 self.watch(p, neck, tilt);
+                let young = self.e.is_baby() && matches!(self.e.kind, entity::CAMEL | entity::SNIFFER | entity::ARMADILLO | entity::NAUTILUS | entity::ZOMBIE_NAUTILUS);
+                let stop = stop - young as i32 as f64;
                 if self.far(p) < stop * stop { self.c.halt() } else { _ = self.c.to_entity(self.e, self.w, p, 1, *speed) }
             }
             Goal::FollowParent { speed } => {
@@ -2272,6 +2763,7 @@ impl Turn<'_> {
                 }
                 let Some(r) = self.e.riders.first().copied() else { return };
                 let most = if matches!(self.e.kind, entity::LLAMA | entity::TRADER_LLAMA) { 30 } else { 100 };
+                let most = self.e.whim.as_ref().and_then(|w| w.temper).unwrap_or(most).max(1);
                 if let Some(u) = self.w.entities.get(r).filter(|r| r.player().is_some()).map(|r| r.uuid) {
                     if self.e.rng.next_int_bounded(most) < self.e.m().temper {
                         let x = self.e.m();
@@ -2369,11 +2861,18 @@ impl Turn<'_> {
                 let d = self.far(t);
                 let sees = self.c.sees(self.w, self.e, t);
                 m.b = if sees { m.b + 1 } else { 0 };
-                if d <= far * far && m.b >= 5 { self.c.halt() } else { _ = self.c.to_entity(self.e, self.w, t, 1, *speed) }
+                let frosty = self.e.kind == entity::FROSTBITE;
+                let (low, high) = match self.w.env.difficulty {
+                    _ if !frosty => (*low, *high),
+                    1 => (60, 60),
+                    3 => (15, 30),
+                    _ => (20, 40),
+                };
+                if d <= far * far && m.b >= 5 && !frosty { self.c.halt() } else { _ = self.c.to_entity(self.e, self.w, t, 1, *speed) }
                 self.watch(t, 30.0, 30.0);
                 m.a -= 1;
                 let part = d.sqrt() / far;
-                let next = |p: f64| (p * (high - low) as f64 + *low as f64).floor() as i32;
+                let next = |p: f64| (p * (high - low) as f64 + low as f64).floor() as i32;
                 if m.a == 0 {
                     if sees {
                         throw_at(self.e, self.w, t, (part as f32).clamp(0.1, 1.0));
@@ -2422,7 +2921,7 @@ impl Turn<'_> {
                         let from = [e.pos[0] + look[0] * 4.0, e.pos[1] + e.height as f64 * 0.5 + 0.5, e.pos[2] + look[2] * 4.0];
                         let aim = self.w.entities.get(t).map_or([0.0; 3], |t| [t.pos[0], t.pos[1] + t.height as f64 * 0.5, t.pos[2]]);
                         self.w.level_event(None, 1016, self.e.block(), 0);
-                        shot::fireball(self.w, entity::FIREBALL, from, sub(aim, from), Some(self.e.id), 1.0);
+                        shot::fireball(self.w, entity::FIREBALL, from, sub(aim, from), Some(self.e.id), self.e.whim.as_ref().and_then(|w| w.power).unwrap_or(1) as f32);
                         m.a = -40;
                     }
                 } else if m.a > 0 {
@@ -2446,10 +2945,10 @@ impl Turn<'_> {
                 } else if m.a >= long {
                     let n = 1.0 + if self.w.env.difficulty == 3 { 2.0 } else { 0.0 } + if long == 60 { 2.0 } else { 0.0 };
                     let by = Harm::from(damage::INDIRECT_MAGIC, self.e);
-                    let e = &*self.e;
+                    let e = &mut *self.e;
                     self.w.with_entity(t, |w, t| {
                         w.strikes(e, t);
-                        t.hurt(w, by, n)
+                        w.lending(e, |w| t.hurt(w, by, n))
                     });
                     strike(self.e, self.w, t);
                     self.e.m().target = None;
@@ -2465,7 +2964,7 @@ impl Turn<'_> {
                 }
                 let b = self.e.block();
                 let from = [b.x as f64 + 0.5, q.y as f64 + 0.5, b.z as f64 + 0.5];
-                if self.w.trace(from, q.center(), Aim::Outline, Mover3::of(self.e)).is_some_and(|h| h.block == q) {
+                if self.w.trace(from, q.center(), Aim::Outline, Mover3::of(self.e)).is_some_and(|h| h.block == q) && self.w.may_change(self.e, q, s.fluid_block()) {
                     self.w.remove(q, false);
                     self.w.notice_by(vs_data::ids::game_event::BLOCK_DESTROY, q, self.e);
                     self.e.m().carries = Some(default_state(s.block()));
@@ -2480,7 +2979,7 @@ impl Turn<'_> {
                 let s = self.w.fit(s, q);
                 let c = q.corner();
                 let free = !self.w.entities.any(&[c[0], c[1], c[2], c[0] + 1.0, c[1] + 1.0, c[2] + 1.0], |_| true);
-                if self.w.get(q).is_air() && !below.is(block::BEDROCK) && crate::blocks::full_collision(below) && self.w.can_survive(s, q) && free {
+                if self.w.get(q).is_air() && !below.is(block::BEDROCK) && crate::blocks::full_collision(below) && self.w.can_survive(s, q) && free && self.w.may_change(self.e, q, s) {
                     self.w.set_all(q, s);
                     self.w.notice_by(vs_data::ids::game_event::BLOCK_PLACE, q, self.e);
                     self.e.m().carries = None;
@@ -2520,12 +3019,60 @@ impl Turn<'_> {
         }
         m.a = (m.a - 1).max(0);
         if m.a <= 0 && in_reach(self.w, self.e, t) && self.c.sees(self.w, self.e, t) {
-            m.a = 20;
-            self.e.swing(self.w, false, false);
+            m.a = if self.e.kind == entity::FROSTBITE { 30 } else { 20 };
+            if self.e.kind != entity::POLAR_BEAR {
+                self.e.swing(self.w, false, false);
+            }
+            self.e.m().mark(bit::REARING, false);
             strike(self.e, self.w, t);
             if self.e.kind == entity::FOX {
                 self.noise(sound::ENTITY_FOX_BITE);
             }
+        } else if self.e.kind == entity::POLAR_BEAR {
+            // It stands up and roars before it strikes.
+            let wide = self.w.entities.get(t).map_or(0.0, |t| t.width) as f64 + 3.0;
+            if self.far(t) >= wide * wide {
+                m.a = 20;
+                self.e.m().mark(bit::REARING, false);
+            } else {
+                if m.a <= 0 {
+                    m.a = 20;
+                    self.e.m().mark(bit::REARING, false);
+                }
+                if m.a <= 10 {
+                    self.e.m().mark(bit::REARING, true);
+                    if self.e.ticks >= m.b {
+                        m.b = self.e.ticks + 40;
+                        let pitch = self.e.spread() * 0.2 + 1.0;
+                        self.e.sound(self.w, sound::ENTITY_POLAR_BEAR_WARNING, 1.0, pitch);
+                    }
+                }
+            }
+        }
+    }
+
+    /// `RangedZombie.shouldDoRangedAttack`: whether it rather throws, as long as the target is at least so far away.
+    fn keeps_apart(&mut self, least: f64) -> bool {
+        if !self.holds(item::ICE_BALL) {
+            return false;
+        }
+        let Some(t) = self.target() else { return false };
+        let d = self.far(t);
+        if d > 256.0 {
+            return false;
+        }
+        if d >= least {
+            return true;
+        }
+        if in_reach(self.w, self.e, t) {
+            return false;
+        }
+        let Some(at) = self.w.entities.get(t).map(Entity::block) else { return false };
+        // Also from close by at somebody it cannot get to.
+        let lost = |p: &Path| p.target == at && !p.reached;
+        match &self.c.nav.path {
+            Some(p) => lost(p),
+            None => self.c.plan(self.e, self.w, at, 0).as_ref().is_some_and(lost),
         }
     }
 
@@ -2540,16 +3087,17 @@ impl Turn<'_> {
             if here {
                 self.w.destroy(p, false);
             } else {
-                self.w.level_event(None, 2001, below, default_state(block::GRASS_BLOCK).0 as i32);
+                self.e.shatter(self.w, below, default_state(block::GRASS_BLOCK));
                 self.w.set(below, default_state(block::DIRT), flag::CLIENTS);
             }
         }
         self.w.notice_at(vs_data::ids::game_event::EAT, self.e.pos, self.e, None);
+        if !self.e.has_bit(bit::SHEARED) || self.w.rare_ok(Some(&mut *self.e), Rare::Regrow, |_, e| e.map_or_else(rare::some, rare::about)) {
+            self.e.m().mark(bit::SHEARED, false);
+        }
         let x = self.e.m();
-        x.mark(bit::SHEARED, false);
         if x.age < 0 {
-            x.age = (x.age + 1200).min(0);
-            self.e.resize();
+            mob::age_up(self.e, self.w, 60, false);
         }
     }
 
@@ -2774,13 +3322,18 @@ fn doing(e: &Entity, f: impl Fn(&Goal) -> bool) -> bool {
     p.goals.iter().zip(&m.goals).any(|(p, m)| m.on && f(&p.goal))
 }
 
+/// `isPanicking`.
+pub fn panics(e: &Entity) -> bool {
+    doing(e, |g| matches!(g, Goal::Panic { .. })) || wild::has_habits(e.kind) && e.living.as_ref().and_then(|l| l.last_harm).is_some_and(|h| e.ticks - h.1 <= 40)
+}
+
 /// Pushes a pig or strider forward for a while, unless something does already.
 pub fn boost(e: &mut Entity) -> bool {
-    let n = e.rng.next_int_bounded(841) + 140;
-    let m = e.m();
-    if m.swell_dir == 1 {
+    if e.m().swell_dir == 1 {
         return false;
     }
+    let n = e.rng.next_int_bounded(561) + 140;
+    let m = e.m();
     (m.swell_dir, m.swell, m.clock) = (1, 0, n);
     true
 }
@@ -2829,13 +3382,14 @@ pub fn strike(e: &mut Entity, w: &mut World, t: i32) -> bool {
     let tool = e.gear(Gear::Hand).clone();
     let by = Harm::from(kind, e);
     let throws = matches!(e.kind, HOGLIN | ZOGLIN);
-    let push = if throws { 0.0 } else { e.attr(attr::ATTACK_KNOCKBACK) } + tool.enchantment(Some(ENCHANTS.knockback)) as f64;
+    let push = if throws { 0.0 } else { e.attr(attr::ATTACK_KNOCKBACK) };
     let yaw = (e.yaw * (std::f32::consts::PI / 180.0)) as f64;
     let level = w.env.difficulty;
     let hit = w.with_entity(t, |w, t| {
-        let n = n + crate::combat::bonus(&tool, t);
+        let push = crate::combat::shove(w, &tool, t, e, &by, push as f32) as f64;
+        let n = n + crate::combat::bonus_by(w, &tool, t, e, &by, n);
         w.strikes(e, t);
-        let hit = t.hurt(w, by, n);
+        let hit = w.lending(e, |w| t.hurt(w, by, n));
         if e.kind == RAVAGER && t.living.as_ref().is_some_and(|l| l.blocked_at == t.ticks) {
             crate::raid::blocked(e, w, t);
         }
@@ -2852,20 +3406,23 @@ pub fn strike(e: &mut Entity, w: &mut World, t: i32) -> bool {
         if e.kind == IRON_GOLEM {
             t.vel[1] += 0.4f32 as f64 * (1.0 - t.attr(attr::KNOCKBACK_RESISTANCE)).max(0.0);
         }
-        crate::combat::after_hit(w, e, t, &tool);
+        crate::combat::after_hit(w, e, t, &tool, &by);
         let bad = |t: &mut Entity, w: &mut World, k: u8, secs: i32| {
             if secs > 0 {
-                t.add_effect(w, k, secs * 20, 0);
+                crate::rare::because("attack", || t.add_effect(w, k, secs * 20, 0));
             }
         };
         match e.kind {
-            ZOMBIE | ZOMBIE_VILLAGER | HUSK | DROWNED => {
+            ZOMBIE | ZOMBIE_VILLAGER | HUSK | DROWNED | FROSTBITE => {
                 let d = mob::local_difficulty(w);
                 if tool.is_empty() && e.fire > 0 && e.rng.next_float() < d * 0.3 {
-                    t.ignite(40 * d as i32);
+                    t.kindle(w, 40 * d as i32, "attack", Some(crate::plugins::being(e)));
                 }
                 if e.kind == HUSK && tool.is_empty() {
-                    t.add_effect(w, effect::HUNGER, 140 * d as i32, 0);
+                    crate::rare::because("attack", || t.add_effect(w, effect::HUNGER, 140 * d as i32, 0));
+                }
+                if e.kind == FROSTBITE {
+                    crate::rare::because("attack", || t.add_effect(w, effect::FREEZING, 60, 0));
                 }
             }
             CAVE_SPIDER => bad(t, w, effect::POISON, [0, 0, 7, 15][level.clamp(0, 3) as usize]),
@@ -2944,9 +3501,20 @@ fn throw_at(e: &mut Entity, w: &mut World, t: i32, power: f32) {
             e.sound(w, sound::ENTITY_WITCH_THROW, 1.0, pitch);
             w.add_entity(s);
         }
+        FROSTBITE => {
+            let held = e.gear(Gear::Hand);
+            let ball = if held.is(item::ICE_BALL) { held.clone() } else { Stack::new(item::ICE_BALL, 1) };
+            let mut s = shot::make(w, from, &ball, Some(e.id));
+            shot::aim(&mut s, [d[0], at[1] + height / 3.0 - from[1] + flat * (0.03 * 4.0), d[2]], 1.6, wild);
+            e.sound(w, sound::ENTITY_FROSTBITE_THROW, 1.0, 0.4 * pitch);
+            w.add_entity(s);
+            e.swing(w, false, false);
+        }
         DROWNED => {
-            let mut s = shot::make(w, from, &Stack::new(item::TRIDENT, 1), Some(e.id));
-            shot::aim(&mut s, [d[0], at[1] + height / 3.0 - from[1] + flat * 0.2f32 as f64, d[2]], 1.6, wild);
+            let held = e.gear(Gear::Hand);
+            let trident = if held.is(item::TRIDENT) { held.clone() } else { Stack::new(item::TRIDENT, 1) };
+            let mut s = shot::make(w, from, &trident, Some(e.id));
+            shot::aim(&mut s, [d[0], at[1] + height / 3.0 - from[1] + flat * (0.05 * 4.0), d[2]], 1.6, wild);
             e.sound(w, sound::ENTITY_DROWNED_SHOOT, 1.0, pitch);
             w.add_entity(s);
         }
@@ -2970,7 +3538,7 @@ fn throw_at(e: &mut Entity, w: &mut World, t: i32, power: f32) {
             if e.kind == WITHER_SKELETON {
                 s.fire = 2000;
             }
-            shot::aim(&mut s, [d[0], at[1] + height / 3.0 - from[1] + flat * 0.2f32 as f64, d[2]], 1.6, wild);
+            shot::aim(&mut s, [d[0], at[1] + height / 3.0 - from[1] + flat * (0.05 * 4.0), d[2]], 1.6, wild);
             let snd = if bow.is(item::CROSSBOW) { sound::ITEM_CROSSBOW_SHOOT } else { sound::ENTITY_SKELETON_SHOOT };
             e.sound(w, snd, 1.0, pitch);
             w.add_entity(s);
@@ -3007,11 +3575,15 @@ fn think(e: &mut Entity, w: &mut World) {
         e.m().brain.mind = Some(mind);
         return;
     }
+    if let Some((to, speed)) = t.e.m().brain.called.take() {
+        t.c.to(t.e, t.w, to, speed);
+    }
     let ridden = t.e.riders.first().and_then(|r| t.w.entities.get(*r)).is_some_and(|r| r.player().is_none() && mob::of(r).is_some());
     let boat = t.e.vehicle.and_then(|v| t.w.entities.get(v)).is_some_and(Entity::is_boat);
-    let off = if ridden { MOVE | JUMP | LOOK } else if boat { JUMP } else { 0 };
+    let taken = t.e.m().brain.off;
+    let off = if ridden { MOVE | JUMP | LOOK } else if boat { JUMP } else { 0 } | taken;
     if whole {
-        select(&mut t, &plans.targets, &mut m.targets, &mut lock, 0, |_| [true, false, false]);
+        select(&mut t, &plans.targets, &mut m.targets, &mut lock, if taken & TARGET != 0 { 255 } else { 0 }, |_| [true, false, false]);
         select(&mut t, &plans.goals, &mut m.goals, &mut m.locks, off, |f| [f & MOVE != 0, f & LOOK != 0, f & JUMP != 0]);
     } else {
         for (l, s) in [(&plans.targets, &mut m.targets), (&plans.goals, &mut m.goals)] {
@@ -3021,9 +3593,6 @@ fn think(e: &mut Entity, w: &mut World) {
         }
     }
     m.target_lock = lock[0];
-    if let Some(to) = t.e.m().brain.called.take() {
-        t.c.to(t.e, t.w, to, 1.0);
-    }
     match steers(t.e, t.w).map(|v| v.id) {
         // Whoever rides a mob decides where it goes.
         Some(v) => {
@@ -3041,8 +3610,16 @@ fn think(e: &mut Entity, w: &mut World) {
     }
     extra(&mut t);
     t.c.tick_move(t.e, t.w);
-    t.c.tick_look(t.e);
-    let jump = std::mem::take(&mut t.c.jump);
+    if !std::mem::take(&mut t.c.held) {
+        t.c.tick_look(t.e);
+    }
+    let mut jump = std::mem::take(&mut t.c.jump);
+    if t.e.kind == entity::RABBIT {
+        if jump {
+            t.c.start_hop(t.e, t.w);
+        }
+        jump = t.c.leap.leaping;
+    }
     if std::mem::take(&mut t.c.sings) {
         sulfur::hops(t.e, t.w);
     }
@@ -3097,6 +3674,7 @@ fn extra(t: &mut Turn) {
     use entity::*;
     let Turn { c, e, w } = t;
     match e.kind {
+        RABBIT => c.tick_hops(e, w),
         SQUID | GLOW_SQUID => {
             c.phase += c.pace;
             if c.phase > std::f32::consts::TAU {
@@ -3147,12 +3725,16 @@ fn extra(t: &mut Turn) {
     }
 }
 
+fn bat_may(e: &mut Entity, w: &mut World, awake: bool) -> bool {
+    w.rare_ok(Some(e), Rare::Bat, |_, e| Event { number: awake as i32 as f64, ..e.map_or_else(rare::some, rare::about) })
+}
+
 fn bat(c: &mut Ctl, e: &mut Entity, w: &mut World) {
     let p = e.block();
     let up = p.rel(Dir::Up);
     if e.has_bit(bit::RESTING) {
         let near = w.nearest_player(e.pos, 4.0).is_some();
-        if !w.get(up).conductor() || near {
+        if (!w.get(up).conductor() || near) && bat_may(e, w, true) {
             e.m().mark(bit::RESTING, false);
             w.level_event(None, 1025, p, 0);
         } else {
@@ -3180,7 +3762,7 @@ fn bat(c: &mut Ctl, e: &mut Entity, w: &mut World) {
     e.vel[1] *= 0.6;
     e.yaw = yaw_of(e.vel[0], e.vel[2]);
     set_speed(e, 0.5);
-    if e.rng.next_int_bounded(100) == 0 && w.get(up).conductor() {
+    if e.rng.next_int_bounded(100) == 0 && w.get(up).conductor() && bat_may(e, w, false) {
         e.m().mark(bit::RESTING, true);
     }
 }
@@ -3189,19 +3771,42 @@ fn bat(c: &mut Ctl, e: &mut Entity, w: &mut World) {
 
 pub fn tick(e: &mut Entity, w: &mut World) {
     let stood = e.on_ground;
+    let old = w.heeds(On::Target).then(|| mob::of(e).and_then(|m| m.target));
+    let way = rare::on(Rare::Way).then(|| heads_for(e));
     tick_mob(e, w);
+    if let Some(old) = way
+        && let Some(to) = heads_for(e).filter(|n| Some(*n) != old)
+    {
+        let by = mob::of(e).and_then(|m| m.target).and_then(|t| w.entities.get(t)).filter(|t| t.block() == to).map(crate::plugins::being);
+        let ev = Event { by, to: Some(rare::spot(w, to.corner())), ..rare::about(e) };
+        if w.rare(Some(&mut *e), Rare::Way, ev).is_none() {
+            stop(e);
+        }
+    }
+    if let Some(old) = old
+        && let Some(new) = mob::of(e).and_then(|m| m.target).filter(|n| Some(*n) != old)
+        && let Some(by) = w.entities.get(new).map(crate::plugins::being)
+        && !crate::plugins::agreed(e, w, On::Target, crate::plugins::being(e), Some(by), "")
+    {
+        e.m().target = None;
+    }
     if sulfur::is_cube(e.kind) && e.on_ground && !stood && !e.removed {
         sulfur::lands(e, w);
     }
 }
 
 fn tick_mob(e: &mut Entity, w: &mut World) {
+    e.leave_souls(w);
     if e.kind == entity::ARMOR_STAND {
         e.base_tick(w);
         e.tick_living(w);
         if !e.removed {
+            e.ease_off();
+            // Those without weight stay wherever they are put.
+            e.no_physics = e.is_marker() || e.flags.no_gravity || e.is_ghost();
             e.tick_movement(w);
         }
+        e.check_gear(w);
         return;
     }
     if e.kind == entity::ENDER_DRAGON {
@@ -3246,7 +3851,7 @@ fn tick_mob(e: &mut Entity, w: &mut World) {
     if e.kind == entity::CREEPER && live && swell(e, w) {
         return;
     }
-    mob::tick_leash(e, w);
+    super::lead::tick(e, w);
     if let Some(l) = &mut e.living
         && let Some(u) = &mut l.using
     {
@@ -3257,6 +3862,9 @@ fn tick_mob(e: &mut Entity, w: &mut World) {
         }
     }
     let driver = super::vehicle::driver(e, w);
+    if driver.is_none() && !e.has_bit(bit::NO_AI) {
+        e.ease_off();
+    }
     if !live || e.has_bit(bit::NO_AI) {
         if let Some(l) = &mut e.living {
             (l.jumping, l.input) = (false, [0.0; 3]);
@@ -3266,7 +3874,7 @@ fn tick_mob(e: &mut Entity, w: &mut World) {
         if wild::has_habits(e.kind) {
             wild::tick(e, w);
         }
-        if crate::raid::frozen(e) || rears(e) && e.m().bits & (bit::EATING | bit::REARING) != 0 {
+        if e.has_bit(bit::UNAWARE) || crate::raid::frozen(e) || rears(e) && e.m().bits & (bit::EATING | bit::REARING) != 0 {
             if let Some(l) = &mut e.living {
                 (l.jumping, l.input) = (false, [0.0; 3]);
             }
@@ -3280,18 +3888,27 @@ fn tick_mob(e: &mut Entity, w: &mut World) {
         e.tick_frost(w);
         e.push_others(w);
         let steered = matches!(e.kind, entity::PIG | entity::STRIDER);
+        let ahead = driver.and_then(|d| w.entities.get(d)).and_then(|d| d.living.as_ref()).is_some_and(|l| l.input[2] > 0.0);
+        if !ahead {
+            e.m().gallop = 0;
+        }
         let m = e.m();
         if steered && m.swell_dir == 1 {
             // How long the push from a carrot or fungus on a stick lasts.
             m.swell += 1;
-            if m.swell > m.clock {
-                m.swell_dir = 0;
+            if m.swell - 1 > m.clock {
+                (m.swell_dir, m.clock) = (0, 0);
             }
         }
     } else if !e.has_bit(bit::NO_AI) {
-        e.no_physics = e.kind == entity::VEX;
+        e.no_physics = e.kind == entity::VEX || e.is_ghost();
         e.tick_movement(w);
-        e.no_physics = false;
+        e.no_physics = e.is_ghost();
+    } else {
+        // It stands still, but the world goes on around it.
+        e.touch_blocks(w);
+        e.tick_frost(w);
+        e.push_others(w);
     }
     if e.removed {
         return;
@@ -3318,15 +3935,22 @@ fn swell(e: &mut Entity, w: &mut World) -> bool {
         e.sound(w, sound::ENTITY_CREEPER_PRIMED, 1.0, 0.5);
         w.notice_at(vs_data::ids::game_event::PRIME_FUSE, e.pos, e, None);
     }
+    let (fuse, radius) = e.whim.as_ref().map_or((30, 3), |w| (w.fuse.unwrap_or(30), w.power.unwrap_or(3)));
     let m = e.m();
     m.swell = (m.swell + m.swell_dir).max(0);
-    if m.swell < 30 {
+    if m.swell < fuse {
         return false;
     }
-    let power = if m.is(bit::CHARGED) { 6.0 } else { 3.0 };
+    let power = radius as f32 * if m.is(bit::CHARGED) { 2.0 } else { 1.0 };
     e.removed = true;
     let at = e.pos;
-    w.explode(&super::tnt::Blast { at, power, source: Some(e.id), owner: Some(e.id), foe: Some(super::Foe::of(e)), breaks: w.griefing(e.block()), decay: w.env.rules.mob_decay, ..Default::default() });
+    let blast = super::tnt::Blast { at, power, source: Some(e.id), side: Some(e.uuid), cause: Some(e.kind), owner: Some(e.id), foe: Some(super::Foe::of(e)), breaks: w.griefing(e.block()), decay: w.env.rules.mob_decay, ..Default::default() };
+    w.lending(e, |w| w.explode(&blast));
+    let effects = e.living.as_ref().map_or_else(Vec::new, |l| l.effects.clone());
+    if !effects.is_empty() {
+        super::shot::creeper_cloud(w, at, effects);
+    }
+    e.part(w);
     true
 }
 
@@ -3337,6 +3961,50 @@ fn in_sun(e: &mut Entity, w: &World) -> bool {
     let b = brightness(w, e.block());
     let wet = e.in_water() || e.in_rain(w) || e.in_powder_snow || e.was_in_powder_snow;
     b > 0.5 && e.rng.next_float() * 30.0 < (b - 0.4) * 2.0 && !wet && w.sees_sky(block_at(e.eyes()))
+}
+
+/// Counts down to the next egg or scute, which comes after `n` to twice as many ticks.
+fn time_is_up(e: &mut Entity, n: i32) -> bool {
+    let new = e.rng.next_int_bounded(n) + n;
+    let m = e.m();
+    if m.clock <= 0 {
+        // The first time.
+        m.clock = new;
+    }
+    m.clock -= 1;
+    m.clock == 0
+}
+
+/// Sparkles for ten steps of four ticks after something made it grow.
+fn show_food(e: &mut Entity, w: &mut World, left: u8) {
+    if left % 4 == 0 {
+        let at = [e.pos[0] + e.width as f64 * (2.0 * e.rng.next_double() - 1.0), e.pos[1] + e.height as f64 * e.rng.next_double() + 0.5, e.pos[2] + e.width as f64 * (2.0 * e.rng.next_double() - 1.0)];
+        w.particles(particle::HAPPY_VILLAGER, at, 1, [0.0; 3], 0.0);
+    }
+    e.m().brain.fed = left - 1;
+}
+
+/// The same after a golden dandelion stopped it from growing, or let it grow again.
+fn show_seal(e: &mut Entity, w: &mut World) {
+    let left = e.m().brain.sealed;
+    if left % 2 == 0 {
+        let locked = e.has_bit(bit::AGE_LOCKED);
+        let up = e.height as f64 * (1.0 + 0.2 * e.rng.next_double()) + if locked { 0.2 } else { 0.0 };
+        let at = [e.pos[0] + e.width as f64 * (2.0 * e.rng.next_double() - 1.0), e.pos[1] + up, e.pos[2] + e.width as f64 * (2.0 * e.rng.next_double() - 1.0)];
+        w.particles(if locked { particle::PAUSE_MOB_GROWTH } else { particle::RESET_MOB_GROWTH }, at, 1, [0.0; 3], 0.0);
+    }
+    e.m().brain.sealed = left - 1;
+}
+
+/// `AgeableMob.ageBoundaryReached`, for those who are no longer young.
+fn grown_up(e: &mut Entity, w: &mut World) {
+    if e.kind == entity::TURTLE && w.env.rules.mob_drops {
+        w.let_fall(e, e.pos, Stack::new(item::TURTLE_SCUTE, 1));
+    }
+    let boat = e.vehicle.and_then(|v| w.entities.get(v)).filter(|v| vs_data::data().entity_tag(vs_data::ids::EntityTag::Boat, v.kind));
+    if boat.is_some_and(|b| e.width >= b.width) {
+        w.dismount(e);
+    }
 }
 
 /// Horses that rise on their hind legs.
@@ -3356,6 +4024,7 @@ pub(super) fn rear(e: &mut Entity) {
 
 /// Horses heal, graze and rear up now and then.
 fn horse(e: &mut Entity, w: &mut World) {
+    super::mob::trap(e, w);
     if e.rng.next_int_bounded(900) == 0 {
         e.heal(1.0);
     }
@@ -3402,8 +4071,8 @@ fn dash(e: &mut Entity, w: &mut World) {
         if wait == 1 {
             let wet = e.water.eyes;
             match e.kind {
-                entity::CAMEL => w.sound_at(None, e.block().center(), sound::ENTITY_CAMEL_DASH_READY, crate::update::Source::Neutral, 1.0, 1.0),
-                entity::CAMEL_HUSK => w.sound_at(None, e.block().center(), sound::ENTITY_CAMEL_HUSK_DASH_READY, crate::update::Source::Neutral, 1.0, 1.0),
+                entity::CAMEL => e.sound(w, sound::ENTITY_CAMEL_DASH_READY, 1.0, 1.0),
+                entity::CAMEL_HUSK => e.sound(w, sound::ENTITY_CAMEL_HUSK_DASH_READY, 1.0, 1.0),
                 entity::NAUTILUS => e.sound(w, if wet { sound::ENTITY_NAUTILUS_DASH_READY } else { sound::ENTITY_NAUTILUS_DASH_READY_LAND }, 1.0, 1.0),
                 _ => e.sound(w, if wet { sound::ENTITY_ZOMBIE_NAUTILUS_DASH_READY } else { sound::ENTITY_ZOMBIE_NAUTILUS_DASH_READY_LAND }, 1.0, 1.0),
             }
@@ -3425,6 +4094,9 @@ pub fn jumps(e: &mut Entity, w: &mut World) {
         entity::ZOMBIE_NAUTILUS => (if wet { sound::ENTITY_ZOMBIE_NAUTILUS_DASH } else { sound::ENTITY_ZOMBIE_NAUTILUS_DASH_LAND }, 1.0),
         _ => return,
     };
+    if !w.rare_ok(Some(&mut *e), Rare::HorseJump, |_, e| e.map_or_else(rare::some, rare::about)) {
+        return;
+    }
     if rears(e) {
         rear(e);
     } else {
@@ -3480,6 +4152,7 @@ fn after(e: &mut Entity, w: &mut World) {
         SHULKER => shulker::tick(e, w),
         SULFUR_CUBE => sulfur::gather(e, w),
         STRIDER => nether::stride(e, w, false),
+        HAPPY_GHAST => glad::tick(e, w),
         ENDERMITE if !e.has_bit(bit::STAYS) && e.name.is_none() => {
             e.m().clock += 1;
             if e.m().clock >= 2400 {
@@ -3490,9 +4163,9 @@ fn after(e: &mut Entity, w: &mut World) {
         _ => grudge::tick(e, w),
     }
     habits::after(e, w);
-    if e.tag(EntityTag::BurnInDaylight) && in_sun(e, w) {
+    if e.burns_in_sun() && in_sun(e, w) {
         if e.gear(Gear::Head).is_empty() {
-            e.ignite(160);
+            e.kindle(w, 160, "sun", None);
         } else if e.rng.next_int_bounded(2) > 0 {
             e.wear_down(w, Gear::Head, 1);
         }
@@ -3504,17 +4177,28 @@ fn after(e: &mut Entity, w: &mut World) {
     let (animal, ages) = (brain.animal, brain.ageable);
     if ages {
         let m = e.m();
-        if m.age < 0 && !m.is(bit::AGE_LOCKED) {
-            m.age += 1;
-            if m.age == 0 {
-                e.resize();
-                if e.kind == SULFUR_CUBE {
-                    mob::set_size(e, 2);
-                }
-            }
-        } else if m.age > 0 {
-            m.age -= 1;
+        let age = m.age;
+        let fed = m.brain.fed;
+        if fed > 0 {
+            show_food(e, w, fed);
         }
+        if age > 0 {
+            e.m().age -= 1;
+        } else if mob::can_grow(e) {
+            mob::set_age(e, w, age + 1);
+        }
+        // However it came of age: by itself, or because it was fed.
+        let m = e.m();
+        let young = m.age < 0;
+        if std::mem::replace(&mut m.brain.young, young) && !young {
+            grown_up(e, w);
+        }
+    }
+    if e.kind == TADPOLE && !e.has_bit(bit::AGE_LOCKED) && mob::tadpole_grows(e, w, 1) {
+        return;
+    }
+    if e.m().brain.sealed > 0 {
+        show_seal(e, w);
     }
     if animal {
         let m = e.m();
@@ -3523,23 +4207,19 @@ fn after(e: &mut Entity, w: &mut World) {
         }
         if m.love > 0 {
             m.love -= 1;
-            if m.love % 10 == 0 {
-                let at = [e.pos[0], e.pos[1] + e.height as f64 * 0.5 + 0.5, e.pos[2]];
-                w.particles(particle::HEART, at, 1, [e.width as f64 / 2.0, 0.3, e.width as f64 / 2.0], 0.0);
-            }
         }
     }
     if matches!(e.kind, BLAZE | ENDERMAN | STRIDER | SNOW_GOLEM) && (e.in_water() || e.in_rain(w)) {
         e.hurt(w, Harm::plain(damage::DROWN), 1.0);
     }
     match e.kind {
+        PARROT if !e.on_ground && e.vel[1] < 0.0 => e.vel[1] *= 0.6,
         CHICKEN => {
             if !e.on_ground && e.vel[1] < 0.0 {
                 e.vel[1] *= 0.6;
             }
             if e.m().age >= 0 && e.riders.is_empty() {
-                e.m().clock -= 1;
-                if e.m().clock <= 0 {
+                if time_is_up(e, 6000) {
                     let egg = match data().entries("chicken_variant").get(e.m().look as usize).map(String::as_str) {
                         Some("cold") => item::BLUE_EGG,
                         Some("warm") => item::BROWN_EGG,
@@ -3547,10 +4227,17 @@ fn after(e: &mut Entity, w: &mut World) {
                     };
                     let pitch = e.spread() * 0.2 + 1.0;
                     e.sound(w, sound::ENTITY_CHICKEN_EGG, 1.0, pitch);
-                    w.spawn_item(e.pos, Stack::new(egg, 1));
+                    w.let_fall(e, e.pos, Stack::new(egg, 1));
                     w.notice_at(vs_data::ids::game_event::ENTITY_PLACE, e.pos, e, None);
-                    e.m().clock = e.rng.next_int_bounded(6000) + 6000;
                 }
+            }
+        }
+        ARMADILLO => {
+            if time_is_up(e, 6000) && e.m().age >= 0 && w.env.rules.mob_drops {
+                w.let_fall(e, e.pos, Stack::new(item::ARMADILLO_SCUTE, 1));
+                let pitch = e.spread() * 0.2 + 1.0;
+                e.sound(w, sound::ENTITY_ARMADILLO_SCUTE_DROP, 1.0, pitch);
+                w.notice_at(vs_data::ids::game_event::ENTITY_PLACE, e.pos, e, None);
             }
         }
         SLIME | MAGMA_CUBE => {
@@ -3569,7 +4256,7 @@ fn after(e: &mut Entity, w: &mut World) {
                     let side = |a: i32| (a * 2 - 1) as f64 * 0.25;
                     let q = block_at([e.pos[0] + side(i % 2), e.pos[1], e.pos[2] + side(i / 2 % 2)]);
                     let snow = default_state(block::SNOW);
-                    if w.get(q).is_air() && w.can_survive(snow, q) {
+                    if w.get(q).is_air() && w.can_survive(snow, q) && w.may_change(e, q, snow) {
                         w.set_all(q, snow);
                         w.notice_by(vs_data::ids::game_event::BLOCK_PLACE, q, e);
                     }
@@ -3607,7 +4294,13 @@ fn after(e: &mut Entity, w: &mut World) {
             e.on_ground = false;
             e.needs_sync = true;
         }
-        ZOMBIE | HUSK => soak(e, w),
+        ZOMBIE | HUSK | FROSTBITE | DROWNED | SKELETON => changes(e, w),
+        VILLAGER => {
+            // Shaking the head, or darkness.
+            if e.m().clock > 0 {
+                e.m().clock -= 1;
+            }
+        }
         ZOMBIE_VILLAGER => {
             if e.m().clock > 0 {
                 e.m().clock -= 1;
@@ -3637,36 +4330,48 @@ fn after(e: &mut Entity, w: &mut World) {
     fish_dry_out(e, w);
 }
 
+/// It keeps looking where a command turned it for the rest of the tick.
+pub fn hold_still(e: &mut Entity) {
+    if let Some(m) = mob::of_mut(e).and_then(|m| m.brain.mind.as_mut()) {
+        m.ctl.held = true;
+    }
+}
+
+/// Whether it lives off its air on land, and needs none under water: `handleAirSupply`.
+pub fn dries_out(kind: u16) -> bool {
+    use entity::*;
+    matches!(kind, COD | SALMON | PUFFERFISH | TROPICAL_FISH | SQUID | GLOW_SQUID | TADPOLE | AXOLOTL | NAUTILUS)
+}
+
 /// Water animals suffocate on land.
 fn fish_dry_out(e: &mut Entity, w: &mut World) {
     use entity::*;
-    if e.kind == DOLPHIN {
+    if !dries_out(e.kind) || matches!(e.kind, AXOLOTL | NAUTILUS) && e.has_bit(bit::NO_AI) {
         return;
     }
-    if !matches!(e.kind, COD | SALMON | PUFFERFISH | TROPICAL_FISH | SQUID | GLOW_SQUID | TADPOLE) || e.in_water() {
-        if e.info().category.contains("water") && e.in_water() {
-            e.air = 300;
-        }
+    if e.in_water() || e.kind == AXOLOTL && e.in_rain(w) {
+        let n = if e.kind == AXOLOTL { 6000 } else { e.most_air() };
+        e.set_air(w, n);
         return;
     }
-    // The part common to all living things fills the air up again, so take that back too.
-    e.air -= 5;
+    e.set_air(w, e.air - 1);
     if e.air <= -20 {
-        e.air = 0;
-        e.hurt(w, Harm::plain(damage::DRY_OUT), 2.0);
+        e.set_air(w, 0);
+        let why = if matches!(e.kind, AXOLOTL | NAUTILUS) { damage::DRY_OUT } else { damage::DROWN };
+        e.hurt(w, Harm::plain(why), 2.0);
     }
 }
 
 /// Slimes hurt whom they touch.
 fn bump(e: &mut Entity, w: &mut World) {
     let id = e.id;
-    let near = w.entities.find(&e.aabb(), |o| o.id != id && !o.is_dead() && (o.player().is_some_and(|p| !p.mode.invulnerable()) || o.kind == entity::IRON_GOLEM));
+    let near = w.entities.find(&e.aabb(), |o| o.id != id && !o.is_dead() && (o.player().is_some_and(|p| !p.mode.invulnerable()) || o.kind == entity::IRON_GOLEM) && !w.spares(e, o));
     let n = e.attr(attr::ATTACK_DAMAGE) as f32 + if e.kind == entity::MAGMA_CUBE { 2.0 } else { 0.0 };
     for t in near {
         let by = Harm::from(damage::MOB_ATTACK, e);
         let struck = w.with_entity(t, |w, t| {
             w.strikes(e, t);
-            t.hurt(w, by, n)
+            w.lending(e, |w| t.hurt(w, by, n))
         });
         if struck == Some(true) {
             let pitch = e.spread() * 0.2 + 1.0;
@@ -3675,19 +4380,50 @@ fn bump(e: &mut Entity, w: &mut World) {
     }
 }
 
-/// Zombies under water turn into drowned, husks into zombies.
-fn soak(e: &mut Entity, w: &mut World) {
-    if !e.water.eyes {
-        if e.m().clock >= 0 {
-            e.m().clock = 0;
-        }
+/// Zombies under water turn into drowned, and in powder snow into frostbites. Skeletons turn into strays there.
+fn changes(e: &mut Entity, w: &mut World) {
+    use entity::*;
+    // What it turns into, and with which sound.
+    let wet = match e.kind {
+        ZOMBIE => Some((DROWNED, 1040)),
+        HUSK => Some((ZOMBIE, 1041)),
+        FROSTBITE => Some((ZOMBIE, 1057)),
+        _ => None,
+    };
+    let cold = match e.kind {
+        ZOMBIE => Some((FROSTBITE, 1056)),
+        HUSK => Some((ZOMBIE, 1041)),
+        DROWNED => Some((ZOMBIE, 1058)),
+        SKELETON => Some((STRAY, 1048)),
+        _ => None,
+    };
+    if e.is_dead() || e.has_bit(bit::NO_AI) {
         return;
     }
-    e.m().clock += 1;
-    if e.m().clock >= 900 {
-        let (kind, sound) = if e.kind == entity::HUSK { (entity::ZOMBIE, 1041) } else { (entity::DROWNED, 1040) };
-        mob::turn_into(e, w, kind);
-        w.level_event(None, sound, e.block(), 0);
+    let (soaks, chills) = (e.water.eyes, e.in_powder_snow && !e.dressed_warmly());
+    let m = e.m();
+    let count = |n: &mut i32, on: bool, start: i32| {
+        *n = if on { *n + 1 } else { 0 };
+        *n > start + mob::CHANGING
+    };
+    let mut to = wet.filter(|_| count(&mut m.clock, soaks, mob::SOAKED));
+    if to.is_none() {
+        to = cold.filter(|_| count(&mut m.chill, chills, mob::CHILLED));
+    }
+    let Some((kind, sound)) = to else { return };
+    let (silent, at, bold) = (e.flags.silent, e.block(), e.has_bit(bit::BREAKS_DOORS));
+    let id = mob::turn_into(e, w, kind);
+    if kind != STRAY {
+        w.with_entity(id, |w, z| {
+            let n = mob::special(w);
+            mob::strengthen(z, w, n);
+            if bold {
+                z.m().mark(bit::BREAKS_DOORS, true);
+            }
+        });
+    }
+    if !silent {
+        w.level_event(None, sound, at, 0);
     }
 }
 
@@ -3706,7 +4442,7 @@ fn cured(e: &mut Entity, w: &mut World) {
         v.m().trade = trade;
         v.m().owner = None;
     }
-    w.with_entity(id, |w, v| v.add_effect(w, effect::NAUSEA, 200, 0));
+    w.with_entity(id, |w, v| crate::rare::because("conversion", || v.add_effect(w, effect::NAUSEA, 200, 0)));
 }
 
 /// Mobs that collect things take what lies around them.
@@ -3755,7 +4491,7 @@ fn pick_up(e: &mut Entity, w: &mut World) {
 fn may_hold(e: &Entity, s: &Stack) -> bool {
     use entity::*;
     match e.kind {
-        ZOMBIE | HUSK | DROWNED | ZOMBIE_VILLAGER | ZOMBIFIED_PIGLIN => !(s.tag(ItemTag::Eggs) && e.is_baby() && e.vehicle.is_some()),
+        ZOMBIE | HUSK | DROWNED | FROSTBITE | ZOMBIE_VILLAGER | ZOMBIFIED_PIGLIN => !(s.tag(ItemTag::Eggs) && e.is_baby() && e.vehicle.is_some()),
         WITHER_SKELETON => !s.tag(ItemTag::WitherSkeletonDislikedWeapons),
         _ => true,
     }
@@ -3769,7 +4505,7 @@ fn wants_item(e: &Entity, w: &World, s: &Stack) -> bool {
         PIGLIN_BRUTE => !s.is(item::GOLDEN_AXE),
         SKELETON | STRAY | BOGGED | PARCHED | WITHER_SKELETON => s.tag(ItemTag::Spears),
         DROWNED => s.tag(ItemTag::Spears) || s.is(item::GLOW_INK_SAC),
-        ZOMBIE | HUSK | ZOMBIE_VILLAGER => s.is(item::GLOW_INK_SAC),
+        ZOMBIE | HUSK | FROSTBITE | ZOMBIE_VILLAGER => s.is(item::GLOW_INK_SAC),
         _ => false,
     };
     !not && may_hold(e, s)
@@ -3779,6 +4515,7 @@ fn wants_item(e: &Entity, w: &World, s: &Stack) -> bool {
 fn favourite(e: &Entity) -> Option<ItemTag> {
     use entity::*;
     Some(match e.kind {
+        FROSTBITE => ItemTag::FrostbitePreferredWeapons,
         SKELETON | STRAY | BOGGED | PARCHED => ItemTag::SkeletonPreferredWeapons,
         DROWNED => ItemTag::DrownedPreferredWeapons,
         PILLAGER => ItemTag::PillagerPreferredWeapons,
@@ -3853,7 +4590,7 @@ fn equip(e: &mut Entity, w: &mut World, s: &Stack) -> i32 {
     }
     let old = e.gear_mut(g).map(Stack::take).unwrap_or(Stack::EMPTY);
     if !old.is_empty() && (e.rng.next_float() - 0.1).max(0.0) < e.m().drops[g as usize] {
-        w.spawn_item(e.pos, old);
+        w.let_fall(e, e.pos, old);
     }
     let n = if Gear::ARMOR.contains(&g) { 1 } else { s.count };
     if let Some(x) = e.gear_mut(g) {
@@ -3880,6 +4617,7 @@ fn catch_up(e: &mut Entity, w: &mut World, owner: i32) -> bool {
         }
         let to = [q.x as f64 + 0.5, q.y as f64, q.z as f64 + 0.5];
         if w.is_free(&e.aabb_at(to), Mover3::of(e), e.id) {
+            let Some(to) = rare::hop(e, w, to) else { return false };
             e.pos = to;
             e.needs_sync = true;
             e.fall = 0.0;

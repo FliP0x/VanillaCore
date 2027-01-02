@@ -107,7 +107,7 @@ fn help(w: &mut World, p: BlockPos, range: i32) {
     for id in w.entities.find(&area, |e| e.player().is_some() && !e.is_spectator() && close(e.block())) {
         w.with_entity(id, |w, e| {
             if e.in_water() || e.in_rain(w) {
-                e.add_effect_with(w, Effect { kind: effect::CONDUIT_POWER, time: 260, level: 0, ambient: true, visible: true });
+                crate::rare::because("conduit", || e.add_effect_with(w, Effect { kind: effect::CONDUIT_POWER, time: 260, level: 0, ambient: true, visible: true }));
             }
         });
     }

@@ -35,7 +35,7 @@ fn rule(w: &mut World, s: State, p: BlockPos, d: Dir, n: State) -> State {
     let gone_if = |gone: bool| if gone { AIR } else { s };
     match s.kind() {
         // Falls off when the block it is fixed to goes.
-        AmethystClusterBlock | BaseCoralWallFanBlock | LadderBlock | ShelfMushroomBlock | WallTorchBlock | RedstoneWallTorchBlock
+        AmethystClusterBlock | IceCrystalBlock | BaseCoralWallFanBlock | LadderBlock | ShelfMushroomBlock | WallTorchBlock | RedstoneWallTorchBlock
         | TripWireHookBlock | WallBannerBlock | WallSignBlock | PistonHeadBlock => {
             gone_if(d.opposite() == facing(s) && !w.can_survive(s, p))
         }
@@ -238,7 +238,8 @@ fn rule(w: &mut World, s: State, p: BlockPos, d: Dir, n: State) -> State {
         }
         KelpBlock | KelpPlantBlock | WeepingVinesBlock | WeepingVinesPlantBlock | TwistingVinesBlock | TwistingVinesPlantBlock | CaveVinesBlock
         | CaveVinesPlantBlock => plants::vine_updated(w, s, p, d, n),
-        PointedDripstoneBlock | SulfurSpikeBlock => dripstone::updated(w, s, p, d),
+        PointedDripstoneBlock | SulfurSpikeBlock | IcicleBlock => dripstone::updated(w, s, p, d),
+        JukeboxBlock => super::container::jukebox_mode(w, s, p),
         PotentSulfurBlock => sulfur::valid_state(w, s, p),
         ConcretePowderBlock if falling::touches_water(w, p) => falling::concrete(s),
         BrushableBlock | ScaffoldingBlock => {
@@ -266,8 +267,7 @@ fn rule(w: &mut World, s: State, p: BlockPos, d: Dir, n: State) -> State {
         _ => {
             let info = s.block_info();
             if info.leaves {
-                let far = plants::log_distance(n) + 1;
-                if far != 1 || s.val(Prop::Distance) != far {
+                if s.val(Prop::Distance) != plants::log_distance(n) + 1 {
                     w.schedule(p, s.block(), 1);
                 }
             } else if info.falls {

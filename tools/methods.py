@@ -1,6 +1,6 @@
 """Prints chosen methods of Mojang's classes in a compact form: methods.py <folder> <method,method> [Class ...]"""
 import re, sys, pathlib
-SRC = pathlib.Path(__file__).resolve().parent.parent / 'reference/26.3/source/net/minecraft'
+SRC = pathlib.Path(__file__).resolve().parent.parent / 'reference/26.4.1/source/net/minecraft'
 def methods(text):
     """Yields (name, source) for each method or constructor at class level."""
     lines = text.split('\n'); i = 0

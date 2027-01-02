@@ -277,7 +277,7 @@ class Storm:
     def server(self):
         s = bench.Server.__new__(bench.Server)
         s.name, s.dir, s.log = 'vc', self.out, []
-        args = [self.a.exe, '--listen', f'127.0.0.1:{self.port}', '--data', ROOT / 'reference/26.3', '--world', self.out / 'world', '--settings-file', self.settings, '--seed', 4711, '--accounts', 'false', '--flat', str(self.flat).lower()]
+        args = [self.a.exe, '--listen', f'127.0.0.1:{self.port}', '--data', ROOT / 'reference/26.4.1', '--world', self.out / 'world', '--settings-file', self.settings, '--seed', 4711, '--accounts', 'false', '--flat', str(self.flat).lower()]
         s.p = bench.start(args, self.out, self.a.cpus)
         ready = threading.Event()
         def read():

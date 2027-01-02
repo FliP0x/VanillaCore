@@ -76,6 +76,11 @@ pub fn load(root: &Path) -> Result<(), DataError> {
     Ok(())
 }
 
+/// How warm and how wet a biome is.
+pub fn warmth(biome: u8) -> (f32, f32) {
+    BIOMES.get().and_then(|b| b.get(biome as usize)).map_or((0.8, 0.4), |b| (b.temperature, b.downfall))
+}
+
 /// Whether it snows in a biome at this place.
 pub fn cold_in(biome: u8, p: BlockPos) -> bool {
     let b = &BIOMES.get().expect("climate::load runs at start")[biome as usize];
@@ -177,22 +182,10 @@ impl World {
         self.height(Height::MotionBlockingNoLeaves, p)
     }
 
-    /// The biome of a block. Borders between biomes are ragged.
+    /// The biome of a block.
     pub fn biome(&self, p: BlockPos) -> u8 {
-        let Some(own) = self.chunk(p) else { return 0 };
         let y = p.y.clamp(self.low(), self.high() - 1);
-        let section = own.section_at(y);
-        if let crate::section::Biomes::Single(b) = section.biomes
-            && [p.x, y, p.z].iter().all(|v| (2..14).contains(&(v & 15)))
-        {
-            return b;
-        }
-        vs_gen::terrain::zoomed(self.env.zoom, p.x, p.y, p.z, |[x, y, z]| {
-            let at = ChunkPos::new(x >> 2, z >> 2);
-            let c = if at == own.pos { own } else { self.chunks.get(&at).map_or(own, |c| c) };
-            let y = (y * 4).clamp(self.low(), self.high() - 1);
-            c.section_at(y).biome((x as usize & 3) * 4, y as usize & 15, (z as usize & 3) * 4)
-        })
+        self.chunk(p).map_or(0, |c| c.section_at(y).biome(p.x as usize & 15, y as usize & 15, p.z as usize & 15))
     }
 
     fn spot(&mut self, c: ChunkPos, y: i32, mask: i32) -> BlockPos {
@@ -255,10 +248,10 @@ impl World {
             i += n + 1;
             let mut left = speed;
             while let Some((s, p)) = self.next_random_tick(&mut scatter, c, bottom, &mut left) {
-                grow::random_tick(self, s, p);
+                self.warily(|w| grow::random_tick(w, s, p));
                 // Lava is both a block and a fluid and gets two turns.
                 if s.is_lava() {
-                    grow::random_tick(self, s, p);
+                    self.warily(|w| grow::random_tick(w, s, p));
                 }
             }
         }
@@ -356,7 +349,7 @@ impl World {
         if trap {
             mob::spawn_trap(self, at);
         }
-        bolt::lightning(self, at, trap);
+        crate::rare::because("weather", || bolt::lightning(self, at, trap));
         true
     }
 

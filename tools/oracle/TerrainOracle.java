@@ -93,7 +93,7 @@ public class TerrainOracle {
                     out.writeInt(c.getPos().x()); out.writeInt(c.getPos().z());
                     for (LevelChunkSection s : c.getSections()) {
                         for (int i = 0; i < 4096; i++) out.writeShort(Block.BLOCK_STATE_REGISTRY.getId(s.getBlockState(i & 15, i >> 8, i >> 4 & 15)));
-                        for (int i = 0; i < 64; i++) out.writeByte(biomes.getId(s.getNoiseBiome(i & 3, i >> 4, i >> 2 & 3).value()));
+                        for (int i = 0; i < 4096; i++) out.writeByte(biomes.getId(s.getBiome(i & 15, i >> 8, i >> 4 & 15).value()));
                     }
                     var marks = c.getPostProcessing();
                     for (var m : marks) { out.writeInt(m == null ? 0 : m.size()); if (m != null) for (short v : m) out.writeShort(v); }

@@ -376,7 +376,7 @@ impl Shelf {
         let mut out = Packer::new(&self.folder, id)?;
         let mut new = Backup { id, time: plan.time, why: plan.why, regions: last.regions.clone(), ..Backup::default() };
         for (key, cells) in plan.regions {
-            let place = (key.0 as u8, key.1 as u8, key.2, key.3);
+            let place = (key.0.i() as u8, key.1 as u8, key.2, key.3);
             let old = match last.regions.get(&place) {
                 // A damaged table costs room, but must not end all backups.
                 Some(r) => self.table(*r).unwrap_or_else(|e| {
@@ -576,8 +576,18 @@ impl Shelf {
                 Err(e) => broken.push(format!("{}: {e}", f.name)),
             }
         }
+        // Worlds of plugins have the numbers they had then.
+        let more = store::read_packed(&to.join("level.dat")).map(|c| crate::worlds::known(&c)).unwrap_or_default();
         for ((d, k, x, z), t) in &b.regions {
-            let (d, k) = (Dimension::ALL[*d as usize], if *k == 0 { Kind::Blocks } else { Kind::Entities });
+            let d = match (*d as usize).checked_sub(3) {
+                None => Dimension::ALL.get(*d as usize).copied(),
+                Some(i) => more.get(i).and_then(|(n, k)| Dimension::add(n, *k)),
+            };
+            let Some(d) = d else {
+                broken.push(format!("region {x} {z} of a world that is not in the list"));
+                continue;
+            };
+            let k = if *k == 0 { Kind::Blocks } else { Kind::Entities };
             let table = match self.table(*t) {
                 Ok(t) => t,
                 Err(e) => {
@@ -777,7 +787,7 @@ fn files_of(root: &Path, known: &[Entry]) -> io::Result<Vec<(Entry, Option<Vec<u
                 }
                 continue;
             }
-            if name == "session.lock" || ["_old", "_new", ".tmp", ".mca", ".mcc"].iter().any(|e| name.ends_with(e)) {
+            if name == "session.lock" || name == "vs_together.dat" || ["_old", "_new", ".tmp", ".mca", ".mcc"].iter().any(|e| name.ends_with(e)) {
                 continue;
             }
             let Ok(short) = path.strip_prefix(root) else { continue };

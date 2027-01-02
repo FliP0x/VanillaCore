@@ -65,7 +65,8 @@ enum Node {
     Clamp(Id, f32, f32),
     Range { of: Id, min: f32, max: f32, inside: Id, outside: Id },
     Select { of: Id, limits: Vec<f32>, from: Vec<Id> },
-    Between { of: Id, xz: i32, y: i32 },
+    /// Values on the corners of cells, blended for the blocks between.
+    Between { of: Id, cell: [i32; 3] },
     Top { density: Id, upper: Id, lower: i32, cell: i32 },
     Spline { of: Vec<Id>, spline: Spline },
     /// Works out its input at 0 on the given axes.
@@ -302,9 +303,13 @@ impl Graph {
                 let axes = from.iter().fold(self.axes[of], |a, f| a | self.axes[*f]);
                 self.put(Node::Select { of, limits, from }, axes)
             }
-            "interpolated" => {
+            "upscale" => {
                 let of = self.parse(read, &j["input"]);
-                self.put(Node::Between { of, xz: int("cell_size_xz"), y: int("cell_size_y") }, self.axes[of])
+                let cell = ["x", "y", "z"].map(|a| {
+                    assert_eq!(j[a]["mode"], "interpolate_linear", "this way of blending is not supported");
+                    j[a]["cell_size"].as_i64().unwrap_or(1) as i32
+                });
+                self.put(Node::Between { of, cell }, self.axes[of])
             }
             "find_top_surface" => {
                 let (density, upper) = (self.parse(read, &j["density"]), self.parse(read, &j["upper_bound"]));
@@ -621,7 +626,7 @@ impl<'a> Sampler<'a> {
                 }
                 self.give(input);
             }
-            Node::Between { of, xz, y } => self.between(*of, [*xz, *y, *xz], v, out),
+            Node::Between { of, cell } => self.between(*of, *cell, v, out),
             Node::Top { density, upper, lower, cell } => {
                 let flat = Volume { size: [v.size[0], 1, v.size[2]], min: [v.min[0], 0, v.min[2]], ..*v };
                 let mut top = self.volume(*upper, &flat);
@@ -701,14 +706,12 @@ impl<'a> Sampler<'a> {
         lower
     }
 
-    /// Values on the corners of cells, blended for the blocks between.
+    /// Works out the corners of cells and blends them for the blocks between.
     fn between(&mut self, of: Id, cell: [i32; 3], v: &Volume, out: &mut [f32]) {
-        if (0..3).all(|a| (v.step[a] == cell[a] || v.size[a] == 1) && v.min[a].rem_euclid(cell[a]) == 0) {
-            return self.fill(of, v, out);
-        }
-        if v.step != [1; 3] {
-            // Blocks in between are worked out as well, like Mojang does.
-            let all = Volume { size: std::array::from_fn(|a| v.size[a] * v.step[a] as usize), min: v.min, step: [1; 3] };
+        let axes: [Option<Axis>; 3] = std::array::from_fn(|a| Axis::new(v.min[a], v.size[a], v.step[a], cell[a]));
+        let [Some(ax), Some(ay), Some(az)] = axes else {
+            // The blocks in between are worked out as well, like Mojang does.
+            let all = Volume { size: std::array::from_fn(|a| (v.size[a] - 1) * v.step[a] as usize + 1), min: v.min, step: [1; 3] };
             let mut blocks = self.take(all.len());
             self.between(of, cell, &all, &mut blocks);
             let mut i = 0;
@@ -721,51 +724,59 @@ impl<'a> Sampler<'a> {
                 }
             }
             return self.give(blocks);
-        }
-        let max: [i32; 3] = std::array::from_fn(|a| v.min[a] + v.size[a] as i32 - 1);
-        let first: [i32; 3] = std::array::from_fn(|a| v.min[a].div_euclid(cell[a]));
-        let count: [usize; 3] = std::array::from_fn(|a| (max[a].div_euclid(cell[a]) - first[a] + 1) as usize);
-        let corners = Volume {
-            size: std::array::from_fn(|a| count[a] + (max[a].rem_euclid(cell[a]) != 0) as usize),
-            min: std::array::from_fn(|a| first[a] * cell[a]),
-            step: cell,
         };
+        if ax.exact && ay.exact && az.exact {
+            return self.fill(of, v, out);
+        }
+        let corners = Volume { size: [ax.count, ay.count, az.count], min: [ax.min, ay.min, az.min], step: [ax.step, ay.step, az.step] };
         let c = self.volume(of, &corners);
-        let inv = cell.map(|n| 1.0 / n as f32);
-        for cz in 0..count[2] {
-            let nz = (cz + 1).min(corners.size[2] - 1);
-            for cx in 0..count[0] {
-                let nx = (cx + 1).min(corners.size[0] - 1);
-                let columns = [(cx, cz), (cx, nz), (nx, cz), (nx, nz)].map(|(x, z)| &c[corners.index(x, 0, z)..][..corners.size[1]]);
-                // The part of this cell inside the volume.
-                let part = |a: usize, i: usize| {
-                    let start = corners.block(a, i) - v.min[a];
-                    (start, 0.max(-start), cell[a].min(v.size[a] as i32 - start))
-                };
-                let ((bx, x0, x1), (bz, z0, z1)) = (part(0, cx), part(2, cz));
-                for z in z0..z1 {
-                    let az = z as f32 * inv[2];
-                    for x in x0..x1 {
-                        let ax = x as f32 * inv[0];
-                        let edge = |y: usize| lerp(ax, lerp(az, columns[0][y], columns[1][y]), lerp(az, columns[2][y], columns[3][y]));
-                        let mut low = edge(0);
-                        let from = v.index((bx + x) as usize, 0, (bz + z) as usize);
-                        let column = &mut out[from..from + v.size[1]];
-                        for cy in 0..count[1] {
-                            let high = edge((cy + 1).min(corners.size[1] - 1));
-                            let (by, y0, y1) = part(1, cy);
-                            let step = (high - low) * inv[1];
-                            let mut value = low + step * y0 as f32;
-                            for o in &mut column[(by + y0) as usize..(by + y1) as usize] {
-                                *o = value;
-                                value += step;
-                            }
-                            low = high;
-                        }
-                    }
+        let high = ay.count;
+        // First along x, then z, then y.
+        let mut plane = self.take(high * az.count);
+        let mut line = self.take(high);
+        for x in 0..v.size[0] {
+            let (x0, x1, tx) = ax.place(x);
+            for (z, to) in plane.chunks_exact_mut(high).enumerate() {
+                let column = |x| &c[corners.index(x, 0, z)..][..high];
+                if ax.exact {
+                    to.copy_from_slice(column(x0));
+                } else {
+                    let part = tx as f32 / ax.cell as f32;
+                    to.iter_mut().zip(column(x0).iter().zip(column(x1))).for_each(|(o, (a, b))| *o = (1.0 - part) * a + part * b);
+                }
+            }
+            for z in 0..v.size[2] {
+                let (z0, z1, tz) = az.place(z);
+                let (a, b) = (&plane[z0 * high..][..high], &plane[z1 * high..][..high]);
+                let pairs = line.iter_mut().zip(a.iter().zip(b));
+                if az.exact {
+                    line.copy_from_slice(a);
+                } else if ay.exact {
+                    let inv = 1.0 / az.cell as f32;
+                    pairs.for_each(|(o, (a, b))| *o = a + (b - a) * inv * tz as f32);
+                } else {
+                    let part = tz as f32 / az.cell as f32;
+                    pairs.for_each(|(o, (a, b))| *o = (1.0 - part) * a + part * b);
+                }
+                let from = v.index(x, 0, z);
+                let to = &mut out[from..from + v.size[1]];
+                if ay.exact {
+                    to.copy_from_slice(&line);
+                    continue;
+                }
+                let inv = 1.0 / ay.cell as f32;
+                let mut y = 0;
+                while y < to.len() {
+                    let (y0, y1, ty) = ay.place(y);
+                    let step = (line[y1] - line[y0]) * inv;
+                    let n = (ay.cell - ty).min(to.len() - y);
+                    to[y..y + n].iter_mut().enumerate().for_each(|(i, o)| *o = line[y0] + step * (ty + i) as f32);
+                    y += n;
                 }
             }
         }
+        self.give(line);
+        self.give(plane);
         self.give(c);
     }
 
@@ -827,17 +838,19 @@ impl<'a> Sampler<'a> {
                 let i = self.at(*of, p);
                 self.at(from[limits.partition_point(|l| *l <= i)], p)
             }
-            Node::Between { of, xz, y } => {
-                let cell = [*xz, *y, *xz];
+            Node::Between { of, cell } => {
                 let inside: [i32; 3] = std::array::from_fn(|a| p[a].rem_euclid(cell[a]));
                 if inside == [0; 3] {
                     return self.at(*of, p);
                 }
-                let v = Volume { size: [2; 3], min: std::array::from_fn(|a| p[a] - inside[a]), step: cell };
+                let v = Volume { size: [2; 3], min: std::array::from_fn(|a| p[a] - inside[a]), step: *cell };
                 let c = self.volume(*of, &v);
-                let a: [f32; 3] = std::array::from_fn(|a| inside[a] as f32 / cell[a] as f32);
-                let edge = |y, z| lerp(a[0], c[v.index(0, y, z)], c[v.index(1, y, z)]);
-                let out = lerp(a[2], lerp(a[1], edge(0, 0), edge(1, 0)), lerp(a[1], edge(0, 1), edge(1, 1)));
+                let mix = |a: usize, low: f32, high: f32| {
+                    let part = inside[a] as f32 / cell[a] as f32;
+                    (1.0 - part) * low + part * high
+                };
+                let line = |y, z| mix(0, c[v.index(0, y, z)], c[v.index(1, y, z)]);
+                let out = mix(1, mix(2, line(0, 0), line(0, 1)), mix(2, line(1, 0), line(1, 1)));
                 self.give(c);
                 out
             }
@@ -875,6 +888,44 @@ impl<'a> Sampler<'a> {
             }
             Node::Islands => (islands(g.islands.as_ref().expect("made with the graph"), p[0] / 8, p[2] / 8) - 8.0) / 128.0,
         }
+    }
+}
+
+/// How the values of a volume lie between the corners of cells, along one axis.
+struct Axis {
+    /// Whether all of them are corners.
+    exact: bool,
+    /// The corners that are needed.
+    count: usize,
+    min: i32,
+    step: i32,
+    /// How many values lie in one cell, and how many of the first cell are left out.
+    cell: usize,
+    skip: usize,
+}
+
+impl Axis {
+    /// `None` if the values do not fall evenly into the cells.
+    fn new(min: i32, size: usize, step: i32, cell: i32) -> Option<Self> {
+        let step = if size == 1 { cell } else { step };
+        let max = min + (size as i32 - 1) * step;
+        if step % cell == 0 && min.rem_euclid(cell) == 0 {
+            return Some(Self { exact: true, count: size, min, step, cell: 1, skip: 0 });
+        }
+        let inside = min.rem_euclid(cell);
+        let one = if size == 1 { 1 } else { step };
+        if cell % step != 0 || inside % one != 0 {
+            return None;
+        }
+        let count = max.div_euclid(cell) - min.div_euclid(cell) + 1 + (max.rem_euclid(cell) != 0) as i32;
+        Some(Self { exact: false, count: count as usize, min: min - inside, step: cell, cell: (cell / one) as usize, skip: (inside / one) as usize })
+    }
+
+    /// The corners around a value, and how many steps it is away from the first.
+    fn place(&self, i: usize) -> (usize, usize, usize) {
+        let i = i + self.skip;
+        let low = i / self.cell;
+        (low, (low + 1).min(self.count - 1), i % self.cell)
     }
 }
 

@@ -48,7 +48,7 @@ fn compare(chunks: &[Chunk], input: &mut Input, what: &str) {
 
 #[test]
 fn light_matches_mojangs_engine() {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../reference/26.3");
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../reference/26.4.1");
     vs_data::game::load(&root).unwrap();
     let bytes = std::fs::read(root.join("oracle/light.bin")).unwrap();
     let mut input = Input(&bytes);

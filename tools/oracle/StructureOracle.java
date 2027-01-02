@@ -68,7 +68,7 @@ public class StructureOracle {
                 if (++tries > 4000) break search;
                 for (var e : level.getChunk(x, z, ChunkStatus.STRUCTURE_STARTS).getAllStarts().entrySet()) {
                     String name = names.getKey(e.getKey()).getPath();
-                    if (!own.contains(name) || !e.getValue().isValid()) continue;
+                    if (!own.contains(name)) continue;
                     var list = found.computeIfAbsent(name, k -> new ArrayList<>());
                     if (list.size() < most) list.add(e.getValue());
                 }

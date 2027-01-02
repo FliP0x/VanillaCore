@@ -13,6 +13,8 @@ use vs_net::nbt::{Compound, Nbt};
 pub const SAVE: &str = "voxspire:save";
 /// Followed by the page to open.
 pub const PAGE: &str = "voxspire:page/";
+/// Behind the name of a page for what is on it in words.
+const HELP: &str = "-help";
 const BOARD: &str = "vs_perf";
 /// Ticks that are looked back on.
 const SPAN: usize = 100;
@@ -169,10 +171,16 @@ impl Game {
         let label = |t: &str| Compound::new().with("text", t);
         let action = |id: &str| Compound::new().with("type", "minecraft:dynamic/custom").with("id", id);
         let button = |t: &str, id: &str| Nbt::from(Compound::new().with("label", label(t)).with("width", 150).with("action", action(id)));
+        // Forms have no room for explanations next to what they ask, so these have a page of their own.
+        let (page, explains) = page.strip_suffix(HELP).map_or((page, false), |p| (p, true));
         let page = PAGES.iter().find(|p| p.eq_ignore_ascii_case(page));
         let mut body = label("");
         let (mut inputs, mut actions) = (Vec::<Nbt>::new(), Vec::new());
-        if let Some(page) = page {
+        if let Some(page) = page.filter(|_| explains) {
+            let lines = ITEMS.iter().filter(|i| i.page == *page).flat_map(|i| [Nbt::from(label(&format!("{}\n", i.label)).with("color", "white")), label(&format!("{}\n\n", i.help)).with("color", "gray").into()]);
+            body.set("extra", lines.collect::<Vec<_>>());
+            actions = vec![button("Back", &format!("{PAGE}{}", page.to_lowercase()))];
+        } else if let Some(page) = page {
             let mut now = self.settings();
             inputs.extend(ITEMS.iter().filter(|i| i.page == *page).map(|i| {
                 let c = Compound::new().with("key", i.key).with("label", label(i.label));
@@ -184,7 +192,7 @@ impl Game {
                 }.into()
             }));
             body = label("Nothing changes before you press Save.").with("color", "gray");
-            actions = vec![button("Save", SAVE), button("Back", PAGE)];
+            actions = vec![button("Save", SAVE), button("What do these mean?", &format!("{PAGE}{}{HELP}", page.to_lowercase())), button("Back", PAGE)];
         } else {
             let lines: Vec<Nbt> = self.lines().iter().enumerate().flat_map(|(i, l)| {
                 // Two on a line, so that the buttons are in sight.

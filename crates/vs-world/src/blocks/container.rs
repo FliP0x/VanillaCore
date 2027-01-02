@@ -1,5 +1,7 @@
 //! Blocks that hold items.
 
+use crate::rare::{self, Rare};
+use vs_plugin::kit::{Event, On, Spot};
 use super::connect;
 use crate::block_entity::{BrewWork, Data, Items, OvenWork, Sign, Work};
 use crate::entity::{Body, Entity};
@@ -10,7 +12,7 @@ use crate::recipe::{self, Oven};
 use crate::update::flag;
 use crate::world::World;
 use serde_json::Value as Json;
-use vs_data::ids::{BlockTag as T, ItemTag, Kind, Prop, component, game_event, item, sound, val};
+use vs_data::ids::{BlockTag as T, ItemTag, Kind, Prop, component, game_event, item, particle, sound, val};
 use vs_data::{State, data};
 use vs_math::random::RandomSource;
 use vs_net::nbt::Compound;
@@ -34,7 +36,7 @@ pub fn viewers(w: &World, p: BlockPos) -> i32 {
 
 pub fn jukebox_plays(w: &World, p: BlockPos) -> bool {
     match w.block_data(p).and_then(Data::items).map(|i| &i.work) {
-        Some(Work::Disc { since, length }) => *length > 0 && w.env.game_time - since < *length,
+        Some(Work::Disc { since, length, .. }) => *length > 0 && w.env.game_time - since < *length,
         _ => false,
     }
 }
@@ -75,6 +77,7 @@ pub fn new_data(s: State) -> Data {
         ConduitBlock => return Data::Conduit(Box::default()),
         PotentSulfurBlock => return Data::Geyser(-1),
         EnderChestBlock => return Data::Lid(Vec::new()),
+        CommandBlock | StructureBlock | JigsawBlock => return Data::Other(Box::new(Compound::new())),
         StandingSignBlock | WallSignBlock | CeilingHangingSignBlock | WallHangingSignBlock => return Data::Sign(Box::new(Sign::default())),
         BannerBlock | WallBannerBlock | SkullBlock | WallSkullBlock | PlayerHeadBlock | PlayerWallHeadBlock | CopperGolemStatueBlock | WeatheringCopperGolemStatueBlock => {
             return Data::Other(Box::new(Compound::new()));
@@ -98,7 +101,7 @@ fn work(s: State) -> Work {
         LecternBlock => Work::Book { page: 0 },
         ChiseledBookShelfBlock => Work::Book { page: -1 },
         DecoratedPotBlock => Work::Pot { sides: [0; 4] },
-        JukeboxBlock => Work::Disc { since: 0, length: 0 },
+        JukeboxBlock => Work::Disc { since: 0, length: 0, slot: None },
         _ => Work::None,
     }
 }
@@ -131,7 +134,7 @@ pub fn spill(w: &mut World, p: BlockPos, s: State) {
     if s.kind() == Kind::ShulkerBoxBlock {
         return;
     }
-    w.unpack(p, 0.0);
+    w.unpack(p, 0.0, None);
     let Some(Data::Items(items)) = w.block_entity(p).map(|e| &mut e.data) else { return };
     let earned = match &mut items.work {
         Work::Oven(o) => std::mem::take(&mut o.earned),
@@ -143,6 +146,9 @@ pub fn spill(w: &mut World, p: BlockPos, s: State) {
         Kind::JukeboxBlock => {
             items_restore(w, p, all);
             eject_disc(w, p);
+            if matches!(work_of(w, p), Some(Work::Disc { length, .. }) if *length > 0) {
+                silence(w, p);
+            }
             return;
         }
         Kind::LecternBlock => {
@@ -276,7 +282,7 @@ impl World {
     pub fn set_holder_slot(&mut self, h: Holder, i: usize, s: Stack) {
         let oven = i == 0 && matches!(h, Holder::Block(p) if oven_of(self.get(p)).is_some());
         if let (Holder::Mount(id), 0..2, false) = (h, i, s.is_empty()) {
-            crate::entity::mob::saddled(self, id, &s);
+            crate::entity::mob::saddled(self, id);
         }
         let restart = oven && !(!s.is_empty() && self.holder_slot(h, 0).same(&s));
         if let Some(x) = self.holder_slot_mut(h, i) {
@@ -356,11 +362,11 @@ impl World {
 
     /// Containers in the block or in a cart standing there.
     pub fn any_holder_at(&mut self, p: BlockPos, at: V3) -> Option<Holder> {
-        self.unpack(p, 0.0);
+        self.unpack(p, 0.0, None);
         if let Some(h) = self.holder_at(p, false) {
             if let Holder::Pair(a, b) = h {
-                self.unpack(a, 0.0);
-                self.unpack(b, 0.0);
+                self.unpack(a, 0.0, None);
+                self.unpack(b, 0.0, None);
             }
             return Some(h);
         }
@@ -374,7 +380,7 @@ impl World {
     }
 }
 
-fn cart_items(e: &Entity) -> Option<&Vec<Stack>> {
+pub(crate) fn cart_items(e: &Entity) -> Option<&Vec<Stack>> {
     match &e.body {
         Body::Vehicle(v) => v.items.as_ref(),
         _ => None,
@@ -484,7 +490,6 @@ fn gives(w: &World, h: Holder, i: usize, d: Dir) -> bool {
     match w.get(p).kind() {
         FurnaceBlock | SmokerBlock | BlastFurnaceBlock if d == Dir::Down && i == 1 => s.is(item::BUCKET) || s.is(item::WATER_BUCKET),
         BrewingStandBlock if i == 3 => s.is(item::GLASS_BOTTLE),
-        JukeboxBlock => !jukebox_plays(w, p),
         LecternBlock => false,
         _ => true,
     }
@@ -497,7 +502,7 @@ pub fn insert(w: &mut World, from: Option<BlockPos>, h: Holder, mut s: Stack, d:
     if let Holder::Composter(p) = h {
         let state = w.get(p);
         if d == Some(Dir::Up) && state.val(Prop::Level) < 7 && compostable(&s).is_some() {
-            compost(w, state, p, &s, true);
+            compost(None, w, state, p, &s, true);
             s.shrink(1);
         }
         return s;
@@ -585,6 +590,11 @@ pub fn hopper_swallow(w: &mut World, _s: State, p: BlockPos, e: &mut Entity) {
 }
 
 pub fn swallow(w: &mut World, h: Holder, e: &mut Entity) -> bool {
+    if let Holder::Block(p) = h
+        && !w.rare_ok(Some(&mut *e), Rare::Swallow, |w, e| Event { block: rare::at(w, p).block, ..e.map_or_else(rare::some, rare::about) })
+    {
+        return false;
+    }
     let Body::Item(i) = &mut e.body else { return false };
     let left = insert(w, None, h, i.stack.take(), None);
     let Body::Item(i) = &mut e.body else { return false };
@@ -618,6 +628,17 @@ fn move_items(w: &mut World, p: BlockPos, take: impl FnOnce(&mut World) -> bool)
     }
 }
 
+/// Whether plugins let a hopper move this.
+fn carries(w: &mut World, from: Option<BlockPos>, it: &Stack, to: BlockPos, hopper: BlockPos) -> bool {
+    if !w.heeds(On::Carry) {
+        return true;
+    }
+    let spot = Spot { world: w.env.dimension.name().into(), x: to.x as f64, y: to.y as f64, z: to.z as f64, yaw: 0.0, pitch: 0.0 };
+    let text = if from == Some(hopper) { "out" } else { "in" };
+    let ev = Event { block: from.and_then(|p| crate::plugins::block(w, p, w.get(p))), item: crate::plugins::an_item(it), to: Some(spot), text: text.into(), ..crate::plugins::event(On::Carry) };
+    crate::plugins::ask(None, w, ev).is_ok()
+}
+
 fn eject(w: &mut World, p: BlockPos, d: Dir) -> bool {
     let q = p.rel(d);
     let Some(to) = w.any_holder_at(q, q.center()) else { return false };
@@ -637,6 +658,9 @@ fn eject(w: &mut World, p: BlockPos, d: Dir) -> bool {
             continue;
         }
         let one = w.holder_slot(h, i).with_count(1);
+        if !carries(w, Some(p), &one, q, p) {
+            return false;
+        }
         // Mojang takes the item out first, which matters to nobody but comparators looking at nothing.
         if insert(w, Some(p), to, one, Some(from)).is_empty() {
             if let Some(x) = w.holder_slot_mut(h, i) {
@@ -666,6 +690,9 @@ pub fn suck(w: &mut World, into: Holder, hopper: Option<BlockPos>, at: V3) -> bo
                 continue;
             }
             let one = s.with_count(1);
+            if let Some(p) = hopper && !carries(w, Some(above), &one, p, p) {
+                return false;
+            }
             let source = is_hopper(w, from);
             if insert(w, source, into, one, None).is_empty() {
                 if let Some(x) = w.holder_slot_mut(from, i) {
@@ -705,13 +732,7 @@ pub fn content_changed(w: &mut World, p: BlockPos) {
             let new = props.iter().zip(&i.slots).fold(s, |s, (p, x)| s.with_bool(*p, !x.is_empty()));
             w.set_all(p, new);
         }
-        Kind::JukeboxBlock => {
-            if first_full != s.on(Prop::HasRecord) {
-                w.set(p, s.with_bool(Prop::HasRecord, first_full), flag::CLIENTS);
-                w.notice(game_event::BLOCK_CHANGE, p);
-                disc_changed(w, p, first_full);
-            }
-        }
+        Kind::JukeboxBlock => disc_changed(w, s, p, first_full),
         Kind::ShelfBlock | Kind::DecoratedPotBlock | Kind::CampfireBlock => w.show_block_entity(p),
         _ => {}
     }
@@ -725,34 +746,122 @@ pub fn disc(s: &Stack) -> Option<(u16, i64, i32)> {
     recipe::song(name.trim_start_matches("minecraft:"))
 }
 
-fn disc_changed(w: &mut World, p: BlockPos, full: bool) {
+/// Whether the jukebox plays the discs of the container above it one after the other.
+fn has_playlist(w: &World, p: BlockPos) -> bool {
+    let above = p.rel(Dir::Up);
+    let s = w.get(above);
+    s.tag(T::JukeboxContainers)
+        && w.block_data(above).is_some_and(|d| d.items().is_some_and(|i| !i.slots.is_empty()))
+        && (!super::connect::is_chest(s) || s.val(Prop::Type) == val::SINGLE)
+}
+
+pub fn jukebox_mode(w: &World, s: State, p: BlockPos) -> State {
+    s.with_bool(Prop::PlaylistMode, has_playlist(w, p))
+}
+
+/// The slot with the next disc of a playlist, after slot `last`.
+pub fn next_disc(slots: &[Stack], last: Option<i32>) -> Option<i32> {
+    let n = slots.len() as i32;
+    let last = last.unwrap_or(-1).clamp(-1, n);
+    (1..=n).map(|i| (last + i) % n).find(|i| disc(&slots[*i as usize]).is_some())
+}
+
+/// `setTheItem`, after the disc was put in or taken out.
+fn disc_changed(w: &mut World, s: State, p: BlockPos, full: bool) {
+    w.set(p, s.with_bool(Prop::HasRecord, full), flag::CLIENTS);
+    if !full || !has_playlist(w, p) {
+        w.notice(game_event::BLOCK_CHANGE, p);
+    }
     let song = w.block_data(p).and_then(Data::items).and_then(|i| disc(&i.slots[0]));
     let now = w.env.game_time;
-    if let Some(Work::Disc { since, length }) = work_of(w, p) {
-        *since = now;
-        *length = if full { song.map_or(0, |s| s.1 + 20) } else { 0 };
+    let Some((id, ticks, _)) = song.filter(|_| full) else { return stop_music(w, p) };
+    if let Some(Work::Disc { since, length, .. }) = work_of(w, p) {
+        (*since, *length) = (now, ticks + 20);
     }
-    match song {
-        Some((id, ..)) if full => w.level_event(None, 1010, p, id as i32),
-        _ => w.level_event(None, 1011, p, 0),
+    w.level_event(None, 1010, p, id as i32);
+    crate::entity::ai::wild::record(w, p, true);
+    music_changed(w, p);
+}
+
+/// Everybody hears that the jukebox at `p` stopped, also when it just went away.
+pub fn silence(w: &mut World, p: BlockPos) {
+    w.notice(game_event::JUKEBOX_STOP_PLAY, p);
+    w.level_event(None, 1011, p, 0);
+    crate::entity::ai::wild::record(w, p, false);
+}
+
+fn stop_music(w: &mut World, p: BlockPos) {
+    match work_of(w, p) {
+        Some(Work::Disc { length, .. }) if *length > 0 => *length = 0,
+        _ => return,
     }
-    crate::entity::ai::wild::record(w, p, full && song.is_some());
+    silence(w, p);
+    if disc_inside(w, p) && has_playlist(w, p) {
+        next_song(w, p, true);
+    }
+    music_changed(w, p);
+}
+
+fn music_changed(w: &mut World, p: BlockPos) {
     let b = w.get(p).block();
     w.update_around(p, b);
+    w.block_entity_changed(p);
+}
+
+fn disc_inside(w: &World, p: BlockPos) -> bool {
+    disc(w.holder_slot(Holder::Block(p), 0)).is_some()
+}
+
+/// Exchanges the disc for the next one in the container above. Without another disc, the same one may play again.
+fn next_song(w: &mut World, p: BlockPos, again: bool) {
+    let above = p.rel(Dir::Up);
+    w.unpack(above, 0.0, None);
+    let Some(i) = w.block_data(above).and_then(Data::items) else { return };
+    let last = match w.block_data(p).and_then(Data::items).map(|i| &i.work) {
+        Some(Work::Disc { slot, .. }) => *slot,
+        _ => return,
+    };
+    let next = next_disc(&i.slots, last);
+    if let Some(Work::Disc { slot, .. }) = work_of(w, p) {
+        *slot = next;
+    }
+    let (here, chest) = (Holder::Block(p), Holder::Block(above));
+    let old = w.holder_slot(here, 0).clone();
+    if let Some(n) = next {
+        let new = w.holder_slot(chest, n as usize).clone();
+        if let Some(x) = w.holder_slot_mut(chest, n as usize) {
+            *x = old;
+        }
+        w.holder_changed(chest);
+        w.set_holder_slot(here, 0, new);
+    } else if again {
+        w.set_holder_slot(here, 0, old);
+    }
 }
 
 pub fn jukebox_tick(w: &mut World, p: BlockPos) {
-    let now = w.env.game_time;
-    if let Some(Work::Disc { since, length }) = work_of(w, p)
-        && *length > 0
-        && now - *since >= *length
-    {
-        *length = 0;
-        w.level_event(None, 1011, p, 0);
-        crate::entity::ai::wild::record(w, p, false);
-        let b = w.get(p).block();
-        w.update_around(p, b);
-        w.block_entity_changed(p);
+    let s = w.get(p);
+    if !s.on(Prop::HasRecord) {
+        if s.on(Prop::PlaylistMode) {
+            next_song(w, p, false);
+        }
+        return;
+    }
+    let Some(Work::Disc { since, length, .. }) = work_of(w, p) else { return };
+    let (since, length) = (*since, *length);
+    let played = w.env.game_time - since;
+    if length == 0 {
+        if disc_inside(w, p) && has_playlist(w, p) {
+            next_song(w, p, true);
+        }
+    } else if played >= length {
+        stop_music(w, p);
+    } else if played % 20 == 0 {
+        w.notice(game_event::JUKEBOX_PLAY, p);
+        let high = if disc_inside(w, p) && has_playlist(w, p) { 1.0 } else { 0.0 };
+        let color = w.random(4) as f32 / 24.0;
+        let at = [p.x as f64 + 0.5, p.y as f64 + (1.2f32 + high) as f64, p.z as f64 + 0.5];
+        w.particles(particle::NOTE, at, 0, [color as f64, 0.0, 0.0], 1.0);
     }
 }
 
@@ -762,11 +871,15 @@ pub fn eject_disc(w: &mut World, p: BlockPos) {
     if d.is_empty() {
         return;
     }
-    let mut near = |c: f64| c + (w.rng.next_float() as f64 - 0.5) * 0.7f32 as f64;
-    let at = [near(p.x as f64 + 0.5), p.y as f64 + 1.01, near(p.z as f64 + 0.5)];
-    w.spawn_item(at, d);
     content_changed(w, p);
-    w.block_entity_changed(p);
+    let at = if has_playlist(w, p) {
+        [p.x as f64 + 0.5, p.y as f64 + 2.2f32 as f64, p.z as f64 + 0.5]
+    } else {
+        let mut near = |c: f64| c + (w.rng.next_float() as f64 - 0.5) * 0.7f32 as f64;
+        [near(p.x as f64 + 0.5), p.y as f64 + 1.01, near(p.z as f64 + 0.5)]
+    };
+    w.spawn_item(at, d);
+    music_changed(w, p);
 }
 
 // ---- furnaces ----
@@ -782,7 +895,7 @@ pub fn oven_of(s: State) -> Option<Oven> {
 
 fn restart_oven(w: &mut World, p: BlockPos) {
     let Some(kind) = oven_of(w.get(p)) else { return };
-    let time = recipe::cooked(kind, w.holder_slot(Holder::Block(p), 0).item).map(|c| c.time);
+    let time = recipe::cooked(kind, w.holder_slot(Holder::Block(p), 0)).map(|c| c.time);
     if let Some(Work::Oven(o)) = work_of(w, p) {
         o.cook = 0;
         o.cook_total = time.map_or(200, |t| cook_time(t, o.speed));
@@ -802,9 +915,68 @@ pub fn burn_time(s: &Stack) -> i32 {
     }
 }
 
+/// What plugins say to the next tick of a furnace.
+#[derive(Default)]
+struct Asked {
+    burns: Option<i32>,
+    makes: Option<Stack>,
+    no: bool,
+}
+
+#[cold]
+fn ask_oven(w: &mut World, p: BlockPos, kind: Oven) -> Asked {
+    let mut a = Asked::default();
+    let Some(i) = w.block_entity(p).and_then(|e| e.data.items_mut()) else { return a };
+    let Work::Oven(o) = &i.work else { return a };
+    let (from, fuel) = (i.slots[0].clone(), i.slots[1].clone());
+    let Some(r) = (!from.is_empty()).then(|| recipe::cooked(kind, &from)).flatten() else { return a };
+    let room = i.slots[2].is_empty() || i.slots[2].same(&r.result) && i.slots[2].count + r.result.count <= r.result.max_stack();
+    let (lights, ready) = (o.lit <= 1, o.cook + 1 >= o.cook_total);
+    if !room {
+        return a;
+    }
+    if lights {
+        let time = burn_time(&fuel);
+        if time <= 0 {
+            return a;
+        }
+        if rare::on(Rare::Burn) {
+            let ev = rare::with_item(Event { number: time as f64, ..rare::at(w, p) }, &fuel);
+            let time = w.rare(None, Rare::Burn, ev).map_or(0, |ev| ev.number as i32);
+            a.burns = Some(time);
+            if time <= 0 {
+                return a;
+            }
+        }
+    }
+    if ready && rare::on(Rare::Smelt) {
+        let ev = rare::with_item(Event { data: rare::pack(&[from]), ..rare::at(w, p) }, &r.result);
+        match w.rare(None, Rare::Smelt, ev) {
+            Some(ev) => a.makes = Some(rare::item_of(&ev)),
+            None => a.no = true,
+        }
+    }
+    a
+}
+
 pub fn oven_tick(w: &mut World, p: BlockPos) {
     let state = w.get(p);
     let Some(kind) = oven_of(state) else { return };
+    if rare::on(Rare::Begin)
+        && let Some(i) = w.block_entity(p).and_then(|e| e.data.items_mut())
+        && let Work::Oven(o) = &i.work
+        && o.cook == 0
+        && (o.lit > 1 || burn_time(&i.slots[1]) > 0)
+        && let Some(r) = (!i.slots[0].is_empty()).then(|| recipe::cooked(kind, &i.slots[0])).flatten()
+        && (i.slots[2].is_empty() || i.slots[2].same(&r.result) && i.slots[2].count + r.result.count <= r.result.max_stack())
+    {
+        let (from, total) = (i.slots[0].clone(), cook_time(r.time, if kind == Oven::Furnace { 1.0 } else { 2.0 }));
+        let long = begins(w, p, "oven", &from, total);
+        if let Some(Work::Oven(o)) = work_of(w, p) {
+            o.cook_total = long;
+        }
+    }
+    let asked = if rare::on(Rare::Smelt) || rare::on(Rare::Burn) { ask_oven(w, p, kind) } else { Asked::default() };
     let Some(i) = w.block_entity(p).and_then(|e| e.data.items_mut()) else { return };
     let Work::Oven(o) = &mut i.work else { return };
     let was_lit = o.lit > 0;
@@ -815,13 +987,13 @@ pub fn oven_tick(w: &mut World, p: BlockPos) {
     let mut changed = false;
     let mut spare = Stack::EMPTY;
     if lit || !i.slots[1].is_empty() && !i.slots[0].is_empty() {
-        let recipe = if i.slots[0].is_empty() { None } else { recipe::cooked(kind, i.slots[0].item) };
+        let recipe = if i.slots[0].is_empty() { None } else { recipe::cooked(kind, &i.slots[0]) };
         let room = |r: &Stack| i.slots[2].is_empty() || i.slots[2].same(r) && i.slots[2].count + r.count <= r.max_stack();
         match recipe {
             Some(r) if room(&r.result) => {
                 if !lit {
                     let fast = if kind == Oven::Furnace { 1 } else { 2 };
-                    let time = burn_time(&i.slots[1]) / fast;
+                    let time = asked.burns.unwrap_or_else(|| burn_time(&i.slots[1])) / fast;
                     (o.lit, o.lit_total, o.speed) = (time, time, fast as f32);
                     if o.cook_total > 0 && o.cook < o.cook_total {
                         let part = o.cook as f32 / o.cook_total as f32;
@@ -838,13 +1010,17 @@ pub fn oven_tick(w: &mut World, p: BlockPos) {
                 }
                 if lit {
                     o.cook += 1;
-                    if o.cook >= o.cook_total {
+                    if o.cook >= o.cook_total && asked.no {
                         o.cook = 0;
                         o.cook_total = cook_time(r.time, o.speed);
+                    } else if o.cook >= o.cook_total {
+                        o.cook = 0;
+                        o.cook_total = cook_time(r.time, o.speed);
+                        let made = asked.makes.as_ref().unwrap_or(&r.result);
                         if i.slots[2].is_empty() {
-                            i.slots[2] = r.result.clone();
-                        } else {
-                            i.slots[2].count += r.result.count;
+                            i.slots[2] = made.clone();
+                        } else if i.slots[2].same(made) {
+                            i.slots[2].count += made.count;
                         }
                         if i.slots[0].is(item::WET_SPONGE) && i.slots[1].is(item::BUCKET) {
                             i.slots[1] = Stack::new(item::WATER_BUCKET, 1);
@@ -879,25 +1055,66 @@ pub fn oven_tick(w: &mut World, p: BlockPos) {
 
 // ---- brewing, campfires, crafters ----
 
+/// Something is about to be made here. Gives for how long, as plugins may change that.
+fn begins(w: &mut World, p: BlockPos, by: &str, from: &Stack, ticks: i32) -> i32 {
+    if !rare::on(Rare::Begin) {
+        return ticks;
+    }
+    let ev = rare::with_item(Event { screen: by.into(), number: ticks as f64, ..rare::at(w, p) }, from);
+    w.rare(None, Rare::Begin, ev).map_or(ticks, |ev| ev.number as i32)
+}
+
 pub fn brew_tick(w: &mut World, p: BlockPos) {
     let state = w.get(p);
     let Some(i) = w.block_entity(p).and_then(|e| e.data.items_mut()) else { return };
     let Work::Brew(b) = &mut i.work else { return };
     let mut changed = false;
     if b.fuel <= 0 && i.slots[4].is(item::BLAZE_POWDER) {
-        (b.fuel, b.fuel_total) = (20, 20);
+        let mut good = 20;
+        if rare::on(Rare::BrewFuel) {
+            let fuel = i.slots[4].clone();
+            let ev = rare::with_item(Event { number: good as f64, ..rare::at(w, p) }, &fuel);
+            good = w.rare(None, Rare::BrewFuel, ev).map_or(0, |ev| ev.number as i32);
+            if good <= 0 {
+                return;
+            }
+        }
+        let Some(i) = w.block_entity(p).and_then(|e| e.data.items_mut()) else { return };
+        let Work::Brew(b) = &mut i.work else { return };
+        (b.fuel, b.fuel_total) = (good, good);
         i.slots[4].shrink(1);
         changed = true;
     }
+    let Some(i) = w.block_entity(p).and_then(|e| e.data.items_mut()) else { return };
+    let Work::Brew(b) = &mut i.work else { return };
     let ingredient = i.slots[3].clone();
     let works = !ingredient.is_empty() && i.slots[..3].iter().any(|s| recipe::brewed(s, ingredient.item).is_some());
     let mut spare = None;
+    let mut brewed: Option<Vec<Stack>> = None;
+    if rare::on(Rare::Brew) && works && b.left == 1 {
+        let all: Vec<Stack> = i.slots[..3].iter().map(|s| recipe::brewed(s, ingredient.item).unwrap_or_else(|| s.clone())).collect();
+        let fuel = b.fuel as f64;
+        let ev = Event { data: rare::pack(&all), number: fuel, ..rare::at(w, p) };
+        let got = w.rare(None, Rare::Brew, ev).map(|ev| crate::paper::unpack_slots(&ev.data));
+        let Some(i) = w.block_entity(p).and_then(|e| e.data.items_mut()) else { return };
+        let Work::Brew(b) = &mut i.work else { return };
+        if got.is_none() {
+            b.left = 0;
+            w.block_entity_changed(p);
+            return;
+        }
+        brewed = got;
+    }
+    let Some(i) = w.block_entity(p).and_then(|e| e.data.items_mut()) else { return };
+    let Work::Brew(b) = &mut i.work else { return };
     if b.left > 0 {
         b.left -= 1;
         changed = true;
         if b.left == 0 && works {
-            for s in &mut i.slots[..3] {
-                if let Some(n) = recipe::brewed(s, ingredient.item) {
+            for (n, s) in i.slots[..3].iter_mut().enumerate() {
+                if let Some(all) = &brewed {
+                    *s = all.get(n).cloned().unwrap_or(Stack::EMPTY);
+                } else if let Some(n) = recipe::brewed(s, ingredient.item) {
                     *s = n;
                 }
             }
@@ -913,10 +1130,15 @@ pub fn brew_tick(w: &mut World, p: BlockPos) {
             b.left = 0;
         }
     } else if works && b.fuel > 0 {
+        let long = begins(w, p, "brew", &ingredient, 400);
+        let Some(i) = w.block_entity(p).and_then(|e| e.data.items_mut()) else { return };
+        let Work::Brew(b) = &mut i.work else { return };
         b.fuel -= 1;
-        (b.left, b.total, b.ingredient) = (400, 400, ingredient.item);
+        (b.left, b.total, b.ingredient) = (long, long, ingredient.item);
         changed = true;
     }
+    let Some(i) = w.block_entity(p).and_then(|e| e.data.items_mut()) else { return };
+    let Work::Brew(b) = &mut i.work else { return };
     let bottles = (0..3).fold(0, |a, n| a | (!i.slots[n].is_empty() as u8) << n);
     let shown = std::mem::replace(&mut b.bottles, bottles);
     if let Some(s) = spare {
@@ -947,11 +1169,16 @@ pub fn campfire_tick(w: &mut World, p: BlockPos) {
             done[n] += 1;
             if done[n] >= total[n] {
                 let s = i.slots[n].take();
-                ready.push(recipe::cooked(Oven::Campfire, s.item).map_or(s, |c| c.result.clone()));
+                ready.push((recipe::cooked(Oven::Campfire, &s).map_or_else(|| s.clone(), |c| c.result.clone()), s));
             }
         }
     }
-    for s in ready {
+    for (mut s, from) in ready {
+        if rare::on(Rare::Cook) {
+            let ev = rare::with_item(Event { data: rare::pack(&[from]), ..rare::at(w, p) }, &s);
+            // Whoever does not want it gets it back as it was.
+            s = w.rare(None, Rare::Cook, ev.clone()).map_or_else(|| crate::paper::unpack_slots(&ev.data).pop().unwrap_or(Stack::EMPTY), |ev| rare::item_of(&ev));
+        }
         w.scatter(p, s);
         w.show_block_entity(p);
         w.block_entity_changed(p);
@@ -974,7 +1201,15 @@ pub fn crafter_tick(w: &mut World, p: BlockPos) {
 pub fn craft(w: &mut World, s: State, p: BlockPos) {
     let h = Holder::Block(p);
     let grid: Vec<Stack> = (0..9).map(|i| w.holder_slot(h, i).clone()).collect();
-    let Some(result) = recipe::crafted(&grid, 3).and_then(|s| crate::maps::grown(w, s)).filter(|r| !r.is_empty()) else {
+    let result = recipe::crafted(&grid, 3).and_then(|s| crate::maps::grown(w, s)).filter(|r| !r.is_empty());
+    let result = match result {
+        Some(r) if rare::on(Rare::Crafter) => {
+            let ev = rare::with_item(rare::at(w, p), &r);
+            w.rare(None, Rare::Crafter, ev).map(|ev| rare::item_of(&ev)).filter(|r| !r.is_empty())
+        }
+        r => r,
+    };
+    let Some(result) = result else {
         w.level_event(None, 1050, p, 0);
         return;
     };
@@ -1053,10 +1288,16 @@ pub fn compostable(s: &Stack) -> Option<i32> {
 }
 
 /// Adds an item. Returns whether the level rose.
-pub fn compost(w: &mut World, s: State, p: BlockPos, it: &Stack, by_hopper: bool) -> bool {
+pub fn compost(by: Option<&mut Entity>, w: &mut World, s: State, p: BlockPos, it: &Stack, by_hopper: bool) -> bool {
     let Some(chance) = compostable(it) else { return false };
     let level = s.val(Prop::Level);
-    let adds = chance == 100 || level == 0 || w.random(100) < chance;
+    let mut adds = chance == 100 || level == 0 || w.random(100) < chance;
+    if rare::on(Rare::Compost) {
+        let ev = by.as_deref().map_or_else(rare::some, rare::about);
+        let one = it.with_count(1);
+        let ev = rare::with_item(Event { number: adds as i32 as f64, block: rare::at(w, p).block, ..ev }, if by_hopper { &one } else { it });
+        adds = w.rare(by, Rare::Compost, ev).is_some_and(|ev| ev.number != 0.0);
+    }
     if adds {
         w.set_all(p, s.with(Prop::Level, level + 1));
         w.notice(game_event::BLOCK_CHANGE, p);
@@ -1181,11 +1422,13 @@ pub fn spill_campfire(w: &mut World, p: BlockPos) {
 
 /// Puts one item on the campfire. Returns whether it cooks there and found room.
 pub fn campfire_put(w: &mut World, p: BlockPos, stack: Stack) -> bool {
-    let Some(c) = recipe::cooked(Oven::Campfire, stack.item) else { return false };
+    let Some(c) = recipe::cooked(Oven::Campfire, &stack) else { return false };
+    let Some(i) = w.block_entity(p).and_then(|e| e.data.items_mut()) else { return false };
+    let Some(n) = i.slots.iter().position(Stack::is_empty) else { return false };
+    let long = begins(w, p, "campfire", &stack, c.time);
     let Some(i) = w.block_entity(p).and_then(|e| e.data.items_mut()) else { return false };
     let Work::Campfire { done, total } = &mut i.work else { return false };
-    let Some(n) = i.slots.iter().position(Stack::is_empty) else { return false };
-    (done[n], total[n]) = (0, c.time);
+    (done[n], total[n]) = (0, long);
     i.slots[n] = stack;
     w.show_block_entity(p);
     w.block_entity_changed(p);

@@ -185,12 +185,15 @@ impl World {
         self.path_news.append(&mut o.path_news);
         self.links.append(&mut o.links);
         self.errands.append(&mut o.errands);
+        self.charmed.append(&mut o.charmed);
         self.landed.append(&mut o.landed);
         self.feats.append(&mut o.feats);
+        self.counted.append(&mut o.counted);
         self.feats_near.append(&mut o.feats_near);
         self.trips.append(&mut o.trips);
         self.journal.append(&mut o.journal);
         self.slain.append(&mut o.slain);
+        self.for_plugins.append(&mut o.for_plugins);
         self.sales.append(&mut o.sales);
         self.losses.append(&mut o.losses);
         self.posts.append(&mut o.posts);
@@ -345,6 +348,11 @@ impl World {
             return None;
         }
         self.everyone.iter().find(|(id, u)| who(*id, *u) && self.entities.get(*id).is_none()).map(|p| p.0)
+    }
+
+    /// Whether a player is in another dimension.
+    pub fn is_elsewhere(&self, id: i32) -> bool {
+        self.online.iter().any(|p| p.0 == id) && self.everyone.iter().all(|p| p.0 != id)
     }
 
     /// Leaves something to be done once all islands are one, right after this tick.

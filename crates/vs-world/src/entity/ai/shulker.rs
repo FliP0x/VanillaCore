@@ -80,7 +80,7 @@ pub fn jump(e: &mut Entity, w: &mut World) -> bool {
     for _ in 0..5 {
         let mut r = || e.rng.next_int_bounded(17) - 8;
         let p = from.add(r(), r(), r());
-        if p.y <= w.low() || !w.loaded(p) || !w.get(p).is_air() {
+        if p.y <= w.low() || !w.loaded(p) || !w.env.border().has(p) || !w.get(p).is_air() {
             continue;
         }
         let at = [p.x as f64 + 0.5, p.y as f64, p.z as f64 + 0.5];
@@ -88,6 +88,7 @@ pub fn jump(e: &mut Entity, w: &mut World) -> bool {
             continue;
         }
         let Some(d) = find_side(e, w, p).filter(|d| !w.get(p.rel(*d)).tag(T::ShulkerDoesNotTeleportTo)) else { continue };
+        let Some(at) = rare::hop(e, w, at) else { return false };
         if e.vehicle.is_some() {
             w.dismount(e);
         }
@@ -131,6 +132,13 @@ pub fn tick(e: &mut Entity, w: &mut World) {
         match find_side(e, w, e.block()) {
             Some(d) => e.m().look = d.id() as i32,
             None => _ = jump(e, w),
+        }
+    }
+    if side(e) == Dir::Down {
+        let p = e.block().rel(Dir::Down);
+        let s = w.get(p);
+        if s.is(block::BRITTLE_ICE) {
+            crate::entity::inside::step_on(e, w, s, p);
         }
     }
     let m = e.m();
@@ -189,6 +197,7 @@ pub fn hurt(e: &mut Entity, w: &mut World, kind: u8) {
         }
         let mut c = mob::make(w, entity::SHULKER, at, 0.0);
         c.m().colour = e.m().colour;
+        c.why = "breeding";
         w.add_entity(c);
     }
 }

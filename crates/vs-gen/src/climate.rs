@@ -20,7 +20,8 @@ impl Space {
     fn distance(&self, t: &[i32; 7]) -> i64 {
         let mut sum = 0;
         for i in 0..7 {
-            let d = (t[i] - self.max[i]).max(self.min[i] - t[i]).max(0) as i64;
+            // The upper end does not belong to it.
+            let d = (t[i] - self.max[i] + 1).max(self.min[i] - t[i]).max(0) as i64;
             sum += d * d;
         }
         sum
@@ -146,8 +147,8 @@ impl Table {
     fn search(&self, node: usize, t: &[i32; 7], best: &mut (i64, u32)) {
         let n = &self.0[node];
         for c in n.from..n.to {
-            // Nothing is closer than a perfect fit.
-            if best.0 == 0 {
+            // Nothing is closer than a perfect fit, which is one away as the seventh range is always empty.
+            if best.0 <= 1 {
                 return;
             }
             let child = &self.0[c as usize];

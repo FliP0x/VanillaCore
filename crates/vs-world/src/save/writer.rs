@@ -29,7 +29,11 @@ pub struct Leaf {
 pub enum Job {
     Chunk(Leaf),
     File { name: String, data: Compound },
+    /// Files that only make sense together: after a crash either all of them are new or none.
+    Together(Vec<(String, Compound)>),
     Sync,
+    /// Says when everything before it is done.
+    Tell(mpsc::Sender<()>),
     /// Why, and whether the server ends after it.
     Backup { why: String, last: bool },
 }
@@ -152,7 +156,7 @@ fn write_chunks(to: &Store, leaves: Vec<Leaf>, told: &mpsc::Sender<(Dimension, C
         })
     };
     // Stable, as a chunk that comes twice has to end as it was the last time.
-    packed.sort_by_key(|(d, c, _)| (*d as u8, c.x >> 5, c.z >> 5));
+    packed.sort_by_key(|(d, c, _)| (*d, c.x >> 5, c.z >> 5));
     let mut out = Ok(());
     for (i, kind) in [Kind::Blocks, Kind::Entities].into_iter().enumerate() {
         for (d, c, data) in &mut packed {
@@ -170,7 +174,12 @@ fn write_chunks(to: &Store, leaves: Vec<Leaf>, told: &mpsc::Sender<(Dimension, C
 fn work(to: &Store, j: Job) -> io::Result<()> {
     match j {
         Job::File { name, data } => to.write_files(vec![(name, data)]),
+        Job::Together(files) => to.write_together(files),
         Job::Chunk(_) | Job::Backup { .. } => Ok(()),
+        Job::Tell(to) => {
+            _ = to.send(());
+            Ok(())
+        }
         Job::Sync => {
             to.sync();
             Ok(())

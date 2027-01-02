@@ -269,14 +269,14 @@ final class PartyScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mx, int my, float part) {
-        super.extractBackground(g, mx, my, part);
+    public void extractBackground(GuiGraphicsExtractor g) {
+        super.extractBackground(g);
         Canvas.panel(g, left() - 8, 3, left() + WIDE + 8, height - 2);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float part) {
-        super.extractRenderState(g, mx, my, part);
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        super.extractRenderState(g);
         int l = left();
         String head = switch (page) {
             case PARTY -> Land.partyName.isEmpty() ? "Party" : Land.partyName;

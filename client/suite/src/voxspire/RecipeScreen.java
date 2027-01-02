@@ -66,7 +66,7 @@ public final class RecipeScreen extends Screen {
             s.news = "Done";
             s.newsEnd = System.currentTimeMillis() + 1500;
             s.clock = 0;
-            Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.ITEM_PICKUP, 1.2f, .4f));
+            Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.wrapAsHolder(net.minecraft.sounds.SoundEvents.ITEM_PICKUP), 1.2f, .4f));
         } else bill = b;
     }
 
@@ -309,15 +309,16 @@ public final class RecipeScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mx, int my, float part) {
-        super.extractBackground(g, mx, my, part);
+    public void extractBackground(GuiGraphicsExtractor g) {
+        super.extractBackground(g);
         Canvas.panel(g, 4, 4, split(), height - 6);
         Canvas.panel(g, split() + 4, 4, width - 4, height - 6);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float part) {
-        super.extractRenderState(g, mx, my, part);
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        int mx = g.mouseX(), my = g.mouseY();
+        super.extractRenderState(g);
         for (int i = 0; i < across() * down() && first * across() + i < shown.size(); i++) {
             int x = 8 + i % across() * CELL, y = TOP + i / across() * CELL;
             ItemStack s = shown.get(first * across() + i);
@@ -349,10 +350,10 @@ public final class RecipeScreen extends Screen {
     }
 
     private void sources(GuiGraphicsExtractor g, int l, int r) {
-        List<String> all = List.copyOf(Codex.sources(item));
+        var all = Codex.sources(item).stream().flatMap(s -> font.split(Component.literal(s), r - l).stream()).toList();
         int most = Math.max(1, (height - TOP - 70) / 11);
         scroll = Math.clamp(scroll, 0, Math.max(0, all.size() - most));
-        for (int i = 0; i < most && scroll + i < all.size(); i++) g.text(font, font.plainSubstrByWidth(all.get(scroll + i), r - l), l, TOP + 50 + i * 11, Canvas.TEXT);
+        for (int i = 0; i < most && scroll + i < all.size(); i++) g.text(font, all.get(scroll + i), l, TOP + 50 + i * 11, Canvas.TEXT);
         if (all.isEmpty()) lines(g, Codex.makes(item).isEmpty() ? "Nothing in the game's lists of loot and trades. It may grow, generate or be placed in the world" : "Only made by players", l, TOP + 50, r - l, Canvas.FAINT);
         else if (all.size() > most) g.text(font, "Scroll for " + (all.size() - most) + " more", l, height - 20, Canvas.FAINT);
     }

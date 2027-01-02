@@ -5,13 +5,13 @@ ROOT = HERE.parent
 CACHE = ROOT / 'reference/tools/fabric'
 MAVEN = 'https://maven.fabricmc.net/net/fabricmc/'
 JARS = {
-    'fabric-loader/0.19.5/fabric-loader-0.19.5.jar': '93044e4dd46de5d8136701292f05e868da096d2c9fddb4793e4fdbcc63efc695',
+    'fabric-loader/0.20.1/fabric-loader-0.20.1.jar': 'd0c5a082e07410aaff9de7ab196aa6b4236002870f9ba3ad5c1260fcce5110ad',
     'sponge-mixin/0.17.5+mixin.0.8.7/sponge-mixin-0.17.5+mixin.0.8.7.jar': '03f0065023bfc3045d71bfb99872451d9ad5a0800a5a0dac34ab8c7d5c134f5d',
-    'fabric-api/fabric-api-base/2.2.0+f7acb1155d/fabric-api-base-2.2.0+f7acb1155d.jar': 'df44ef37eff4dc0bc01bfa043e45794c8b8940387f407bc79802d1ee924490ce',
-    'fabric-api/fabric-networking-api-v1/6.4.6+4db312d15d/fabric-networking-api-v1-6.4.6+4db312d15d.jar': 'f06f74fcd853b9ef63b5e31104859a49690a02328b6efd6ece760745d6ac09e4',
-    'fabric-api/fabric-key-mapping-api-v1/2.1.3+eef706a05d/fabric-key-mapping-api-v1-2.1.3+eef706a05d.jar': '7a9cef0cf43f6c3bf7cdcc2bf97c453ed4c2d6527f639abd6c510d637f31de0c',
-    'fabric-api/fabric-lifecycle-events-v1/4.1.13+12f409e25d/fabric-lifecycle-events-v1-4.1.13+12f409e25d.jar': '18d9b530c2c15f3fb64e4272112fbc1c428b460be97391d033225a71ecf5ae95',
-    'fabric-api/fabric-rendering-v1/27.3.5+12f409e25d/fabric-rendering-v1-27.3.5+12f409e25d.jar': '6acb5f1c4b4960442f10e57266892f08bee1b7a7f52f033ce76e9b973c05aa87',
+    'fabric-api/fabric-api-base/2.2.0+d014d2f6ed/fabric-api-base-2.2.0+d014d2f6ed.jar': '2a3fad00ca623efd9637cf37a4aceb08d4d73b45c460993f1530e97529fad1cb',
+    'fabric-api/fabric-networking-api-v1/6.4.11+d014d2f6ed/fabric-networking-api-v1-6.4.11+d014d2f6ed.jar': '61ca6a1345f05b2b02844882a3b42b1523ded72b18ed0322824529fcb98bc85b',
+    'fabric-api/fabric-key-mapping-api-v1/2.1.5+d014d2f6ed/fabric-key-mapping-api-v1-2.1.5+d014d2f6ed.jar': '77a0a300070c5d84693160cba53fa29b5fc64cbec6d8656889c3d753f0f78209',
+    'fabric-api/fabric-lifecycle-events-v1/4.1.16+d014d2f6ed/fabric-lifecycle-events-v1-4.1.16+d014d2f6ed.jar': 'ad64709ca8139daa49b439fafdd76a54486588d2b221d9d1cf42641b7b1dd05b',
+    'fabric-api/fabric-rendering-v1/30.0.4+d014d2f6ed/fabric-rendering-v1-30.0.4+d014d2f6ed.jar': '4f3b949c4efc030122a732f5cce6cbeaeb1d0dee0e6bc3f65dc762191e2c16cd',
 }
 
 def fetch(path, digest):
@@ -26,7 +26,7 @@ def fetch(path, digest):
 
 java = next((ROOT / 'reference/tools/jdk25').iterdir()) / 'bin'
 libs = [fetch(*j) for j in JARS.items()]
-game = [ROOT / 'reference/26.3/client.jar', *(ROOT / 'reference/26.3/unpacked/META-INF/libraries').rglob('*.jar')]
+game = [ROOT / 'reference/26.4.1/client.jar', *(ROOT / 'reference/26.4.1/unpacked/META-INF/libraries').rglob('*.jar')]
 for mod in sys.argv[1:] or [p.parent.name for p in HERE.glob('*/resources')]:
     out = ROOT / f'target/{mod}-classes'
     shutil.rmtree(out, ignore_errors=True)

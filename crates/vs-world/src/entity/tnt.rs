@@ -1,5 +1,7 @@
 //! Lit TNT, and explosions of any kind.
 
+use crate::rare::{self, Rare};
+use vs_plugin::kit::{Event, On};
 use super::physics::{Aim, Mover, Mover3};
 use super::ai::dragon;
 use super::{Body, Entity, Harm};
@@ -39,6 +41,9 @@ impl World {
         if !self.env.rules.tnt_explodes {
             return false;
         }
+        if !self.rare_ok(None, Rare::LightTnt, |w, _| Event { screen: rare::why(), by: rare::who(w, by), ..rare::at(w, p) }) {
+            return false;
+        }
         self.light_tnt(p, by);
         self.sound_at(None, [p.x as f64 + 0.5, p.y as f64, p.z as f64 + 0.5], sound::ENTITY_TNT_PRIMED, crate::update::Source::Blocks, 1.0, 1.0);
         self.notice(vs_data::ids::game_event::PRIME_FUSE, p);
@@ -64,7 +69,8 @@ pub fn tick(e: &mut Entity, w: &mut World) {
         e.removed = true;
         if w.env.rules.tnt_explodes {
             let at = [e.pos[0], e.pos[1] + e.height as f64 * 0.0625, e.pos[2]];
-            w.explode(&Blast { at, power, source: Some(e.id), owner, decay: w.env.rules.tnt_decay, ..Blast::default() });
+            let blast = Blast { at, power, source: Some(e.id), side: Some(e.uuid), cause: Some(e.kind), owner, fire: e.sets_fire(false), decay: w.env.rules.tnt_decay, ..Blast::default() };
+            w.lending(e, |w| w.explode(&blast));
         }
     } else {
         e.update_fluids(w);
@@ -78,6 +84,8 @@ pub struct Blast {
     pub power: f32,
     /// The entity that explodes.
     pub source: Option<i32>,
+    /// The same, where teams have a say.
+    pub side: Option<u128>,
     /// Who is to blame.
     pub owner: Option<i32>,
     /// The same, if they are acting.
@@ -97,7 +105,7 @@ pub struct Blast {
 
 impl Default for Blast {
     fn default() -> Self {
-        Self { at: [0.0; 3], power: 0.0, source: None, owner: None, foe: None, fire: false, breaks: true, decay: false, kind: None, fierce: false, wind: None, cause: None }
+        Self { at: [0.0; 3], power: 0.0, source: None, side: None, owner: None, foe: None, fire: false, breaks: true, decay: false, kind: None, fierce: false, wind: None, cause: None }
     }
 }
 
@@ -146,19 +154,50 @@ impl World {
         self.explode_at(b, &mut []);
     }
 
+    /// What explodes, for plugins. It is acting right now, and so is not among the others.
+    fn bomb(&self, b: &Blast) -> Option<vs_plugin::kit::Being> {
+        match (b.side, b.cause) {
+            (Some(id), Some(k)) => Some(vs_plugin::kit::Being { id, kind: vs_data::data().entities[k as usize].name.clone(), name: String::new() }),
+            _ => b.source.and_then(|i| self.entities.get(i)).map(crate::plugins::being),
+        }
+    }
+
     /// `near` are entities which are acting, and so are not among the others.
     pub fn explode_at(&mut self, b: &Blast, near: &mut [&mut Entity]) {
-        let hit = self.blast_blocks(b);
-        let mut pushed = self.blast_entities(b);
-        for e in near.iter_mut() {
-            if let Some(v) = self.blast_one(b, e, &mut Vec::new()) {
-                pushed.push((e.id, v));
+        let mut other = *b;
+        if self.heeds(On::Prime) && b.wind.is_none() && let Some(t) = self.bomb(b) {
+            match crate::plugins::ask(None, self, Event { target: Some(t), number: b.power as f64, text: if b.fire { "fire".into() } else { String::new() }, block: crate::plugins::block(self, block_at(b.at), vs_data::AIR), ..crate::plugins::event(On::Prime) }) {
+                Ok(ev) => other.power = ev.number as f32,
+                Err(_) => return,
             }
+        }
+        let b = &other;
+        let mut hit = self.blast_blocks(b);
+        self.blast_entities(b);
+        for e in near.iter_mut() {
+            self.blast_one(b, e, &mut Vec::new());
         }
         if self.env.history && b.breaks {
             self.hand = Some(self.blaster(b));
         }
-        match (b.breaks, b.wind) {
+        let mut breaks = b.breaks;
+        if breaks && self.heeds(On::Explode) {
+            let p = block_at(b.at);
+            let target = self.bomb(b);
+            let by = b.owner.and_then(|i| self.entities.get(i)).map(crate::plugins::being);
+            let ev = Event { target, by, block: crate::plugins::block(self, p, self.get(p)), number: b.power as f64, data: hit.iter().flat_map(|p| [p.x, p.y, p.z]).flat_map(i32::to_le_bytes).collect(), ..crate::plugins::event(On::Explode) };
+            let before = ev.data.len();
+            match crate::plugins::ask(None, self, ev) {
+                Ok(ev) if ev.data.len() != before => {
+                    let n = |b: &[u8]| i32::from_le_bytes([b[0], b[1], b[2], b[3]]);
+                    // Only what was hit anyway can be left.
+                    let left: rustc_hash::FxHashSet<BlockPos> = ev.data.chunks_exact(12).map(|c| BlockPos::new(n(c), n(&c[4..]), n(&c[8..]))).collect();
+                    hit.retain(|p| left.contains(p));
+                }
+                r => breaks = r.is_ok(),
+            }
+        }
+        match (breaks, b.wind) {
             (true, None) => self.break_blocks(b, &hit),
             (true, _) => {
                 let mut order = hit.clone();
@@ -169,7 +208,7 @@ impl World {
             }
             _ => {}
         }
-        if b.fire {
+        if b.fire && (breaks || !b.breaks) {
             for p in &hit {
                 if self.random(3) == 0 && self.get(*p).is_air() && self.get(p.add(0, -1, 0)).solid_render() {
                     let s = crate::blocks::fire::fire_for(self, *p);
@@ -197,17 +236,11 @@ impl World {
             if e.player().is_none() || dist2(e.pos, b.at) >= 4096.0 {
                 return;
             }
-            let id = e.id;
             let mut w = Writer::packet(play_out::EXPLODE);
             b.at.iter().for_each(|c| _ = w.f64(*c));
             w.f32(b.power).i32(count);
-            let push = pushed.iter().find(|p| p.0 == id);
-            w.bool(push.is_some());
-            if let Some((_, v)) = push {
-                v.iter().for_each(|c| _ = w.f64(*c));
-            }
-            w.varint(looks as i32);
-            w.varint(noise as i32 + 1);
+            w.bool(true).varint(looks as i32);
+            w.bool(true).varint(noise as i32 + 1);
             // Two kinds of particles at the blocks: kind, scale, speed and weight.
             if b.wind.is_some() {
                 w.varint(0);
@@ -216,7 +249,6 @@ impl World {
                 w.varint(particle::POOF as i32).f32(0.5).f32(1.0).varint(1);
                 w.varint(particle::SMOKE as i32).f32(1.0).f32(1.0).varint(1);
             }
-            w.bool(true);
             if let Some(p) = e.player_mut() {
                 p.send(&w);
             }
@@ -236,6 +268,10 @@ impl World {
 
     /// The blocks an explosion reaches, in the order in which Mojang's hash set lists them.
     fn blast_blocks(&mut self, b: &Blast) -> Vec<BlockPos> {
+        // Packs turn a creeper harmless with a radius below nothing.
+        if b.power <= 0.0 || b.power.is_nan() {
+            return Vec::new();
+        }
         // The strongest ray loses at least 0.225 per 0.3 blocks.
         let reach = (b.power * 1.3 / 0.225 * 0.3).ceil() as i32 + 2;
         let mid = block_at(b.at);
@@ -295,10 +331,9 @@ impl World {
     }
 
     /// Hurts and pushes entities. Returns the players who were pushed.
-    fn blast_entities(&mut self, b: &Blast) -> Vec<(i32, V3)> {
-        let mut pushed = Vec::new();
+    fn blast_entities(&mut self, b: &Blast) {
         if b.power < 1.0e-5 {
-            return pushed;
+            return;
         }
         let twice = b.power * 2.0;
         let far = twice as f64 + 1.0;
@@ -306,23 +341,19 @@ impl World {
         // Piles of TNT share a place, and so do their answers.
         let mut views: Vec<(Aabb, f32)> = Vec::new();
         for id in self.entities.find(&area, |e| Some(e.id) != b.source) {
-            if let Some(Some(v)) = self.with_entity(id, |w, e| w.blast_one(b, e, &mut views)) {
-                pushed.push((id, v));
-            }
+            self.with_entity(id, |w, e| w.blast_one(b, e, &mut views));
         }
         if b.wind.is_none() {
             self.blast_dragons(b, &area);
         }
-        pushed
     }
 
-    /// Returns how a player was pushed.
-    fn blast_one(&mut self, b: &Blast, e: &mut Entity, views: &mut Vec<(Aabb, f32)>) -> Option<V3> {
+    fn blast_one(&mut self, b: &Blast, e: &mut Entity, views: &mut Vec<(Aabb, f32)>) {
         let twice = b.power * 2.0;
         let harm = b.harm();
             let dist = dist2(e.pos, b.at).sqrt() / twice as f64;
             if dist > 1.0 || e.ignores_blast(b, self.env.rules.mob_griefing) {
-                return None;
+                return;
             }
             let soars = e.player().is_some_and(|p| p.flying);
             let strong = b.wind.map_or(1.0, |v| if soars { 0.0 } else { v });
@@ -339,21 +370,35 @@ impl World {
             };
             let part = (1.0 - dist) * seen as f64;
             let amount = ((part * part + part) / 2.0 * 7.0 * twice as f64 + 1.0) as f32;
-                if b.wind.is_none() {
+                if b.wind.is_none() && !b.side.is_some_and(|s| self.env.board.spares(s, e.uuid)) {
                     e.hurt(self, harm, amount);
                 }
                 let resist = e.attr(vs_data::ids::attribute::EXPLOSION_KNOCKBACK_RESISTANCE);
                 let push = scale(dir, (1.0 - dist) * seen as f64 * strong as f64 * (1.0 - resist));
-                e.push(push);
-                let (at, still) = (e.pos, e.is_spectator());
-                let p = e.player_mut()?;
+                let firm = e.vehicle.is_some() || e.player().is_some_and(|p| p.flying && p.mode == crate::player::Mode::Creative) || e.is_spectator();
+                if !firm {
+                    self.shove(e, push);
+                }
+                let at = e.pos;
+                let Some(p) = e.player_mut() else { return };
                 p.feats.blast = Some((at, b.cause.map(|k| crate::advance::Snap::thing(k, b.at))));
                 if b.cause == Some(entity::WIND_CHARGE) {
                     p.shield_fall(at[1]);
                 } else {
                     p.grace = 0;
                 }
-                (!still && !(p.mode == crate::player::Mode::Creative && p.flying)).then_some(push)
+    }
+
+    /// Clients of players work out by themselves how they and what they ride fly off.
+    fn shove(&mut self, e: &mut Entity, push: V3) {
+        let mut news = Writer::packet(play_out::ADD_ENTITY_MOTION);
+        news.varint(e.id).lp_vec3(push);
+        if let Some(p) = e.player_mut() {
+            p.send(&news);
+        } else if let Some(p) = super::vehicle::driver(e, self).and_then(|i| self.entities.get_mut(i)?.player_mut()) {
+            return p.send(&news);
+        }
+        e.push(push);
     }
 
     fn blast_dragons(&mut self, b: &Blast, area: &Aabb) {

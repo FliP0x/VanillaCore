@@ -3,11 +3,13 @@
 //! Islands only report who wants to leave. The journey itself happens between ticks, as soon as the chunks on the
 //! other side are there. Mojang's server stands still while it makes them; here the traveller waits alone.
 
+use crate::rare::{self, Rare};
+use vs_plugin::kit::{Event, On, Spot};
 use crate::advance::Feat;
 use crate::blocks::full_collision;
 use crate::chunk::{Chunk, Height};
 use crate::entity::{Body, Entity, Pose};
-use crate::game::{Game, game_event, spawn_packet};
+use crate::game::{Game, game_event};
 use crate::geo::{Aabb, V3, add, dist2, scale, sub};
 use crate::nursery::Nursery;
 use crate::player::Home;
@@ -129,6 +131,11 @@ impl Realm {
         self.tickets.iter().map(|t| (t.0, t.1 + 1 + (t.1 > 1) as i32)).chain(self.expected.iter().map(|e| (e.0, e.1)))
     }
 
+    /// Chunks that stay loaded for good, because a command said so.
+    pub fn kept(&self) -> impl Iterator<Item = ChunkPos> {
+        self.tickets.iter().filter(|t| t.2 == i64::MAX).map(|t| t.0)
+    }
+
     fn expect(&mut self, c: ChunkPos, r: i32, until: i64) -> bool {
         if let Some(e) = self.expected.iter_mut().find(|e| (e.0, e.1) == (c, r)) {
             e.2 = e.2.max(until);
@@ -165,8 +172,11 @@ impl Entity {
     }
 
     /// `setAsInsidePortal`: the entity touches a portal.
-    pub fn enter_portal(&mut self, w: &World, way: Way, p: BlockPos) {
+    pub fn enter_portal(&mut self, w: &mut World, way: Way, p: BlockPos) {
         if !self.may_leave() || self.away {
+            return;
+        }
+        if !w.rare_ok(Some(&mut *self), Rare::Portal, |w, e| Event { block: rare::at(w, p).block, screen: format!("{way:?}"), ..e.map_or_else(rare::some, rare::about) }) {
             return;
         }
         if self.portal_wait > 0 {
@@ -218,8 +228,12 @@ impl Entity {
         let now = s.time > needs;
         if now {
             self.portal_wait = self.portal_delay(w);
-            let to_nether = s.way == Way::Nether && w.env.dimension != Dimension::Nether;
+            let to_nether = s.way == Way::Nether && w.env.dimension.kind() != Dimension::Nether;
             if to_nether && !w.env.rules.enter_nether {
+                return false;
+            }
+            // Players have `On::Teleport`.
+            if self.player().is_none() && !w.rare_ok(Some(&mut *self), Rare::MobPortal, |_, e| Event { screen: format!("{:?}", s.way).to_lowercase(), ..e.map_or_else(rare::some, rare::about) }) {
                 return false;
             }
         }
@@ -340,6 +354,9 @@ fn build(w: &mut World, origin: BlockPos, axis: u8) -> BlockPos {
     let (mut full, mut partial): (Option<(i64, BlockPos)>, Option<(i64, BlockPos)>) = (None, None);
     for (x, z) in spiral(16) {
         let column = origin.add(x, 0, z);
+        if !w.env.border().has(column) || !w.env.border().has(column.rel(right)) {
+            continue;
+        }
         let mut y = top.min(w.height(Height::MotionBlocking, column));
         while y >= w.low() {
             let at = |y| BlockPos::new(column.x, y, column.z);
@@ -371,7 +388,7 @@ fn build(w: &mut World, origin: BlockPos, axis: u8) -> BlockPos {
         Some((_, p)) => p,
         None => {
             let y = origin.y.clamp((w.low() + 1).max(70), top - 9);
-            let p = BlockPos::new(origin.x, y, origin.z).rel_n(right, -1);
+            let p = w.env.border().clamp_block(BlockPos::new(origin.x, y, origin.z).rel_n(right, -1));
             for aside in -1..2 {
                 for x in 0..2 {
                     for y in -1..3 {
@@ -538,12 +555,12 @@ impl Game {
     /// All portal blocks a dimension knows of, also those in chunks that are not loaded, for the disk.
     pub(crate) fn known_portals(&self) -> Compound {
         let mut out = Compound::new();
-        for d in Dimension::ALL {
+        for d in Dimension::all() {
             let mut all: Vec<BlockPos> = Vec::new();
             for w in self.islands().filter(|w| w.env.dimension == d) {
                 all.extend(w.chunks.values().flat_map(|c| portals_in(c)));
             }
-            for (c, list) in &self.realms[d as usize].portals {
+            for (c, list) in &self.realms[d.i()].portals {
                 if !self.islands().any(|w| w.env.dimension == d && w.chunks.contains_key(c)) {
                     all.extend(list);
                 }
@@ -556,12 +573,13 @@ impl Game {
 
     /// `findClosestPortalPosition`.
     fn nearest_portal(&mut self, d: Dimension, at: BlockPos) -> Option<BlockPos> {
-        let radius = if d == Dimension::Nether { 16 } else { 128 };
+        let radius = if d.kind() == Dimension::Nether { 16 } else { 128 };
+        let edge = self.border_of(d);
         let mut best: Option<(i64, i32, BlockPos)> = None;
         let mut look = |list: &mut dyn Iterator<Item = BlockPos>| {
             for p in list {
                 let v = [p.x - at.x, p.y - at.y, p.z - at.z].map(|v| v as i64);
-                if v[0].abs() > radius || v[2].abs() > radius {
+                if v[0].abs() > radius || v[2].abs() > radius || !edge.has(p) {
                     continue;
                 }
                 let far = v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
@@ -578,7 +596,7 @@ impl Game {
                 match self.islands().filter(|w| w.env.dimension == d).find_map(|w| w.chunks.get(&c)) {
                     Some(c) => look(&mut c.points.iter().filter(|p| p.kind == crate::points::PORTAL).map(|p| p.at)),
                     None => {
-                        if let Some(l) = self.realms[d as usize].portals.get(&c) {
+                        if let Some(l) = self.realms[d.i()].portals.get(&c) {
                             look(&mut l.iter().copied());
                         }
                     }
@@ -590,14 +608,14 @@ impl Game {
 
     /// Where a Nether portal leads now: to a portal, or to a place where a new one would be built nearby.
     pub(crate) fn portal_exit(&mut self, d: Dimension, p: BlockPos) -> Option<(Dimension, BlockPos, bool)> {
-        let to = match d {
+        let to = match d.kind() {
             Dimension::Overworld => Dimension::Nether,
             Dimension::Nether => Dimension::Overworld,
-            Dimension::End => return None,
+            _ => return None,
         };
         let there = match self.islands().filter(|w| w.env.dimension == d).find_map(|w| w.chunks.get(&p.chunk())) {
             Some(c) => c.points.iter().any(|q| q.kind == crate::points::PORTAL && q.at == p),
-            None => self.realms[d as usize].portals.get(&p.chunk()).is_some_and(|l| l.contains(&p)),
+            None => self.realms[d.i()].portals.get(&p.chunk()).is_some_and(|l| l.contains(&p)),
         };
         let near = there.then(|| opposite(to, [p.x as f64 + 0.5, p.y as f64, p.z as f64 + 0.5]))?;
         Some(self.nearest_portal(to, near).map_or((to, near, false), |p| (to, p, true)))
@@ -615,8 +633,8 @@ impl Game {
     fn goal(&mut self, from: Dimension, t: &Trip, at: V3, player: bool) -> Result<(Dimension, Goal), Missing> {
         match t.way {
             Way::Nether => {
-                let to = if from == Dimension::Nether { Dimension::Overworld } else { Dimension::Nether };
-                let near = opposite(to, at);
+                let to = if from.kind() == Dimension::Nether { Dimension::Overworld } else { Dimension::Nether };
+                let near = self.border_of(to).clamp_block(opposite(to, at));
                 if let Some(p) = self.nearest_portal(to, near) {
                     self.there(to, p.chunk(), 1 + (to == Dimension::Overworld) as i32)?;
                     return Ok((to, Goal::Portal(p)));
@@ -625,20 +643,20 @@ impl Game {
                 self.there(to, near.chunk(), 2)?;
                 Ok((to, Goal::Build(near)))
             }
-            Way::End if from != Dimension::End => {
+            Way::End if from.kind() != Dimension::End => {
                 self.there(Dimension::End, ChunkPos::new(6, 0), 1)?;
                 Ok((Dimension::End, Goal::Platform))
             }
             Way::End if player => {
                 let home = self.entity(t.id).and_then(|e| e.player()).and_then(|p| p.respawn);
                 if !self.home_is_near(home) {
-                    let (d, at) = home.map_or((Dimension::Overworld, self.world.env.spawn), |h| (h.world, h.at));
+                    let (d, at) = home.map_or((Dimension::Overworld, self.spawn_point()), |h| (h.world, h.at));
                     return Err((d, at.chunk(), 1));
                 }
                 Ok((Dimension::Overworld, Goal::Home))
             }
             Way::End => {
-                let at = self.world.env.spawn;
+                let at = self.spawn_point();
                 self.there(Dimension::Overworld, at.chunk(), 1)?;
                 Ok((Dimension::Overworld, Goal::Spawn))
             }
@@ -653,7 +671,7 @@ impl Game {
         let (exit, exact) = (g.exit, g.exact);
         let exit = match exit {
             Some(p) => p,
-            None if d != Dimension::End => return Ok(Goal::Nowhere),
+            None if d.kind() != Dimension::End => return Ok(Goal::Nowhere),
             None => {
                 let far = (entry.x as f64).hypot(entry.z as f64).max(1.0e-5);
                 let way = [entry.x as f64 / far, 0.0, entry.z as f64 / far];
@@ -715,8 +733,8 @@ impl Game {
         let waiting = self.islands().flat_map(|w| w.entities.players.iter().filter(|i| w.entities.get(**i).and_then(|e| e.player()).is_some_and(|p| p.wants_respawn))).copied().collect::<Vec<_>>();
         waiting.into_iter().for_each(|id| self.revive(id));
         self.leap();
-        for d in Dimension::ALL {
-            let r = &mut self.realms[d as usize];
+        for d in Dimension::all() {
+            let r = &mut self.realms[d.i()];
             r.expected.retain(|e| e.2 > now);
             if r.tickets.iter().any(|t| t.2 <= now) {
                 r.tickets.retain(|t| t.2 > now);
@@ -744,7 +762,7 @@ impl Game {
             match self.goal(j.from, &j.trip, at, player) {
                 Err((d, c, r)) => {
                     // At first only what is missing is asked for, then it is kept for as long as it takes.
-                    if self.realms[d as usize].expect(c, r, now + if j.trip.now { 20 } else { EXPECTED }) {
+                    if self.realms[d.i()].expect(c, r, now + if j.trip.now { 20 } else { EXPECTED }) {
                         self.world.want = true;
                     }
                     if j.trip.now {
@@ -757,7 +775,7 @@ impl Game {
                 }
                 Ok(_) if !j.trip.now => {
                     if let Some((d, c, r)) = self.other_side(j.from, &j.trip, at) {
-                        self.realms[d as usize].expect(c, r, now + EXPECTED);
+                        self.realms[d.i()].expect(c, r, now + EXPECTED);
                     }
                 }
                 Ok((to, goal)) => self.arrive(j, to, goal),
@@ -769,7 +787,7 @@ impl Game {
     fn other_side(&mut self, from: Dimension, t: &Trip, at: V3) -> Option<Missing> {
         match t.way {
             Way::Nether => {
-                let (to, f) = if from == Dimension::Nether { (Dimension::Overworld, 8.0) } else { (Dimension::Nether, 0.125) };
+                let (to, f) = if from.kind() == Dimension::Nether { (Dimension::Overworld, 8.0) } else { (Dimension::Nether, 0.125) };
                 let near = BlockPos::new((at[0] * f).floor() as i32, at[1].floor() as i32, (at[2] * f).floor() as i32);
                 Some((to, self.nearest_portal(to, near).unwrap_or(near).chunk(), 2))
             }
@@ -853,7 +871,7 @@ impl Game {
         for w in self.islands() {
             for e in w.entities.pearls.iter().filter_map(|p| w.entities.get(*p)) {
                 if matches!(&e.body, Body::Shot(s) if s.owner == Some(owner)) && let Some(c) = crate::save::entity::save(w, e) {
-                    all.push(c.with("ender_pearl_dimension", format!("minecraft:{}", w.env.dimension.name()).as_str()).into());
+                    all.push(c.with("ender_pearl_dimension", w.env.dimension.full().as_str()).into());
                 }
             }
         }
@@ -889,7 +907,7 @@ impl Game {
 
     /// Tells the islands of a dimension which chunks stay awake.
     fn wake(&mut self, d: Dimension) {
-        let r = &mut self.realms[d as usize];
+        let r = &mut self.realms[d.i()];
         r.awake = Arc::new(r.tickets.iter().map(|t| (t.0, t.1)).collect());
         let awake = r.awake.clone();
         for w in self.islands_mut().filter(|w| w.env.dimension == d) {
@@ -901,13 +919,50 @@ impl Game {
     /// `placePortalTicket`.
     fn keep_awake(&mut self, d: Dimension, c: ChunkPos, far: i32, time: i64) {
         let until = self.world.env.game_time + time;
-        let r = &mut self.realms[d as usize];
+        let r = &mut self.realms[d.i()];
         if let Some(t) = r.tickets.iter_mut().find(|t| (t.0, t.1) == (c, far)) {
-            t.2 = until;
+            t.2 = t.2.max(until);
             return;
         }
         r.tickets.push((c, far, until));
         self.wake(d);
+    }
+
+    /// Keeps chunks loaded for good, or no longer. Returns how many that changed.
+    pub(crate) fn keep_loaded(&mut self, d: Dimension, which: Option<&[ChunkPos]>, on: bool) -> usize {
+        let r = &mut self.realms[d.i()];
+        let had = r.tickets.len();
+        if let (Some(l), true) = (which, on) {
+            let old: Vec<ChunkPos> = r.kept().collect();
+            r.tickets.extend(l.iter().filter(|c| !old.contains(c)).map(|c| (*c, 0, i64::MAX)));
+        } else {
+            r.tickets.retain(|t| t.2 != i64::MAX || which.is_some_and(|l| !l.contains(&t.0)));
+        }
+        let n = r.tickets.len().abs_diff(had);
+        if n > 0 {
+            self.later.unsaved = true;
+            self.wake(d);
+        }
+        n
+    }
+
+    /// Loads a chunk right now, and keeps it for a while, as more is likely to be asked of it.
+    pub(crate) fn fetch(&mut self, d: Dimension, c: ChunkPos) {
+        self.keep_awake(d, c, 0, 100);
+        self.need_in(d, c);
+    }
+
+    /// Keeps a chunk awake for a plugin, or no longer.
+    pub(crate) fn hold(&mut self, d: Dimension, c: ChunkPos, on: bool) {
+        if on {
+            return self.keep_awake(d, c, 0, i64::MAX / 2);
+        }
+        let r = &mut self.realms[d.i()];
+        let before = r.tickets.len();
+        r.tickets.retain(|t| (t.0, t.1) != (c, 0) || t.2 < i64::MAX / 4);
+        if r.tickets.len() != before {
+            self.wake(d);
+        }
     }
 
     fn arrive(&mut self, j: Journey, to: Dimension, goal: Goal) {
@@ -915,7 +970,7 @@ impl Game {
         // What travels as a copy only comes into the world on the other side.
         if let Some(c) = &j.trip.copy {
             let at = match goal {
-                Goal::Platform => self.platform(),
+                Goal::Platform => self.platform(true),
                 Goal::Spawn => self.above_spawn(),
                 _ => return,
             };
@@ -947,7 +1002,8 @@ impl Game {
                 bare(self.above_spawn(), 0.0)
             }
             Goal::Platform => {
-                let mut at = self.platform();
+                let builds = !self.entity(id).is_some_and(Entity::is_spectator);
+                let mut at = self.platform(builds);
                 if player {
                     at[1] -= 1.0;
                 }
@@ -966,14 +1022,38 @@ impl Game {
                 self.beside_portal(&j, to, p)
             }
         };
+        let Some((d, at)) = self.plugin_way(id, a.to, a.at, "portal") else {
+            // Otherwise it would try again at once.
+            self.home(id).with_entity(id, |_, e| e.portal_wait = 100);
+            return;
+        };
+        if (d, at) != (a.to, a.at) {
+            return self.send_there(id, d, at);
+        }
+        let (mut a, mut vel) = (a, None);
+        if !player && rare::on(Rare::LeavePortal) {
+            let Some(e) = self.entity(id) else { return };
+            let after = if a.keep == 0 { [0.0; 3] } else { turned(e.vel, a.turn) };
+            let to = Spot { world: to.name().into(), ..rare::vector(a.at) };
+            let ev = Event { to: Some(to), list: after.iter().map(f64::to_string).collect(), ..rare::about(e) };
+            let Some(ev) = self.rare_ok(None, Rare::LeavePortal, |_| ev) else { return };
+            if let Some(s) = ev.to.filter(|s| s.world == a.to.name()) {
+                a.at = [s.x, s.y, s.z];
+            }
+            let new: Vec<f64> = ev.list.iter().filter_map(|n| n.parse().ok()).filter(|n: &f64| n.is_finite()).collect();
+            vel = <[f64; 3]>::try_from(new).ok().filter(|v| *v != after);
+        }
         let ticket = a.ticket.chunk();
-        self.carry(id, &a);
+        let new = self.carry(id, &a);
+        if let (Some(new), Some(v)) = (new, vel) {
+            self.home(new).with_entity(new, |_, e| (e.vel, e.needs_sync) = (v, true));
+        }
         self.keep_awake(to, ticket, 1, AWAKE);
     }
 
     /// Makes the platform in the End, and says where one arrives there.
-    fn platform(&mut self) -> V3 {
-        if let Some(w) = self.home_of(Dimension::End, ChunkPos::new(6, 0)) {
+    fn platform(&mut self, build: bool) -> V3 {
+        if build && let Some(w) = self.home_of(Dimension::End, ChunkPos::new(6, 0)) {
             crate::feature::end::platform(w, BlockPos::new(100, 49, 0));
         }
         [100.5, 50.0, 0.5]
@@ -981,7 +1061,7 @@ impl Game {
 
     /// `adjustSpawnLocation`.
     fn above_spawn(&mut self) -> V3 {
-        let p = self.world.env.spawn;
+        let p = self.spawn_point();
         let y = self.home_of(Dimension::Overworld, p.chunk()).map_or(p.y, |w| w.ground_height(p));
         [p.x as f64 + 0.5, y as f64, p.z as f64 + 0.5]
     }
@@ -1037,6 +1117,7 @@ impl Game {
         } else {
             let w = self.home(id);
             let c = crate::save::entity::save(w, w.entities.get(id)?)?;
+            w.with_entity(id, |w, e| crate::entity::lead::torn(e, w));
             w.remove_entity(id);
             self.unpack(&c, a)?
         };
@@ -1156,6 +1237,7 @@ impl Game {
         }
         crate::say!("{} went from {} to {} (now at {:.0} {:.0} {:.0})", e.p().profile.name, crate::log::place(from), crate::log::place(a.to), a.at[0], a.at[1], a.at[2]);
         self.settle_player(e, a.to, a.at, a.turn, a.keep);
+        _ = self.plugin_event(On::Travelled, Some(id), from.name());
         let w = self.home(id);
         w.feat(id, Feat::Went(a.to));
         if let Some(at) = trip {
@@ -1169,9 +1251,9 @@ impl Game {
     }
 
     /// The client forgets the difficulty and what it may do with every new world, and with every death.
-    fn tell_rank(&self, e: &mut Entity) {
+    fn tell_rank(&self, d: Dimension, e: &mut Entity) {
         let mut w = Writer::packet(play_out::CHANGE_DIFFICULTY);
-        w.varint(self.world.env.difficulty).bool(false);
+        w.varint(self.env_of(d).difficulty).bool(false);
         let mut rank = Writer::packet(play_out::ENTITY_EVENT);
         rank.i32(e.id).u8(if e.p().operator { 28 } else { 24 });
         e.p().send(&w);
@@ -1181,7 +1263,7 @@ impl Game {
     /// What both ways of coming to another world have in common.
     fn settle_player(&mut self, mut e: Entity, to: Dimension, at: V3, turn: f32, keep: i32) {
         let id = e.id;
-        self.tell_rank(&mut e);
+        self.tell_rank(to, &mut e);
         e.p().forget_world();
         e.leap(at, turn, keep);
         if let Some(l) = &mut e.living {
@@ -1189,7 +1271,7 @@ impl Game {
         }
         e.p().abilities();
         self.level_info(to, e.p());
-        let effects: Vec<Writer> = e.living.iter().flat_map(|l| l.effects.iter().map(|x| crate::entity::living::effect_packet(id, x))).collect();
+        let effects: Vec<Writer> = e.living.iter().flat_map(|l| l.effects.iter().map(|x| crate::entity::living::effect_packet(id, x, false))).collect();
         let p = e.p();
         let mut held = Writer::packet(play_out::SET_HELD_SLOT);
         held.varint(p.inv.selected as i32);
@@ -1206,7 +1288,7 @@ impl Game {
 
     /// `findRespawnPositionAndUseSpawnBlock`: where a player comes back, and whether a bed or anchor is missing.
     fn respawn_place(&mut self, e: &mut Entity, uses: bool) -> (Dimension, V3, f32, bool) {
-        let home = e.p().respawn;
+        let home = e.p().respawn.filter(|h| self.is_open(h.world));
         if let Some(Home { world, at, .. }) = home {
             for (x, z) in (-1..=1).flat_map(|x| (-1..=1).map(move |z| (x, z))) {
                 self.need_in(world, ChunkPos::new(at.chunk().x + x, at.chunk().z + z));
@@ -1239,6 +1321,9 @@ impl Game {
         e.pitch = 0.0;
         self.settle_player(e, to, at, turn, 0);
         self.home(id).feat(id, Feat::Went(to));
+        if to != from {
+            _ = self.plugin_event(On::Travelled, Some(id), from.name());
+        }
     }
 
     /// Whether the land where a player comes back is there. If not, it is on its way.
@@ -1255,7 +1340,7 @@ impl Game {
         }
         // Rules may spread players over any distance, but not everything can be loaded for that.
         let wide = (self.world.env.rules.respawn_radius.clamp(0, 48) + 15) / 16;
-        self.fetch_soon(Dimension::Overworld, self.world.env.spawn.chunk(), wide)
+        self.fetch_soon(Dimension::Overworld, self.spawn_point().chunk(), wide)
     }
 
     /// Asks for a square of chunks, and says whether all of them are there.
@@ -1266,13 +1351,13 @@ impl Game {
             return true;
         }
         let until = self.world.env.game_time + EXPECTED;
-        if self.realms[d as usize].expect(c, far, until) {
+        if self.realms[d.i()].expect(c, far, until) {
             self.world.want = true;
         }
         // Somebody is looking at a black screen, so this goes before what others will see in the distance.
         for c in all {
             if !self.writing.contains_key(&(d, c)) {
-                self.realms[d as usize].nursery.hurry(c);
+                self.realms[d.i()].nursery.hurry(c);
             }
         }
         false
@@ -1288,6 +1373,11 @@ impl Game {
             p.wants_respawn = false;
         }
         self.unite();
+        self.home(id).with_entity(id, |w, e| {
+            if !e.p().credits {
+                e.part(w);
+            }
+        });
         let from = self.home(id).env.dimension;
         let Some(mut e) = self.lift_player(id) else { return };
         let keep = std::mem::take(&mut e.p().credits);
@@ -1308,14 +1398,15 @@ impl Game {
             e.pitch = 0.0;
             return self.settle_player(e, to, at, turn, 0);
         }
-        e.resume_after_respawn();
+        let kept = self.world.env.rules.keep_inventory || e.is_spectator();
+        let level = e.p().keeps.take().map_or(kept, |k| k.1);
+        e.resume_after_respawn(level);
         if to != from {
             e.p().forget_world();
         }
         let anchor = e.p().respawn.filter(|h| self.part_of(h.world).get(h.at).kind() == Kind::RespawnAnchorBlock);
-        self.tell_rank(&mut e);
+        self.tell_rank(to, &mut e);
         let p = e.p();
-        p.send(&spawn_packet(self.world.env.spawn));
         self.level_info(to, p);
         p.abilities();
         if let Some(h) = anchor {
@@ -1327,6 +1418,7 @@ impl Game {
         }
         e.teleport(at, yaw, 0.0);
         self.part_of(to).add_entity(e);
+        _ = self.plugin_event(On::Respawned, Some(id), "");
     }
 
     /// Lands those whose place has been loaded, without stopping the world for it.
@@ -1356,15 +1448,27 @@ impl Game {
         }
     }
 
-    /// Moves somebody anywhere, for commands.
+    /// Moves somebody anywhere, for commands, if plugins let them.
     pub(crate) fn send_to_world(&mut self, id: i32, to: Dimension, at: V3) {
+        if let Some((to, at)) = self.plugin_way(id, to, at, "teleport") {
+            self.send_there(id, to, at);
+        }
+    }
+
+    fn send_there(&mut self, id: i32, to: Dimension, at: V3) {
         let Some(from) = self.entity(id).is_some().then(|| self.home(id).env.dimension) else { return };
         if from == to {
-            self.home(id).with_entity(id, |w, e| {
+            let ridden = self.home(id).with_entity(id, |w, e| {
                 w.dismount(e);
-                let (yaw, pitch) = (e.yaw, e.pitch);
-                e.teleport(at, yaw, pitch);
+                if e.riders.is_empty() {
+                    let (yaw, pitch) = (e.yaw, e.pitch);
+                    e.teleport(at, yaw, pitch);
+                }
+                !e.riders.is_empty()
             });
+            if ridden == Some(true) {
+                self.move_within(id, &Arrival { to, at, turn: 0.0, ticket: crate::pos::block_at(at), keep: 0 });
+            }
             return;
         }
         let c = crate::pos::block_at(at).chunk();
@@ -1392,7 +1496,7 @@ impl World {
     /// The highest place to stand near a column: between two heights if there is one, otherwise at any height.
     fn footing(&self, x: i32, z: i32, low: i32, high: i32) -> Option<V3> {
         // Not on the roof of the Nether.
-        let top = if self.env.dimension == Dimension::Nether { 125 } else { self.high() - 1 };
+        let top = if self.env.dimension.kind() == Dimension::Nether { 125 } else { self.high() - 1 };
         let bottom = self.low() + 1;
         let harmful = |s: State| s.is(block::LAVA) || s.is(block::FIRE) || s.is(block::SOUL_FIRE) || s.is(block::CACTUS) || s.is(block::MAGMA_BLOCK) || s.is(block::POWDER_SNOW) || s.is(block::SWEET_BERRY_BUSH);
         let free = |p: BlockPos| {
@@ -1427,7 +1531,7 @@ impl World {
     /// Lets zombified piglins out of a Nether portal now and then.
     pub fn portal_spawn(&mut self, mut p: BlockPos) {
         let env = &self.env;
-        if !env.rules.spawn_mobs || env.difficulty == 0 || env.dimension != Dimension::Overworld || self.random(2000) >= self.env.difficulty || !crate::spawn::player_near(self, p) {
+        if !env.rules.spawn_mobs || env.difficulty == 0 || env.dimension.kind() != Dimension::Overworld || self.random(2000) >= self.env.difficulty || !crate::spawn::player_near(self, p) {
             return;
         }
         while self.get(p).is(block::NETHER_PORTAL) {

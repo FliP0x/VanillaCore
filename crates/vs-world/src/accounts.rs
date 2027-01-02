@@ -85,6 +85,43 @@ pub struct Reply {
     pub leaves: Option<String>,
 }
 
+/// Who may join, for the window of the server.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Roster {
+    pub address: Option<String>,
+    pub all: Vec<Listed>,
+    /// Those who were turned away because they are not on the list. The last one comes last.
+    pub knocks: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Listed {
+    pub name: String,
+    pub operator: bool,
+    /// Invited, but not here yet.
+    pub waits: bool,
+}
+
+/// Asks Mojang how the owner of an account spells its name, if there is such an account.
+pub type WhoIs = std::sync::Arc<dyn Fn(&str) -> Result<Option<String>, String> + Send + Sync>;
+
+/// Who may join is decided in one of two ways: here, or by Mojang and a whitelist (`members`).
+pub trait Gate: Send + Sync {
+    fn roster(&self) -> Roster;
+    /// Things operators should hear about.
+    fn news(&self) -> Vec<String>;
+    /// Takes over what concerns it.
+    fn heed(&self, _: &crate::settings::Settings) {}
+    /// Whether somebody is on the list already, or has been here.
+    fn knows(&self, _: &str) -> bool {
+        true
+    }
+    /// `invite ...` from the console or an operator.
+    fn invite(&self, text: &str) -> Result<Reply, String>;
+    /// `accounts ...` from the console or an operator.
+    fn command(&self, text: &str) -> Result<Reply, String>;
+}
+
 impl From<String> for Reply {
     fn from(text: String) -> Self {
         Self { text, ..Self::default() }
@@ -97,7 +134,7 @@ pub fn random<const N: usize>() -> [u8; N] {
     b
 }
 
-fn hash(b: &[u8]) -> Bytes32 {
+pub(crate) fn hash(b: &[u8]) -> Bytes32 {
     Sha256::digest(b).into()
 }
 
@@ -115,7 +152,7 @@ fn now() -> u64 {
 }
 
 /// Letters and digits for bytes, as in links.
-fn base64(b: &[u8]) -> String {
+pub(crate) fn base64(b: &[u8]) -> String {
     const SIGNS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
     let mut out = String::new();
     for c in b.chunks(3) {
@@ -125,7 +162,7 @@ fn base64(b: &[u8]) -> String {
     out
 }
 
-fn write(file: &Path, text: &str) -> std::io::Result<()> {
+pub(crate) fn write(file: &Path, text: &str) -> std::io::Result<()> {
     use std::io::Write;
     let part = file.with_extension("new");
     let mut f = std::fs::File::create(&part)?;
@@ -175,11 +212,6 @@ impl Accounts {
         let all = json!({ "address": b.address, "accounts": known, "invites": invites });
         let text = serde_json::to_string_pretty(&all).map_err(|e| e.to_string())?;
         write(&self.file, &text).map_err(|e| format!("Could not write {}: {e}", self.file.display()))
-    }
-
-    /// Things operators should hear about.
-    pub fn news(&self) -> Vec<String> {
-        std::mem::take(&mut self.book().news)
     }
 
     /// Decides about somebody who proved to have `key`. Refusals are texts for the player.
@@ -268,8 +300,21 @@ impl Accounts {
         self.save(&b)
     }
 
-    /// `invite ...` from the console or an operator.
-    pub fn invite(&self, text: &str) -> Result<Reply, String> {
+}
+
+impl Gate for Accounts {
+    fn roster(&self) -> Roster {
+        let b = self.book();
+        let known = b.known.iter().map(|a| Listed { name: a.name.clone(), operator: a.operator, waits: false });
+        let invited = b.invites.iter().filter(|i| i.used_by.is_none()).map(|i| Listed { name: i.name.clone(), operator: i.operator, waits: true });
+        Roster { address: b.address.clone(), all: known.chain(invited).collect(), knocks: Vec::new() }
+    }
+
+    fn news(&self) -> Vec<String> {
+        std::mem::take(&mut self.book().news)
+    }
+
+    fn invite(&self, text: &str) -> Result<Reply, String> {
         let mut words = text.split_whitespace();
         let (what, more) = (words.next().unwrap_or("list"), words.next());
         let mut b = self.book();
@@ -327,8 +372,7 @@ impl Accounts {
         }
     }
 
-    /// `accounts ...` from the console or an operator.
-    pub fn command(&self, text: &str) -> Result<Reply, String> {
+    fn command(&self, text: &str) -> Result<Reply, String> {
         let mut words = text.split_whitespace();
         let (what, who) = (words.next().unwrap_or("list"), words.next().unwrap_or_default());
         let mut b = self.book();

@@ -1,11 +1,14 @@
 //! Lightning.
 
+use crate::rare::{self, Rare};
+use vs_plugin::kit::Event;
 use super::{Body, Entity, Harm};
 use crate::advance::{Feat, Snap};
 use crate::blocks::fire;
 use crate::geo::V3;
 use crate::pos::{BlockPos, Dir, PosExt, block_at};
 use crate::world::World;
+use vs_net::nbt::Compound;
 use vs_data::ids::{Kind, Prop, damage, entity};
 use vs_data::default_state;
 use vs_math::random::RandomSource;
@@ -21,7 +24,11 @@ pub struct Bolt {
     struck: Vec<i32>,
 }
 
+/// Below zero if plugins do not let it strike.
 pub fn lightning(w: &mut World, at: V3, harmless: bool) -> i32 {
+    if !w.rare_ok(None, Rare::Lightning, |w, _| Event { to: Some(rare::spot(w, at)), number: harmless as i32 as f64, screen: rare::why(), ..rare::some() }) {
+        return -1;
+    }
     let mut e = Entity::new(w, entity::LIGHTNING_BOLT, at, Body::Bolt(Bolt { life: 2, flashes: 1, harmless, by: None, fires: 0, struck: Vec::new() }));
     let flashes = e.rng.next_int_bounded(3) + 1;
     if let Body::Bolt(b) = &mut e.body {
@@ -35,6 +42,31 @@ pub fn blame(w: &mut World, bolt: i32, who: Option<i32>) {
     if let Some(Body::Bolt(b)) = w.entities.get_mut(bolt).map(|e| &mut e.body) {
         b.by = who;
     }
+}
+
+/// What is told about it, and changed: the same words both ways.
+pub fn describe(e: &Entity, c: &mut Compound) {
+    if let Body::Bolt(b) = &e.body {
+        c.set("life", b.life);
+        c.set("flashes", b.flashes);
+        c.set("effect", b.harmless);
+    }
+}
+
+pub fn told(e: &mut Entity, c: &Compound) {
+    let Body::Bolt(b) = &mut e.body else { return };
+    c.int("life").into_iter().for_each(|n| b.life = n as i32);
+    c.int("flashes").into_iter().for_each(|n| b.flashes = n as i32);
+}
+
+pub fn called_by(e: &mut Entity, who: Option<i32>) {
+    if let Body::Bolt(b) = &mut e.body {
+        b.by = who;
+    }
+}
+
+pub fn caller(b: &Bolt) -> Option<i32> {
+    b.by
 }
 
 /// Players far around notice when a bolt is over, and who stood by.
@@ -105,9 +137,13 @@ fn hit(o: &mut Entity, w: &mut World, bolt: &Entity) {
     if super::mob::of(o).is_some() && super::mob::struck(o, w) {
         return;
     }
+    if o.kind == entity::CUSHION {
+        super::vehicle::burnt_by_lightning(o, w);
+        return;
+    }
     o.fire += 1;
     if o.fire == 0 {
-        o.ignite(160);
+        o.kindle(w, 160, "lightning", None);
     }
     o.hurt(w, Harm { direct: Some(bolt.id), by: None, at: Some(bolt.pos), kind: damage::LIGHTNING_BOLT, dir: None, foe: None }, 5.0);
 }

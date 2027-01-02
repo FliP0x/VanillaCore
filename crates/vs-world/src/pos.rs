@@ -32,6 +32,10 @@ impl Dir {
     /// `NeighborUpdater.UPDATE_ORDER`.
     pub const UPDATE_ORDER: [Dir; 6] = [West, East, Down, Up, North, South];
 
+    pub fn name(self) -> &'static str {
+        ["down", "up", "north", "south", "west", "east"][self as usize]
+    }
+
     #[inline]
     pub const fn from_id(id: u8) -> Dir {
         Self::ALL[(id % 6) as usize]

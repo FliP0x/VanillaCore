@@ -32,6 +32,10 @@ static STEPS: LazyLock<Vec<Option<(u16, f32)>>> = LazyLock::new(|| {
     (0..data().entries("entity_type").len()).map(find).collect()
 });
 
+/// Steps on wood, by which horses tell what they walk on.
+static WOODEN: LazyLock<Vec<u16>> =
+    LazyLock::new(|| ["wood", "nether_wood", "stem", "cherry_wood", "bamboo_wood"].iter().filter_map(|n| sound_id(&format!("block.{n}.step"))).collect());
+
 /// Whether an entity makes any noise when it moves, and whether that can be heard by others.
 fn emits(e: &Entity) -> (bool, bool) {
     use entity::*;
@@ -152,7 +156,13 @@ impl Entity {
                 let i = s.block_info();
                 self.heard(w, i.step_sound as u16, i.volume * 0.05, i.pitch * 0.8);
             }
+            HORSE | DONKEY | MULE | ZOMBIE_HORSE | SKELETON_HORSE => self.hoof(w, at, s),
+            CAMEL if s.tag(T::CamelSandStepSoundBlocks) => self.heard(w, sound::ENTITY_CAMEL_STEP_SAND, 1.0, 1.0),
+            CAMEL_HUSK if s.tag(T::CamelSandStepSoundBlocks) => self.heard(w, sound::ENTITY_CAMEL_HUSK_STEP_SAND, 0.4, 1.0),
             _ => {
+                if let Some(n) = self.own_sound("step") {
+                    return self.heard(w, n, 0.15, 1.0);
+                }
                 if let Some((n, loud)) = STEPS[self.kind as usize] {
                     return self.heard(w, n, loud, 1.0);
                 }
@@ -169,17 +179,64 @@ impl Entity {
         }
     }
 
+    /// Hooves walk, or gallop after a few steps under a rider.
+    fn hoof(&mut self, w: &mut World, at: BlockPos, s: State) {
+        if s.is_liquid_block() {
+            return;
+        }
+        let above = w.get(at.rel(Dir::Up));
+        let i = if above.is(block::SNOW) { above } else { s }.block_info();
+        let (loud, pitch) = (i.volume * 0.15, i.pitch);
+        if !self.riders.is_empty() && !matches!(self.kind, entity::DONKEY | entity::MULE) {
+            let n = self.stride_on();
+            if n > 5 && n % 3 == 0 {
+                self.heard(w, sound::ENTITY_HORSE_GALLOP, loud, pitch);
+                if self.kind == entity::HORSE && self.rng.next_int_bounded(10) == 0 {
+                    let s = if self.is_baby() { sound::ENTITY_BABY_HORSE_BREATHE } else { sound::ENTITY_HORSE_BREATHE };
+                    self.heard(w, s, i.volume * 0.6, pitch);
+                }
+            } else if n <= 5 {
+                self.heard(w, sound::ENTITY_HORSE_STEP_WOOD, loud, pitch);
+            }
+        } else if WOODEN.contains(&(i.step_sound as u16)) {
+            self.heard(w, sound::ENTITY_HORSE_STEP_WOOD, loud, pitch);
+        } else {
+            self.heard(w, if self.is_baby() { sound::ENTITY_BABY_HORSE_STEP } else { sound::ENTITY_HORSE_STEP }, loud, pitch);
+        }
+    }
+
+    fn stride_on(&mut self) -> i32 {
+        let m = self.m();
+        m.gallop += 1;
+        m.gallop
+    }
+
     fn swim_sound(&mut self, w: &mut World) {
         use entity::*;
         let v = self.vel;
         let part = 0.2f32 as f64;
-        let loud = ((v[0] * v[0] * part + v[1] * v[1] + v[2] * v[2] * part).sqrt() as f32 * 0.35).min(1.0);
+        let mut loud = ((v[0] * v[0] * part + v[1] * v[1] + v[2] * v[2] * part).sqrt() as f32 * 0.35).min(1.0);
+        let walks = self.on_ground;
+        if self.kind == SKELETON_HORSE {
+            loud = if walks { 0.3 } else { (loud * 25.0).min(0.1) };
+        }
         let s = match self.kind {
+            // They walk on the bottom.
+            SKELETON_HORSE if walks => {
+                let n = if self.riders.is_empty() { 0 } else { self.stride_on() };
+                match n {
+                    ..=5 => sound::ENTITY_SKELETON_HORSE_STEP_WATER,
+                    _ if n % 3 == 0 => sound::ENTITY_SKELETON_HORSE_GALLOP_WATER,
+                    _ => sound::ENTITY_SKELETON_HORSE_SWIM,
+                }
+            }
+            SKELETON_HORSE => sound::ENTITY_SKELETON_HORSE_SWIM,
             PLAYER => sound::ENTITY_PLAYER_SWIM,
             AXOLOTL => sound::ENTITY_AXOLOTL_SWIM,
             DOLPHIN => sound::ENTITY_DOLPHIN_SWIM,
             COD | SALMON | PUFFERFISH | TROPICAL_FISH | TADPOLE => sound::ENTITY_FISH_SWIM,
             TURTLE => sound::ENTITY_TURTLE_SWIM,
+            NAUTILUS if self.is_baby() => sound::ENTITY_BABY_NAUTILUS_SWIM,
             NAUTILUS => sound::ENTITY_NAUTILUS_SWIM,
             ZOMBIE_NAUTILUS => sound::ENTITY_ZOMBIE_NAUTILUS_SWIM,
             DROWNED => sound::ENTITY_DROWNED_SWIM,

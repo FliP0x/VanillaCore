@@ -1,5 +1,7 @@
 //! Dispensers and droppers.
 
+use crate::rare::{self, Rare};
+use vs_plugin::kit::{Event, On};
 use super::container::{Holder, insert};
 use super::{click, grow};
 use crate::blocks::place::Place;
@@ -7,10 +9,12 @@ use crate::entity::living::Gear;
 use crate::entity::{Entity, mob, shot, vehicle};
 use crate::geo::V3;
 use crate::interact;
-use crate::item::{Stack, is_shears};
+use crate::item::Stack;
 use crate::pos::{BlockPos, Dir, PosExt};
+use crate::update::Source;
 use crate::world::World;
-use vs_data::ids::{BlockTag as T, ItemKind, Kind, Prop, block, component, entity, game_event as ev, item, sound};
+use std::sync::LazyLock;
+use vs_data::ids::{BlockTag as T, ItemTag, Kind, Prop, block, entity, game_event as ev, item, sound};
 use vs_data::{State, data, default_state};
 use vs_math::random::RandomSource;
 
@@ -68,6 +72,12 @@ pub fn tick(w: &mut World, s: State, p: BlockPos) {
         return;
     }
     let mut it = w.holder_slot(h, i).clone();
+    if w.heeds(On::Dispense) {
+        let ev = Event { block: crate::plugins::block(w, p, s), item: crate::plugins::an_item(&it.with_count(1)), ..crate::plugins::event(On::Dispense) };
+        if crate::plugins::ask(None, w, ev).is_err() {
+            return;
+        }
+    }
     if s.kind() == Kind::DropperBlock {
         let q = p.rel(d);
         match w.any_holder_at(q, q.center()) {
@@ -78,7 +88,8 @@ pub fn tick(w: &mut World, s: State, p: BlockPos) {
             }
             None => {
                 plain(w, p, d, &mut it);
-                effects(w, p, d, 1000);
+                w.level_event(None, 2000, p, d.id() as i32);
+                w.level_event(None, 1000, p, 0);
             }
         }
     } else {
@@ -121,128 +132,224 @@ fn leave(w: &mut World, p: BlockPos, d: Dir, it: &mut Stack, rest: Stack) {
     }
 }
 
+/// `DispenseBehavior`: one thing a dispenser may try with an item.
+#[derive(Clone, Copy, PartialEq)]
+enum Way {
+    Drop,
+    FeedCube,
+    Equip,
+    EquipChest,
+    TakeFluid,
+    PourOut,
+    ChargeAnchor,
+    MakeMud,
+    FillBottle,
+    PlaceCart,
+    PlaceBoat,
+    PlaceStand,
+    PlaceBlock,
+    SpawnMob,
+    SpawnTnt,
+    SpawnGolem,
+    SpawnWither,
+    Grow,
+    Brush,
+    Shear,
+    Ignite,
+    Wax,
+    Shoot,
+}
+
+/// How a try went.
+enum Try {
+    Done,
+    /// The next way is tried.
+    No,
+    /// Nothing else is tried either.
+    Never,
+}
+
+impl From<bool> for Try {
+    fn from(ok: bool) -> Self {
+        if ok { Try::Done } else { Try::No }
+    }
+}
+
+/// What dispensers do with each item, by the name in its `dispense_behavior`.
+fn ways(name: &str) -> &'static [Way] {
+    use Way::*;
+    match name.trim_start_matches("minecraft:") {
+        "armor_stand" => &[PlaceStand],
+        "boat" => &[PlaceBoat, Drop],
+        "bone_meal" => &[Grow],
+        "brush" => &[Brush],
+        "carved_pumpkin" => &[SpawnGolem, FeedCube, Equip],
+        "chest" => &[EquipChest, Drop],
+        "default" => &[FeedCube, Drop],
+        "default_projectile" | "thrown_potion" | "fire_charge" | "firework_rocket" | "wind_charge" => &[Shoot],
+        "empty_bucket" => &[TakeFluid, Drop],
+        "equipment" => &[Equip, Drop],
+        "filled_bucket" => &[PourOut, Drop],
+        "flint_and_steel" => &[Ignite],
+        "glass_bottle" => &[FillBottle, Drop],
+        "glowstone" => &[ChargeAnchor, FeedCube, Drop],
+        "honeycomb" => &[Wax, Drop],
+        "minecart" => &[PlaceCart, Drop],
+        "potion" => &[MakeMud, Drop],
+        "shears" => &[Shear],
+        "shulker_box" => &[PlaceBlock],
+        "spawn_egg" => &[SpawnMob],
+        "tnt" => &[FeedCube, SpawnTnt],
+        "wither_skeleton_skull" => &[SpawnWither, Equip],
+        _ => &[],
+    }
+}
+
+static WAYS: LazyLock<Vec<&'static [Way]>> =
+    LazyLock::new(|| data().items.iter().map(|i| ways(i.components["minecraft:dispense_behavior"].as_str().unwrap_or(""))).collect());
+
+/// `DispenseBehavior.dispense`.
 fn dispense(w: &mut World, p: BlockPos, d: Dir, it: &mut Stack) {
+    let what = it.item;
+    for way in WAYS[what as usize] {
+        let ok = match attempt(w, p, d, it, *way) {
+            Try::No => continue,
+            Try::Done => true,
+            Try::Never => false,
+        };
+        w.level_event(None, 2000, p, d.id() as i32);
+        match way {
+            Way::Shoot if ok => shot_sound(w, muzzle(p, d, 0.5), what, Source::Blocks, true),
+            Way::Ignite if ok => interact::flint_sound(w, p.rel(d), Source::Blocks),
+            _ => w.level_event(None, if ok { 1000 } else { 1001 }, p, 0),
+        }
+        return;
+    }
+    w.level_event(None, 1001, p, 0);
+    w.level_event(None, 2000, p, d.id() as i32);
+}
+
+/// The sound of something shot by a machine. With `all`, those without one of their own get the common one.
+pub fn shot_sound(w: &mut World, at: V3, what: u16, by: Source, all: bool) {
+    let (snd, volume, pitch) = match what {
+        item::FIRE_CHARGE => (sound::ENTITY_BLAZE_SHOOT, 2.0, 0.8 + (w.rng.next_float() + w.rng.next_float()) * 0.2),
+        item::FIREWORK_ROCKET => (sound::ENTITY_FIREWORK_ROCKET_SHOOT, 1.0, 1.2),
+        item::WIND_CHARGE => (sound::ENTITY_WIND_CHARGE_THROW, 0.5, 0.33333334 + w.rng.next_float() * (0.5 - 0.33333334)),
+        _ if all => (sound::BLOCK_DISPENSER_LAUNCH, 1.0, 1.2),
+        _ => return,
+    };
+    w.sound_at(None, at, snd, by, volume, pitch);
+}
+
+fn attempt(w: &mut World, p: BlockPos, d: Dir, it: &mut Stack, way: Way) -> Try {
     let q = p.rel(d);
     let (x, y, z) = d.offset();
-    let kind = it.info().kind;
-    let mut ok = true;
     let front = w.get(q);
-    /// Throws the item out after all, with the noise of that and then the one of its own.
-    macro_rules! give_up {
-        () => {{
+    match way {
+        Way::Drop => {
             plain(w, p, d, it);
-            effects(w, p, d, 1000);
-        }};
-    }
-    match it.item {
-        _ if is_projectile(it.item) => {
-            shoot(w, p, d, it);
-            let noise = match it.item {
-                item::FIREWORK_ROCKET => 1004,
-                item::FIRE_CHARGE => 1018,
-                item::WIND_CHARGE => 1051,
-                _ => 1002,
-            };
-            it.shrink(1);
-            return effects(w, p, d, noise);
+            Try::Done
         }
-        item::ARMOR_STAND => {
-            if mob::place_armor_stand(w, q, d.yaw(), it) {
+        Way::Shoot => {
+            shoot(w, p, d, it);
+            it.shrink(1);
+            Try::Done
+        }
+        Way::FeedCube => (it.tag(ItemTag::SulfurCubeSwallowable) && feed_cube(w, q, it)).into(),
+        Way::Equip => equip(w, p, q, it).into(),
+        Way::PlaceStand => {
+            if mob::place_armor_stand(w, q, d.yaw(), it).is_some() {
                 it.shrink(1);
             }
+            Try::Done
         }
-        item::CHEST => {
+        Way::EquipChest => {
             let found = near(w, q, |e| {
                 matches!(e.kind, entity::DONKEY | entity::MULE | entity::LLAMA | entity::TRADER_LLAMA)
                     && e.has_bit(mob::bit::TAME)
                     && !e.has_bit(mob::bit::CHEST)
             });
-            match found {
-                Some(id) => {
-                    w.with_entity(id, |_, e| e.m().mark(mob::bit::CHEST, true));
-                    it.shrink(1);
-                }
-                None => plain(w, p, d, it),
-            }
+            let Some(id) = found else { return Try::No };
+            w.with_entity(id, |_, e| mob::carry_chest(e));
+            let pitch = (w.rng.next_float() - w.rng.next_float()) * 0.2 + 1.0;
+            let snd = mob::chest_sound(w.entities.get(id).map_or(entity::DONKEY, |e| e.kind));
+            w.sound(None, q, snd, 1.0, pitch);
+            it.shrink(1);
+            Try::Done
         }
-        item::BUCKET => match interact::take_fluid(w, q) {
-            Some((full, _)) => {
-                w.notice(ev::FLUID_PICKUP, q);
-                leave(w, p, d, it, full);
-            }
-            None => plain(w, p, d, it),
-        },
-        _ if matches!(kind, ItemKind::BucketItem | ItemKind::MobBucketItem | ItemKind::SolidBucketItem) => {
-            if interact::pour(w, q, it, None, false) {
-                leave(w, p, d, it, Stack::new(item::BUCKET, 1));
-            } else {
-                give_up!();
-            }
+        Way::TakeFluid => {
+            let Some((full, noise)) = interact::take_fluid(w, q) else { return Try::No };
+            w.sound(None, q, noise, 1.0, 1.0);
+            w.notice(ev::FLUID_PICKUP, q);
+            leave(w, p, d, it, full);
+            Try::Done
         }
-        item::FLINT_AND_STEEL => {
+        Way::PourOut => {
+            if !interact::pour(w, q, it, None, false) {
+                return Try::No;
+            }
+            leave(w, p, d, it, Stack::new(item::BUCKET, 1));
+            Try::Done
+        }
+        Way::Ignite => {
+            use crate::entity::ai::sulfur;
             let f = super::fire::fire_for(w, q);
-            let cube = near(w, q, |e| crate::entity::ai::sulfur::stuff(e).is_some_and(|s| s.explodes) && !crate::entity::ai::sulfur::primed(e));
-            if let Some(c) = cube {
-                w.with_entity(c, |w, e| crate::entity::ai::sulfur::prime(e, w, false));
+            let cube = near(w, q, |e| sulfur::stuff(e).is_some_and(|s| s.explodes) && !sulfur::primed(e));
+            if cube.is_some_and(|c| w.with_entity(c, |w, e| sulfur::prime(e, w, false)) == Some(true)) {
             } else if front.is_air() && (w.can_survive(f, q) || super::portal::may_light(w, q, d)) {
                 w.set_all(q, f);
                 w.notice(ev::BLOCK_PLACE, q);
             } else if interact::light(front) {
                 w.set_all(q, front.with_bool(Prop::Lit, true));
                 w.notice(ev::BLOCK_CHANGE, q);
-            } else if front.kind() == Kind::TntBlock {
-                ok = w.prime(q, None);
-                if ok {
-                    w.remove(q, false);
-                }
-            }
-            if ok {
-                worn(it, 1);
-            }
-        }
-        item::BONE_MEAL => {
-            if grow::bone_meal(w, q) || grow::water_plants(w, q, None) {
-                it.shrink(1);
-                w.level_event(None, 1505, q, 15);
+            } else if front.kind() == Kind::TntBlock && w.prime(q, None) {
+                w.remove(q, false);
             } else {
-                ok = false;
+                return Try::No;
             }
+            worn(it, 1);
+            Try::Done
         }
-        item::TNT => {
-            if w.env.rules.tnt_explodes && feed_cube(w, q, it) {
-            } else if w.env.rules.tnt_explodes {
-                let id = w.light_tnt(q, None);
-                let at = w.entities.get(id).map_or(q.center(), |e| e.pos);
-                w.sound_at(None, at, sound::ENTITY_TNT_PRIMED, crate::update::Source::Blocks, 1.0, 1.0);
-                w.notice(ev::ENTITY_PLACE, q);
-                it.shrink(1);
-            } else {
-                ok = false;
+        Way::Grow => {
+            if !grow::bone_meal(w, q) && !grow::water_plants(w, q, None) {
+                return Try::No;
             }
+            it.shrink(1);
+            w.level_event(None, 1505, q, 15);
+            Try::Done
         }
-        item::WITHER_SKELETON_SKULL | item::CARVED_PUMPKIN => {
-            let skull = it.item == item::WITHER_SKELETON_SKULL;
-            if front.is_air() && if skull { mob::wither_waits(w, q) } else { mob::golem_waits(w, q) } {
-                if skull {
-                    let turn = if d.is_horizontal() { crate::blocks::place::segment(d.yaw()) } else { 0 };
-                    w.set_all(q, default_state(block::WITHER_SKELETON_SKULL).with(Prop::Rotation, turn));
-                    w.notice(ev::BLOCK_PLACE, q);
-                    mob::check_wither(w, q);
-                } else {
-                    w.set_all(q, default_state(block::CARVED_PUMPKIN));
-                    w.notice(ev::BLOCK_PLACE, q);
-                }
-                it.shrink(1);
-            } else {
-                ok = equip(w, q, it);
+        Way::SpawnTnt => {
+            if !w.env.rules.tnt_explodes {
+                return Try::No;
             }
+            let id = w.light_tnt(q, None);
+            let at = w.entities.get(id).map_or(q.center(), |e| e.pos);
+            w.sound_at(None, at, sound::ENTITY_TNT_PRIMED, Source::Blocks, 1.0, 1.0);
+            w.notice(ev::ENTITY_PLACE, q);
+            it.shrink(1);
+            Try::Done
         }
-        _ if it.tag(vs_data::ids::ItemTag::SulfurCubeSwallowable) && it.item != item::CARVED_PUMPKIN && it.item != item::GLOWSTONE => {
-            if !feed_cube(w, q, it) {
-                plain(w, p, d, it);
+        Way::SpawnWither => {
+            if !front.is_air() || !mob::wither_waits(w, q) {
+                return Try::No;
             }
+            let turn = if d.is_horizontal() { crate::blocks::place::segment(d.yaw()) } else { 0 };
+            w.set_all(q, default_state(block::WITHER_SKELETON_SKULL).with(Prop::Rotation, turn));
+            w.notice(ev::BLOCK_PLACE, q);
+            mob::check_wither(w, q);
+            it.shrink(1);
+            Try::Done
         }
-        _ if it.info().block.is_some_and(|b| data().blocks[b as usize].kind == Kind::ShulkerBoxBlock) => {
+        Way::SpawnGolem => {
+            if !front.is_air() || !mob::golem_waits(w, q) {
+                return Try::No;
+            }
+            w.set_all(q, default_state(block::CARVED_PUMPKIN));
+            w.notice(ev::BLOCK_PLACE, q);
+            it.shrink(1);
+            Try::Done
+        }
+        Way::PlaceBlock => {
             let face = if w.get(q.rel(Dir::Down)).is_air() { d } else { Dir::Up };
             let c = Place {
                 pos: q,
@@ -255,69 +362,70 @@ fn dispense(w: &mut World, p: BlockPos, d: Dir, it: &mut Stack) {
                 inside: false,
                 item: it.item,
             };
-            ok = w.get(q).replaceable() && interact::place_at(w, &c, it, None).is_some();
-            if ok {
-                it.shrink(1);
+            if !w.get(q).replaceable() || interact::place_at(w, &c, it, None).is_none() {
+                return Try::No;
             }
+            it.shrink(1);
+            Try::Done
         }
-        item::GLASS_BOTTLE => {
-            if front.kind() == Kind::BeehiveBlock && front.val(Prop::HoneyLevel) >= 5 {
+        Way::FillBottle => {
+            let full = if front.kind() == Kind::BeehiveBlock && front.val(Prop::HoneyLevel) >= 5 {
                 super::hive::drained(w, front, q);
-                w.notice(ev::FLUID_PICKUP, p);
-                leave(w, p, d, it, Stack::new(item::HONEY_BOTTLE, 1));
+                Stack::new(item::HONEY_BOTTLE, 1)
             } else if front.is_water() {
-                w.notice(ev::FLUID_PICKUP, p);
-                leave(w, p, d, it, Stack::new(item::POTION, 1).with_potion(interact::WATER));
+                Stack::new(item::POTION, 1).with_potion(interact::WATER)
             } else {
-                ok = false;
-                plain(w, p, d, it);
-            }
+                return Try::No;
+            };
+            w.notice(ev::FLUID_PICKUP, p);
+            leave(w, p, d, it, full);
+            Try::Done
         }
-        item::GLOWSTONE => {
-            if front.is(block::RESPAWN_ANCHOR) {
-                ok = front.val(Prop::Charges) != 4;
-                if ok {
-                    click::charge_anchor(w, front, q);
-                    it.shrink(1);
-                }
-            } else {
-                plain(w, p, d, it);
+        Way::ChargeAnchor => {
+            if !front.is(block::RESPAWN_ANCHOR) {
+                return Try::No;
             }
+            if front.val(Prop::Charges) == 4 {
+                return Try::Never;
+            }
+            click::charge_anchor(w, front, q);
+            it.shrink(1);
+            Try::Done
         }
-        _ if is_shears(it) => {
-            ok = shear(w, q, front, it);
-            if ok {
-                worn(it, 1);
+        Way::Shear => {
+            if !shear(w, q, front, it) {
+                return Try::No;
             }
+            worn(it, 1);
+            Try::Done
         }
-        item::BRUSH => {
-            let found = near(w, q, |e| e.kind == entity::ARMADILLO && !e.is_baby());
-            ok = found.is_some();
-            if let Some(id) = found {
-                w.with_entity(id, |w, e| {
-                    mob::brushed(e, w, it);
-                });
-                worn(it, 16);
-            }
+        Way::Brush => {
+            let Some(id) = near(w, q, |e| e.kind == entity::ARMADILLO && !e.is_baby()) else { return Try::No };
+            w.with_entity(id, |w, e| {
+                mob::brushed(e, w, it);
+            });
+            worn(it, 16);
+            Try::Done
         }
-        item::HONEYCOMB => match data().block_id(&format!("waxed_{}", front.block_info().name)) {
-            Some(b) => {
-                w.set_all(q, default_state(b).copy_from(front));
-                w.level_event(None, 3003, q, 0);
-                w.sound(None, q, sound::ITEM_HONEYCOMB_WAX_ON, 1.0, 1.0);
-                it.shrink(1);
-            }
-            None => plain(w, p, d, it),
-        },
-        item::POTION => {
-            if it.potion() == Some(interact::WATER) && front.tag(T::ConvertibleToMud) {
-                interact::make_mud(w, q, p);
-                leave(w, p, d, it, Stack::new(item::GLASS_BOTTLE, 1));
-            } else {
-                give_up!();
-            }
+        Way::Wax => {
+            let Some(b) = data().block_id(&format!("waxed_{}", front.block_info().name)) else { return Try::No };
+            let new = default_state(b).copy_from(front);
+            it.shrink(1);
+            w.set_all(q, new);
+            w.sound(None, q, sound::ITEM_HONEYCOMB_WAX_ON, 1.0, 1.0);
+            w.level_event(None, 3003, q, 0);
+            w.notice(ev::BLOCK_CHANGE, q);
+            Try::Done
         }
-        _ if kind == ItemKind::MinecartItem => {
+        Way::MakeMud => {
+            if it.potion() != Some(interact::WATER) || !front.tag(T::ConvertibleToMud) {
+                return Try::No;
+            }
+            interact::make_mud(w, q, p);
+            leave(w, p, d, it, Stack::new(item::GLASS_BOTTLE, 1));
+            Try::Done
+        }
+        Way::PlaceCart => {
             let rail = |s: State| s.tag(T::Rails);
             let slope = |s: State| super::rails::is_slope(s.val(Prop::Shape));
             let below = w.get(q.rel(Dir::Down));
@@ -326,57 +434,47 @@ fn dispense(w: &mut World, p: BlockPos, d: Dir, it: &mut Stack) {
             } else if front.is_air() && rail(below) {
                 if d != Dir::Down && slope(below) { -0.4 } else { -0.9 }
             } else {
-                give_up!();
-                return effects(w, p, d, 1000);
+                return Try::No;
             };
             let c = p.center();
             let at = [c[0] + x as f64 * 1.125, c[1].floor() + y as f64 + lift, c[2] + z as f64 * 1.125];
-            if vehicle::place_cart(w, at, it).is_some() {
-                it.shrink(1);
+            if vehicle::place_cart(w, at, it).is_none() {
+                return Try::No;
             }
+            it.shrink(1);
+            Try::Done
         }
-        _ if kind == ItemKind::BoatItem => {
+        Way::PlaceBoat => {
             let lift = if front.is_water() {
                 1.0
             } else if front.is_air() && w.get(q.rel(Dir::Down)).is_water() {
                 0.0
             } else {
-                give_up!();
-                return effects(w, p, d, 1000);
+                return Try::No;
             };
             let wide = it.info().entity.map_or(1.375, |k| data().entities[k as usize].width);
             let far = 0.5625 + wide as f64 / 2.0;
             let c = p.center();
             let at = [c[0] + x as f64 * far, c[1] + (y as f32 * 1.125) as f64 + lift, c[2] + z as f64 * far];
-            if vehicle::place_boat(w, None, at, d.yaw(), it) {
-                it.shrink(1);
+            if vehicle::place_boat(w, None, at, d.yaw(), it).is_none() {
+                return Try::No;
             }
+            it.shrink(1);
+            Try::Done
         }
-        _ if kind == ItemKind::SpawnEggItem => {
-            if let Some(k) = it.info().entity
-                && mob::spawn_from_egg(w, k, q, d != Dir::Up, it)
-            {
-                w.notice(ev::ENTITY_PLACE, p);
-                it.shrink(1);
+        Way::SpawnMob => {
+            if !it.info().entity.is_some_and(|k| crate::rare::because("dispense_egg", || mob::spawn_from_egg(w, k, q, d != Dir::Up, it))) {
+                return Try::No;
             }
+            it.shrink(1);
+            w.notice(ev::ENTITY_PLACE, p);
+            Try::Done
         }
-        _ if it.info().slot.is_some() || it.get(component::EQUIPPABLE).is_some() => {
-            if !equip(w, q, it) {
-                plain(w, p, d, it);
-            }
-        }
-        _ => plain(w, p, d, it),
     }
-    effects(w, p, d, if ok { 1000 } else { 1001 });
 }
 
 pub fn is_projectile(i: u16) -> bool {
-    use item::*;
-    matches!(
-        i,
-        ARROW | TIPPED_ARROW | SPECTRAL_ARROW | EGG | BLUE_EGG | BROWN_EGG | SNOWBALL | EXPERIENCE_BOTTLE | SPLASH_POTION | LINGERING_POTION
-            | FIREWORK_ROCKET | FIRE_CHARGE | WIND_CHARGE
-    )
+    WAYS[i as usize].contains(&Way::Shoot)
 }
 
 fn shoot(w: &mut World, p: BlockPos, d: Dir, it: &Stack) {
@@ -483,16 +581,16 @@ fn feed_cube(w: &mut World, q: BlockPos, it: &mut Stack) -> bool {
     fed
 }
 
-fn equip(w: &mut World, q: BlockPos, it: &mut Stack) -> bool {
+fn equip(w: &mut World, from: BlockPos, q: BlockPos, it: &mut Stack) -> bool {
+    let Some(id) = near(w, q, |e| mob::dressed_by_machine(e, it).is_some()) else { return false };
     let Some(g) = crate::menu::gear_of(it) else { return false };
-    let found = near(w, q, |e| {
-        let fits = match e.player() {
-            Some(_) => !e.is_spectator(),
-            None => e.kind == entity::ARMOR_STAND || mob::of(e).is_some_and(|m| m.is(mob::bit::LOOTS)),
-        };
-        e.info().is_living() && fits && e.gear(g).is_empty() && !matches!(g, Gear::Body | Gear::Saddle)
-    });
-    let Some(id) = found else { return false };
+    if rare::on(Rare::Dress) {
+        let Some(ev) = w.entities.get(id).map(rare::about) else { return false };
+        let ev = rare::with_item(Event { block: rare::at(w, from).block, ..ev }, &it.with_count(1));
+        if w.rare(None, Rare::Dress, ev).is_none() {
+            return false;
+        }
+    }
     let one = it.split(1);
     w.with_entity(id, |_, e| {
         if let Some(x) = e.gear_mut(g) {
@@ -516,12 +614,20 @@ fn shear(w: &mut World, q: BlockPos, front: State, tool: &Stack) -> bool {
         w.notice(ev::SHEAR, q);
         return true;
     }
-    let Some(id) = near(w, q, |e| mob::shearable(e).is_some() || mob::of(e).is_some_and(|m| m.leash.is_some())) else { return false };
+    use crate::entity::ai::sulfur;
+    let cube = |e: &Entity| sulfur::full(e) && !sulfur::primed(e);
+    let Some(id) = near(w, q, |e| mob::shearable(e).is_some() || cube(e) || crate::entity::lead::is_tied(e, w)) else { return false };
     w.with_entity(id, |w, e| {
-        if mob::snip(e, w, None) {
+        if crate::entity::lead::snip(e, w, None) {
             return;
         }
-        if let Some((table, _)) = mob::shearable(e) {
+        if cube(e) {
+            sulfur::emptied(e, w);
+            w.notice(ev::SHEAR, q);
+            return;
+        }
+        if let Some((table, noise)) = mob::shearable(e) {
+            w.sound_at(None, e.pos, noise, Source::Blocks, 1.0, 1.0);
             mob::shear_off(e, w, table, tool);
             w.notice(ev::SHEAR, q);
         }

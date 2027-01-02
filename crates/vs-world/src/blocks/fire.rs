@@ -78,7 +78,7 @@ fn spread(w: &mut World, mut s: State, p: BlockPos) {
         w.remove(p, false);
     }
     let below = w.get(p.rel(Dir::Down));
-    let forever = below.tag([T::InfiniburnOverworld, T::InfiniburnNether, T::InfiniburnEnd][w.env.dimension as usize]);
+    let forever = below.tag([T::InfiniburnOverworld, T::InfiniburnNether, T::InfiniburnEnd][w.env.dimension.kind().i()]);
     let age = s.val(Prop::Age) as i32;
     if !forever && w.env.raining && near_rain(w, p) && w.rng.next_float() < 0.2 + age as f32 * 0.03 {
         w.remove(p, false);
@@ -127,6 +127,9 @@ fn spread(w: &mut World, mut s: State, p: BlockPos) {
                 }
                 if odds > 0 && w.random(rate) <= odds && !(w.env.raining && near_rain(w, at)) {
                     let age = (age + w.random(5) / 4).min(15);
+                    if !crate::plugins::allow_here(w, vs_plugin::kit::On::Burn, at) {
+                        continue;
+                    }
                     let fire = aged(w, at, age as u8);
                     w.set_all(at, fire);
                 }
@@ -141,7 +144,7 @@ fn burn(w: &mut World, p: BlockPos, chance: i32, age: i32) {
     }
     let s = w.get(p);
     let odds = if dry(s) { s.block_info().burn } else { 0 };
-    if w.random(chance) >= odds {
+    if w.random(chance) >= odds || !crate::plugins::allow_here(w, vs_plugin::kit::On::Burn, p) {
         return;
     }
     if w.random(age + 10) < 5 && !w.rains_at(p) {

@@ -81,7 +81,7 @@ pub fn wall_updated(w: &World, s: State, p: BlockPos, d: Dir, n: State) -> State
 }
 
 fn wall_with(mut s: State, above: State, joined: [bool; 4], p: BlockPos) -> State {
-    let cover = wall_cover(above, p);
+    let cover = if above.tag(T::WallSideShapeOverride) { super::outline_cover(above) } else { wall_cover(above, p) };
     let mut sides = [val::NONE; 4];
     for (i, d) in Dir::HORIZONTAL.into_iter().enumerate() {
         if joined[i] {

@@ -30,11 +30,13 @@ pub struct Stuff {
     floats: bool,
     pub explodes: bool,
     hot: bool,
+    /// Freezes the water it slides over.
+    pub cold: bool,
 }
 
 const FUSE: i32 = 120;
 
-static STUFF: [Stuff; 12] = [
+static STUFF: [Stuff; 13] = [
     Stuff {
         name: "bouncy",
         resists: -2.0,
@@ -49,6 +51,23 @@ static STUFF: [Stuff; 12] = [
         floats: true,
         explodes: false,
         hot: false,
+        cold: false,
+    },
+    Stuff {
+        name: "cold",
+        resists: 0.5,
+        bounce: 0.10000000149011612,
+        grip: -0.9499999992549419,
+        drag: -0.9900000002235174,
+        power: (0.6625, 0.09),
+        hit: sound::ENTITY_SULFUR_CUBE_FAST_SLIDING_HIT,
+        pushed: sound::ENTITY_SULFUR_CUBE_FAST_SLIDING_PUSH,
+        loud: 0.05,
+        pause: 20,
+        floats: false,
+        explodes: false,
+        hot: false,
+        cold: true,
     },
     Stuff {
         name: "explosive",
@@ -64,6 +83,7 @@ static STUFF: [Stuff; 12] = [
         floats: true,
         explodes: true,
         hot: false,
+        cold: false,
     },
     Stuff {
         name: "fast_flat",
@@ -79,6 +99,7 @@ static STUFF: [Stuff; 12] = [
         floats: false,
         explodes: false,
         hot: false,
+        cold: false,
     },
     Stuff {
         name: "fast_sliding",
@@ -94,6 +115,7 @@ static STUFF: [Stuff; 12] = [
         floats: false,
         explodes: false,
         hot: false,
+        cold: false,
     },
     Stuff {
         name: "high_resistance",
@@ -109,6 +131,7 @@ static STUFF: [Stuff; 12] = [
         floats: false,
         explodes: false,
         hot: false,
+        cold: false,
     },
     Stuff {
         name: "hot",
@@ -124,6 +147,7 @@ static STUFF: [Stuff; 12] = [
         floats: true,
         explodes: false,
         hot: true,
+        cold: false,
     },
     Stuff {
         name: "light",
@@ -139,6 +163,7 @@ static STUFF: [Stuff; 12] = [
         floats: true,
         explodes: false,
         hot: false,
+        cold: false,
     },
     Stuff {
         name: "regular",
@@ -154,6 +179,7 @@ static STUFF: [Stuff; 12] = [
         floats: true,
         explodes: false,
         hot: false,
+        cold: false,
     },
     Stuff {
         name: "slow_bouncy",
@@ -169,6 +195,7 @@ static STUFF: [Stuff; 12] = [
         floats: false,
         explodes: false,
         hot: false,
+        cold: false,
     },
     Stuff {
         name: "slow_flat",
@@ -184,6 +211,7 @@ static STUFF: [Stuff; 12] = [
         floats: false,
         explodes: false,
         hot: false,
+        cold: false,
     },
     Stuff {
         name: "slow_sliding",
@@ -199,6 +227,7 @@ static STUFF: [Stuff; 12] = [
         floats: false,
         explodes: false,
         hot: false,
+        cold: false,
     },
     Stuff {
         name: "sticky",
@@ -214,6 +243,7 @@ static STUFF: [Stuff; 12] = [
         floats: false,
         explodes: false,
         hot: false,
+        cold: false,
     },
 ];
 
@@ -275,11 +305,13 @@ pub fn burn(e: &mut Entity, w: &mut World) -> bool {
     if primed(e) {
         e.m().swell -= 1;
         if e.m().swell == 1 {
-            mob::drop_leash(e, w, true);
+            super::super::lead::release(e, w, true);
             if w.env.rules.tnt_explodes {
                 let at = [e.pos[0], e.pos[1] + e.height as f64 * 0.0625, e.pos[2]];
                 let breaks = w.env.rules.mob_griefing;
-                w.explode(&tnt::Blast { at, power: 3.0, source: Some(e.id), owner: Some(e.id), foe: Some(Foe::of(e)), breaks, decay: w.env.rules.tnt_decay, ..Default::default() });
+                let blast = tnt::Blast { at, power: 3.0, source: Some(e.id), side: Some(e.uuid), cause: Some(e.kind), owner: Some(e.id), foe: Some(Foe::of(e)), breaks, decay: w.env.rules.tnt_decay, ..Default::default() };
+                w.lending(e, |w| w.explode(&blast));
+                e.part(w);
             }
             e.removed = true;
             return true;
@@ -295,7 +327,7 @@ pub fn burn(e: &mut Entity, w: &mut World) -> bool {
 
 /// `equipItem`: swallows a block, and spits out the one before.
 pub fn swallow(e: &mut Entity, w: &mut World, s: &Stack) -> bool {
-    if e.is_baby() || e.is_dead() || e.gear(Gear::Body).is(s.item) || !edible(s) {
+    if e.is_baby() || primed(e) || e.is_dead() || e.gear(Gear::Body).is(s.item) || !edible(s) {
         return false;
     }
     let old = e.gear_mut(Gear::Body).map(|g| std::mem::replace(g, s.with_count(1)));

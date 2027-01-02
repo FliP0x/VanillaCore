@@ -247,7 +247,7 @@ pub fn push_entities(w: &mut World, p: BlockPos, m: &Moving, to: f32) {
 }
 
 fn ignores_pistons(e: &Entity) -> bool {
-    e.is_spectator() || e.no_physics && e.player().is_some() || matches!(e.kind, entity::MARKER | entity::AREA_EFFECT_CLOUD)
+    e.is_spectator() || e.is_marker() || e.no_physics && e.player().is_some() || matches!(e.kind, entity::MARKER | entity::AREA_EFFECT_CLOUD | entity::INTERACTION | entity::BLOCK_DISPLAY | entity::ITEM_DISPLAY | entity::TEXT_DISPLAY)
 }
 
 /// `PistonMath.getMovementArea`: the space a box sweeps over, in front of it.

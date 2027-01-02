@@ -8,7 +8,7 @@ use crate::blocks;
 use crate::chunk::{Chunk, Height, Stage};
 use crate::feature::{Files, Placed};
 use crate::pos::{BlockPos, ChunkPos, Dir, PosExt, SECTIONS};
-use crate::section::{Biomes, Section};
+use crate::section::Section;
 use crate::structure::{Ground, Structures};
 use crate::update::flag;
 use crate::world::{Env, World};
@@ -42,9 +42,16 @@ pub struct Making {
     pub center: ChunkPos,
     /// Random numbers of the region itself, apart from those of its features.
     pub rng: Dice,
-    pub geodes: Arc<Noise>,
+    pub geodes: Option<Arc<Noise>>,
     /// Where the feature being placed belongs.
     pub biomes: BiomeSet,
+}
+
+impl Making {
+    /// For whoever only puts blocks there.
+    pub fn simple(center: ChunkPos, seed: i64) -> Self {
+        Self { center, rng: Dice::new(seed, false), geodes: None, biomes: [0; 4] }
+    }
 }
 
 /// A feature as part of the list of all features of its step.
@@ -103,13 +110,13 @@ fn order(biomes: &[Vec<Vec<String>>]) -> Vec<Vec<String>> {
 }
 
 impl Maker {
-    pub fn new(root: &Path, seed: i64, dimension: Dimension, structures: bool) -> Result<Self, DataError> {
-        let terrain = Generator::of(root, seed, dimension)?;
+    pub fn new(root: &Path, seed: i64, dimension: Dimension, structures: bool, style: &str) -> Result<Self, DataError> {
+        let terrain = Generator::styled(root, seed, dimension, style)?;
         let files = Files::of(root, dimension);
-        let names: Vec<String> = if dimension == Dimension::End {
+        let names: Vec<String> = if dimension.kind() == Dimension::End {
             ["the_end", "end_highlands", "end_midlands", "small_end_islands", "end_barrens"].map(str::to_owned).into()
         } else {
-            let file = if dimension == Dimension::Nether { "nether" } else { "overworld" };
+            let file = if dimension.kind() == Dimension::Nether { "nether" } else { "overworld" };
             let places: Json = vs_data::read_json(&root.join(format!("datagen/generated/reports/biome_parameters/minecraft/{file}.json")))?;
             places["biomes"].as_array().into_iter().flatten().map(|b| crate::feature::name(&b["biome"]).to_owned()).collect()
         };
@@ -142,7 +149,7 @@ impl Maker {
             terrain,
             env: Env { dimension, ..Env::new(seed) },
             steps,
-            region: Dice::new(seed, dimension != Dimension::Overworld).fork_positional().from_hash_of("minecraft:worldgen_region_random").fork_positional(),
+            region: Dice::new(seed, dimension.kind() != Dimension::Overworld).fork_positional().from_hash_of("minecraft:worldgen_region_random").fork_positional(),
             geodes: Arc::new(Noise::legacy(&noise, seed)),
             structures,
         })
@@ -168,10 +175,7 @@ impl Maker {
         let mut found: BiomeSet = [0; 4];
         for c in chunks {
             for s in &c.sections {
-                match &s.biomes {
-                    Biomes::Single(b) => add_biome(&mut found, *b),
-                    Biomes::Mixed(all) => all.iter().for_each(|b| add_biome(&mut found, *b)),
-                }
+                s.biomes.all().iter().for_each(|b| add_biome(&mut found, *b));
             }
             w.chunks.insert(c.pos, c);
         }
@@ -179,7 +183,7 @@ impl Maker {
         w.making = Some(Box::new(Making {
             center,
             rng: self.region.at(origin.x, 0, origin.z),
-            geodes: self.geodes.clone(),
+            geodes: Some(self.geodes.clone()),
             biomes: found,
         }));
         let mut r = WorldgenRandom::new(self.env.seed);
@@ -219,13 +223,7 @@ impl Chunk {
                     states[y << 8 | column] = blocks[i * 16 + y];
                 }
             }
-            let own = &t.biomes[i * 64..(i + 1) * 64];
-            let biomes = if own.iter().all(|b| *b == own[0]) {
-                Biomes::Single(own[0])
-            } else {
-                Biomes::Mixed(Box::new(own.try_into().expect("64 biomes")))
-            };
-            *s = Section::from_states(&states, biomes);
+            *s = Section::from_states(&states, (&t.biomes[i]).into());
         }
         c.rebuild_heights();
         c.keep_bare();

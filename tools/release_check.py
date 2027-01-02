@@ -1,7 +1,10 @@
 """Stops a release that holds anything private or anything of Mojang's: release_check.py <folder>"""
 import getpass, io, pathlib, re, subprocess, sys, zipfile
 top = pathlib.Path(sys.argv[1]); bad = []
-allowed = {'LICENSE.txt', 'LICENSES-OTHERS.txt', 'README.txt', 'restore.bat', 'setup.ps1', 'start.bat', 'start-for-friends.bat', 'voxspire.exe', 'tools/setup.jar', 'client/voxspire-suite.jar', 'client/README.md'}
+allowed = {'LICENSE.txt', 'LICENSES-OTHERS.txt', 'README.txt', 'restore.bat', 'setup.ps1', 'start.bat', 'voxspire.exe', 'tools/setup.jar', 'client/voxspire-suite.jar', 'client/README.md',
+           *(f'paper-support/ours/{n}' for n in ('light.jar', 'small.jar', 'deep.jar', 'make.jar', 'light.txt', 'paper.txt'))}
+# Small classes of our own that stand in for some of Mojang's (`java/light/also`).
+ours = re.compile(r'(net/minecraft/(SharedConstants(\$Now)?|server/dedicated/DedicatedServer)|com/mojang/logging/LogUtils(\$1)?)\.class|(.*/)?')
 found = {f.relative_to(top).as_posix() for f in top.rglob('*') if f.is_file()}
 bad += [f'unexpected: {f}' for f in found - allowed] + [f'missing: {f}' for f in allowed - found]
 user = re.escape(getpass.getuser().encode())
@@ -19,7 +22,7 @@ def look(name, data):
     if name.endswith('.jar'):
         with zipfile.ZipFile(io.BytesIO(data)) as z:
             for n in z.namelist():
-                if re.match(r'(net/minecraft|com/mojang|assets/minecraft|data/minecraft)', n) or n.endswith(('.nbt', '.ogg')):
+                if re.match(r'(net/minecraft|com/mojang|assets/minecraft|data/minecraft)', n) and not (name.endswith('small.jar') and ours.fullmatch(n)) or n.endswith(('.nbt', '.ogg')):
                     bad.append(f'{name} holds {n}')
                 look(f'{name}!{n}', z.read(n))
 for f in sorted(found):

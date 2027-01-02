@@ -63,6 +63,7 @@ In the game, commands start with `/`. In the server window, leave it out. `<…>
 | `/discord`, `/discord test`, `/discord unlink` | [Messages in Discord](server.md#messages-in-discord) |
 | `/oclaims server-claim-mode`, `/oclaims player-claim-mode` | Claims for the server, or for yourself again |
 | `/oclaims admin-mode` | Ignores all claims, until you type it again |
+| `/plugins`, `/plugins check [file]` | [Lists plugins](plugins.md); says what will work in them, without running them |
 | `/version` | Which version is running |
 
 `stop` and `discord link` only work in the server window.
@@ -71,16 +72,14 @@ In the game, commands start with `/`. In the server window, leave it out. `<…>
 
 These work as you know them:
 
-`advancement`, `attribute`, `clear`, `clone`, `damage`, `deop`, `difficulty`, `effect`, `enchant`, `experience` (`xp`), `fill`, `gamemode`, `gamerule`, `give`, `item`, `kill`, `loot give`, `op`, `playsound`, `random`, `recipe`, `ride`, `rotate`, `say`, `seed`, `setblock`, `setworldspawn`, `spawnpoint`, `spreadplayers`, `stopsound`, `summon`, `tag`, `tellraw`, `time`, `title`, `tp` (`teleport`), `weather`
+`advancement`, `attribute`, `bossbar`, `clear`, `clone`, `damage`, `data`, `datapack`, `deop`, `dialog`, `difficulty`, `effect`, `enchant`, `execute`, `experience` (`xp`), `fill`, `fillbiome`, `forceload`, `function`, `gamemode`, `gamerule`, `give`, `item`, `kill`, `loot`, `op`, `particle`, `playsound`, `random`, `recipe`, `return`, `ride`, `rotate`, `save-all`, `save-off`, `save-on`, `say`, `schedule`, `scoreboard`, `seed`, `setblock`, `setworldspawn`, `spawnpoint`, `spectate`, `spreadplayers`, `stopsound`, `summon`, `tag`, `team`, `teammsg` (`tm`), `tellraw`, `tick`, `time`, `title`, `tp` (`teleport`), `transfer`, `trigger`, `weather`, `whitelist`, `worldborder`
 
 These can't do everything yet:
 
 | Command | What is missing |
 |---|---|
-| `execute` | `store` and scores |
 | `locate` | Finds structures, but no biomes |
 | `place` | Only `feature` |
-| `data` | Only `get` |
-| `tick` | Only `query` and `sprint` |
+| `datapack` | Only `list` |
 
-Other Vanilla commands, such as `scoreboard`, `team`, `worldborder`, `function` and `whitelist`, don't exist yet.
+These don't exist yet: `ban-ip`, `compute`, `defaultgamemode`, `fetchprofile`, `pardon-ip`, `posteffect`, `publish`, `setidletimeout`, `stopwatch`, `swing`, `waypoint`.

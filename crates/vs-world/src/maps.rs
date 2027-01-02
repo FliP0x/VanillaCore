@@ -3,6 +3,7 @@
 use crate::block_entity::Data;
 use crate::entity::Entity;
 use crate::item::{Stack, Value};
+use crate::rare::Search;
 use crate::pos::{BlockPos, ChunkPos, Dir};
 use crate::world::World;
 use crate::chunk::Height;
@@ -58,11 +59,11 @@ pub fn sign(name: &str) -> Option<u8> {
 
 pub fn load(root: &Path) -> Result<(), DataError> {
     let path = root.join("gamedata/map_colors.bin");
-    let _ = COLOURS.set(std::fs::read(&path).map_err(|e| DataError::Io(path.display().to_string(), e))?);
+    let _ = COLOURS.set(vs_data::files::read(&path).map_err(|e| DataError::Io(path.display().to_string(), e))?.to_vec());
     Ok(())
 }
 
-fn colour(s: State) -> u8 {
+pub fn colour(s: State) -> u8 {
     COLOURS.get().and_then(|c| c.get(s.0 as usize)).copied().unwrap_or(NONE)
 }
 
@@ -125,6 +126,8 @@ pub struct Map {
     marks: Vec<(Key, Mark)>,
     viewers: Vec<Viewer>,
     dirty: bool,
+    /// Whether a plugin draws it, and sends it to those who see it.
+    foreign: bool,
 }
 
 impl Map {
@@ -146,6 +149,7 @@ impl Map {
             marks: Vec::new(),
             viewers: Vec::new(),
             dirty: true,
+            foreign: false,
         }
     }
 
@@ -215,7 +219,7 @@ impl Map {
 
     /// `calculateRotation`: in the Nether signs turn at random.
     fn turn_about(&mut self, now: i64) {
-        if self.dimension == Dimension::Nether {
+        if self.dimension.kind() == Dimension::Nether {
             let s = (now / 10) as i32;
             self.spin = Some((s.wrapping_mul(s).wrapping_mul(34187121).wrapping_add(s.wrapping_mul(121)) >> 15 & 15) as i8);
         }
@@ -253,6 +257,9 @@ impl Map {
 
     /// What a viewer does not know yet.
     fn packet(&mut self, number: i32, id: i32) -> Option<Writer> {
+        if self.foreign {
+            return None;
+        }
         let i = self.viewers.iter().position(|v| v.id == id)?;
         let v = &mut self.viewers[i];
         let fresh = v.fresh.take();
@@ -305,7 +312,7 @@ impl Map {
         };
         let frame = |(p, turn): &(BlockPos, i32)| Compound::new().with("pos", place(p)).with("rotation", *turn).with("entity_id", 0).into();
         let own = Compound::new()
-            .with("dimension", format!("minecraft:{}", self.dimension.name()))
+            .with("dimension", self.dimension.full())
             .with("xCenter", self.x)
             .with("zCenter", self.z)
             .with("scale", self.scale as i8)
@@ -368,7 +375,7 @@ impl Map {
         let px = (e.pos[0] - self.x as f64).floor() as i32 / scale + 64;
         let py = (e.pos[2] - self.z as f64).floor() as i32 / scale + 64;
         // Under a roof only the surroundings show, as noise.
-        let roof = w.env.dimension == Dimension::Nether;
+        let roof = w.env.dimension.kind() == Dimension::Nether;
         let r = 128 / scale / if roof { 2 } else { 1 };
         let v = self.viewer(e.id);
         v.step += 1;
@@ -568,6 +575,60 @@ impl Maps {
     }
 }
 
+/// What plugins ask about maps and change in them.
+pub fn plugin(w: &World, c: &Compound) -> Compound {
+    let mut all = lock(&w.maps);
+    let mut out = Compound::new();
+    if let Some(d) = c.str("new").and_then(Dimension::named) {
+        let n = all.add(Map::new(d, 0.0, 0.0, c.int("scale").unwrap_or(3) as u8, false, false));
+        if let Some(m) = all.list.get_mut(&n) {
+            (m.x, m.z) = (c.int("x").unwrap_or(0) as i32, c.int("z").unwrap_or(0) as i32);
+        }
+        return out.with("id", n);
+    }
+    // Who sees which of the maps that plugins draw.
+    if c.get("seen").is_some() {
+        let now = w.env.game_time;
+        for (n, m) in all.list.iter().filter(|(_, m)| m.foreign) {
+            let l: Vec<i32> = m.viewers.iter().filter(|v| v.carried >= now - 2 || v.framed >= now - 20).map(|v| v.id).collect();
+            if !l.is_empty() {
+                out.set(&n.to_string(), Nbt::IntArray(l));
+            }
+        }
+        return out;
+    }
+    let Some(m) = c.int("id").and_then(|n| all.list.get_mut(&(n as i32))) else { return out };
+    let mut changed = false;
+    let mut on = |k: &str, to: &mut bool| {
+        if let Some(v) = c.int(k) {
+            (*to, changed) = (v != 0, true);
+        }
+    };
+    on("locked", &mut m.locked);
+    on("tracks", &mut m.tracks);
+    on("unlimited", &mut m.unlimited);
+    on("foreign", &mut m.foreign);
+    let whole = [c.int("x"), c.int("z"), c.int("scale")];
+    if whole.iter().any(Option::is_some) || c.get("world").is_some() {
+        changed = true;
+        m.x = whole[0].map_or(m.x, |v| v as i32);
+        m.z = whole[1].map_or(m.z, |v| v as i32);
+        m.scale = whole[2].map_or(m.scale, |v| v.clamp(0, 4) as u8);
+        m.dimension = c.str("world").and_then(Dimension::named).unwrap_or(m.dimension);
+        m.pixels.fill(0);
+    }
+    if changed {
+        m.dirty = true;
+        m.viewers.iter_mut().for_each(|v| (v.fresh, v.signs) = (Some([0, 0, 127, 127]), true));
+    }
+    out = out.with("x", m.x).with("z", m.z).with("scale", m.scale as i32).with("world", m.dimension.name()).with("tracks", m.tracks).with("unlimited", m.unlimited).with("locked", m.locked);
+    if c.get("pixels").is_some() {
+        out.set("pixels", Nbt::ByteArray(m.pixels.iter().map(|b| *b as i8).collect()));
+        out.set("marks", m.marks.iter().map(|(_, k)| Nbt::from(vec![k.kind as i32, k.x as i32, k.y as i32, k.turn as i32])).collect::<Vec<_>>());
+    }
+    out
+}
+
 /// A new, empty map of the place where somebody stands.
 pub fn start(w: &World, at: BlockPos) -> Stack {
     let n = lock(&w.maps).add(Map::new(w.env.dimension, at.x as f64, at.z as f64, 0, true, false));
@@ -752,12 +813,29 @@ impl Quest {
 
     /// Turns an item into a map to the nearest place of the kind. Without one it stays as it is.
     pub fn apply(&self, w: &World, it: &mut Stack, from: BlockPos) {
-        let Some(all) = &w.structures else { return };
+        self.show(w, it, self.search(w, from).and_then(Search::look));
+    }
+
+    /// The same, but plugins have a say.
+    pub fn ask(&self, w: &mut World, it: &mut Stack, from: BlockPos) {
+        let all = w.structures.clone();
+        let Some(s) = self.search(w, from) else { return };
+        let s = Search { all: all.as_deref().expect("it was there just now"), ..s };
+        let found = w.seek(None, s);
+        self.show(w, it, found);
+    }
+
+    fn search<'a>(&self, w: &'a World, from: BlockPos) -> Option<Search<'a>> {
+        let all = w.structures.as_deref()?;
         let kinds = all.named(&self.to);
         if self.fresh {
             all.claim(&kinds, from);
         }
-        let Some((p, _)) = all.locate(&kinds, from, self.reach, self.fresh) else { return };
+        Some(Search { all, kinds, from, reach: self.reach, fresh: self.fresh })
+    }
+
+    fn show(&self, w: &World, it: &mut Stack, found: Option<(BlockPos, usize)>) {
+        let (Some((p, _)), Some(all)) = (found, &w.structures) else { return };
         let map = Map::new(w.env.dimension, p.x as f64, p.z as f64, self.zoom, true, true);
         let (scale, x, z) = (1 << self.zoom, map.x, map.z);
         let n = lock(&w.maps).add(map);

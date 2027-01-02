@@ -6,8 +6,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -68,7 +67,7 @@ final class Canvas {
         intoWorld();
         for (int sx = Mth.floor(x - r) >> 9; sx <= Mth.floor(x + r) >> 9; sx++) for (int sz = Mth.floor(z - r) >> 9; sz <= Mth.floor(z + r) >> 9; sz++) {
             var s = Suite.atlas.shown(new Atlas.Key(world, level, sx, sz));
-            if (s != null) g.blit(RenderPipelines.GUI_TEXTURED, s.id, (sx << 9) - ox, (sz << 9) - oz, 0, 0, 512, 512, 512, 512, tint);
+            if (s != null) g.blit(GuiPipeline.TEXTURED, s.id, (sx << 9) - ox, (sz << 9) - oz, 0, 0, 512, 512, 512, 512, tint);
         }
         g.pose().popMatrix();
     }
@@ -332,7 +331,7 @@ final class Canvas {
         g.pose().translate(cx, cy);
         g.pose().rotate(turn);
         g.pose().scale(size / 32, size / 32);
-        g.blit(RenderPipelines.GUI_TEXTURED, id, -16, -16, 0, 0, 32, 32, 32, 32, colour);
+        g.blit(GuiPipeline.TEXTURED, id, -16, -16, 0, 0, 32, 32, 32, 32, colour);
         g.pose().popMatrix();
     }
 
@@ -384,12 +383,8 @@ final class Canvas {
     }
 
     private static Identifier paint(String name, ToIntFunction<Integer> f) {
-        DynamicTexture t = new DynamicTexture(() -> "Voxspire Suite map " + name, 32, 32, false);
-        NativeImage i = t.getPixels();
-        for (int n = 0; n < 1024; n++) i.setPixel(n % 32, n / 32, f.applyAsInt(n));
-        t.upload();
         Identifier id = Identifier.fromNamespaceAndPath("voxspire", name);
-        Minecraft.getInstance().getTextureManager().register(id, t);
+        new Picture(id, 32).show(java.util.stream.IntStream.range(0, 1024).map(f::applyAsInt).toArray());
         return id;
     }
 }

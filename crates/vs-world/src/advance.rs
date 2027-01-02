@@ -2,10 +2,13 @@
 //! has a list of the criteria that are still open for each kind of feat, so finished ones cost nothing any more.
 //! Those that only teach recipes are in `book`.
 
+use crate::rare::{self, Rare};
+use vs_plugin::kit::Event;
 use crate::entity::living::Gear;
 use crate::entity::{Entity, Harm};
 use crate::item::Stack;
 use crate::loot::{self, Case, Test};
+use crate::pred::{self, Cond, Scene, Thing};
 use crate::pos::{BlockPos, PosExt, block_at};
 use crate::world::{Shout, To, World};
 use serde_json::Value as Json;
@@ -40,7 +43,7 @@ pub enum Feat {
     WasHurt(Blow, bool),
     ShotDown { victims: Vec<Snap>, weapon: u16 },
     Be,
-    Ate(u16),
+    Ate(Stack),
     Has { new: Vec<u16>, all: Vec<u16> },
     Crafted(String, Vec<u16>),
     CrafterMade(String),
@@ -50,7 +53,7 @@ pub enum Feat {
     /// The block as it was then, and what was in hand.
     UsedOn(BlockPos, State, Stack),
     Opened(String),
-    Met(Snap, u16),
+    Met(Snap, Stack),
     Gave(Snap, u16),
     Got(Snap),
     Filled(u16),
@@ -87,6 +90,10 @@ pub enum Feat {
     Wore(u16),
     Cured,
     Enchanted,
+    /// Every tick.
+    Tick,
+    /// Only commands can bring this about.
+    Never,
 }
 
 kinds! {
@@ -141,11 +148,14 @@ kinds! {
     Wore "item_durability_changed",
     Cured "cured_zombie_villager",
     Enchanted "enchanted_item",
+    Tick "tick",
+    Never "impossible",
 }
 
 /// What criteria ask about an entity, taken down at the moment it matters.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Snap {
+    pub id: i32,
     pub kind: u16,
     look: &'static str,
     baby: bool,
@@ -164,6 +174,7 @@ impl Snap {
         let who = e.sketch();
         let body = e.gear(Gear::Body);
         Self {
+            id: e.id,
             kind: e.kind,
             look: who.look,
             baby: who.baby,
@@ -261,6 +272,17 @@ struct Want {
     rise: f64,
     reach: f64,
     start: f64,
+    /// What data packs ask beyond that.
+    own: Option<Box<Own>>,
+}
+
+/// Conditions of data packs, which may ask for anything.
+#[derive(Debug, Default)]
+struct Own {
+    me: Option<Cond>,
+    who: Option<Cond>,
+    victims: Vec<Cond>,
+    items: Vec<Thing>,
 }
 
 #[derive(Debug)]
@@ -279,6 +301,12 @@ struct Advancement {
     frame: String,
     announce: bool,
     hidden: bool,
+    /// Never seen by players.
+    bare: bool,
+    /// What it brings besides experience.
+    calls: Option<String>,
+    loot: Vec<String>,
+    recipes: Vec<String>,
     /// Ready to send.
     packet: Vec<u8>,
     title: Nbt,
@@ -292,12 +320,24 @@ struct Advancement {
 struct Tree {
     all: Vec<Advancement>,
     criteria: Vec<Criterion>,
+    names: rustc_hash::FxHashMap<String, u16>,
 }
 
 static TREE: OnceLock<Tree> = OnceLock::new();
 
 fn tree() -> &'static Tree {
     TREE.get().expect("advancements are loaded at startup")
+}
+
+impl Progress {
+    /// Whether an advancement is done, or one step of it. Nothing if there is no such step.
+    pub fn stands(&self, a: u16, step: Option<&str>) -> Option<bool> {
+        let t = tree();
+        match step {
+            None => Some(self.done.get(a as usize).copied().unwrap_or(false)),
+            Some(s) => t.all[a as usize].criteria.clone().find(|c| t.criteria[*c as usize].name == s).map(|c| self.times.get(c as usize).is_some_and(|t| *t != 0)),
+        }
+    }
 }
 
 /// Names for completing commands.
@@ -307,7 +347,7 @@ pub fn names() -> impl Iterator<Item = &'static str> {
 
 pub fn find(name: &str) -> Option<u16> {
     let name = name.trim_start_matches("minecraft:");
-    tree().all.iter().position(|a| a.name == name).map(|i| i as u16)
+    tree().names.get(name).copied()
 }
 
 // ---- reading ----
@@ -317,16 +357,18 @@ pub fn load(root: &Path) -> Result<(), DataError> {
         return Ok(());
     }
     let file = root.join("gamedata/advancements.bin");
-    let raw = std::fs::read(&file).map_err(|e| DataError::Io(file.display().to_string(), e))?;
+    let raw = vs_data::files::read(&file).map_err(|e| DataError::Io(file.display().to_string(), e))?;
     let mut t = Tree::default();
     t.read(&mut Reader::new(&raw)).map_err(|e| DataError::Io(file.display().to_string(), std::io::Error::other(e.to_string())))?;
     let base = root.join("datagen/generated/data/minecraft/advancement");
     for i in 0..t.all.len() {
         let path = base.join(format!("{}.json", t.all[i].name));
-        let raw = std::fs::read(&path).map_err(|e| DataError::Io(path.display().to_string(), e))?;
+        let raw = vs_data::files::read(&path).map_err(|e| DataError::Io(path.display().to_string(), e))?;
         let j: Json = serde_json::from_slice(&raw).map_err(|e| DataError::Json(path.display().to_string(), e))?;
-        t.learn(i, &j);
+        t.learn(i, &j, false);
     }
+    t.add_packs(root).map_err(|e| DataError::Io("advancement".into(), e))?;
+    t.names = t.all.iter().enumerate().map(|(i, a)| (a.name.clone(), i as u16)).collect();
     _ = TREE.set(t);
     Ok(())
 }
@@ -347,17 +389,110 @@ impl Tree {
                 let me = self.all.len() as u16;
                 self.all[p as usize].kids.push(me);
             }
-            self.all.push(Advancement { name, parent, kids: Vec::new(), frame, announce, hidden, packet, title, experience: 0, criteria: 0..0, needs: Vec::new() });
+            self.all.push(Advancement { name, parent, kids: Vec::new(), frame, announce, hidden, packet, title, bare: false, calls: None, loot: Vec::new(), recipes: Vec::new(), experience: 0, criteria: 0..0, needs: Vec::new() });
         }
         Ok(())
     }
 
-    fn learn(&mut self, i: usize, j: &Json) {
+    /// Those of data packs.
+    fn add_packs(&mut self, root: &Path) -> std::io::Result<()> {
+        let mut new = Vec::new();
+        for (name, path) in vs_data::files::all(root, "advancement")? {
+            // Mojang's other ones only teach recipes.
+            if !name.contains(':') {
+                continue;
+            }
+            match serde_json::from_slice::<Json>(&vs_data::files::read(&path)?) {
+                Ok(j) => new.push((name, j)),
+                Err(e) => crate::warning!("the advancement {name} cannot be read: {e}"),
+            }
+        }
+        if new.is_empty() {
+            return Ok(());
+        }
+        let from = self.all.len();
+        for (name, j) in &new {
+            let d = &j["display"];
+            let on = |k: &str, or: bool| d[k].as_bool().unwrap_or(or);
+            self.all.push(Advancement {
+                name: name.clone(),
+                parent: None,
+                kids: Vec::new(),
+                frame: d["frame"].as_str().unwrap_or("task").to_owned(),
+                announce: !d.is_null() && on("announce_to_chat", true),
+                hidden: on("hidden", false),
+                bare: d.is_null(),
+                calls: j["rewards"]["function"].as_str().map(str::to_owned),
+                loot: list(&j["rewards"]["loot"]).into_iter().map(|l| bare(l).to_owned()).collect(),
+                recipes: list(&j["rewards"]["recipes"]).into_iter().map(|l| bare(l).to_owned()).collect(),
+                packet: Vec::new(),
+                title: if d.is_null() { name.as_str().into() } else { crate::told::json(&d["title"]) },
+                experience: 0,
+                criteria: 0..0,
+                needs: Vec::new(),
+            });
+        }
+        for (i, (_, j)) in new.iter().enumerate() {
+            if let Some(p) = j["parent"].as_str().map(|p| p.trim_start_matches("minecraft:")).and_then(|p| self.all.iter().position(|a| a.name == p)) {
+                self.all[from + i].parent = Some(p as u16);
+                self.all[p].kids.push((from + i) as u16);
+            }
+        }
+        for (i, (_, j)) in new.iter().enumerate() {
+            self.learn(from + i, j, true);
+        }
+        let mut places = rustc_hash::FxHashMap::default();
+        for i in from..self.all.len() {
+            // Below one of Mojang's there is no room of its own; it goes beside its parent.
+            if self.all[i].parent.is_none() && !self.all[i].bare {
+                crate::twigs::lay(&|n| self.all[n as usize].kids.iter().map(|k| (*k, !self.all[*k as usize].bare)).collect(), i as u16, &mut places);
+            }
+        }
+        for (i, (name, j)) in new.iter().enumerate() {
+            let mut w = Writer::new();
+            w.str(name);
+            let a = &self.all[from + i];
+            w.bool(a.parent.is_some());
+            a.parent.iter().for_each(|p| _ = w.str(&crate::packs::full(&self.all[*p as usize].name)));
+            let d = &j["display"];
+            w.bool(!a.bare);
+            if !a.bare {
+                crate::told::json(&d["title"]).write(&mut w);
+                crate::told::json(&d["description"]).write(&mut w);
+                let icon = crate::told::json(&d["icon"]);
+                let icon = icon.as_compound().map(Stack::read_nbt).filter(|s| !s.is_empty()).unwrap_or_else(|| Stack::new(item::BARRIER, 1));
+                crate::item::write_template(&icon, &mut w);
+                w.varint(["task", "challenge", "goal"].iter().position(|f| *f == a.frame).unwrap_or(0) as i32);
+                let back = d["background"].as_str();
+                w.i32(back.is_some() as i32 | (d["show_toast"].as_bool().unwrap_or(true) as i32) << 1 | (a.hidden as i32) << 2);
+                back.into_iter().for_each(|b| _ = w.str(&crate::packs::full(b)));
+            }
+            let names = |g: &Vec<u16>| g.iter().map(|c| self.criteria[*c as usize].name.clone()).collect::<Vec<_>>();
+            w.varint(a.needs.len() as i32);
+            for g in a.needs.iter().map(names) {
+                w.varint(g.len() as i32);
+                g.iter().for_each(|n| _ = w.str(n));
+            }
+            let (x, y) = places.get(&((from + i) as u16)).copied().unwrap_or_default();
+            w.bool(false).f32(x).f32(y);
+            self.all[from + i].packet = w.0;
+        }
+        Ok(())
+    }
+
+    fn learn(&mut self, i: usize, j: &Json, pack: bool) {
         let from = self.criteria.len() as u16;
         for (name, c) in j["criteria"].as_object().into_iter().flatten() {
             let trigger = bare(&c["trigger"]);
-            let Some((_, kind)) = KINDS.iter().find(|k| k.0 == trigger) else { continue };
-            self.criteria.push(Criterion { name: name.clone(), of: i as u16, kind: *kind, want: want(*kind, &c["conditions"]) });
+            let kind = match KINDS.iter().find(|k| k.0 == trigger) {
+                Some((_, k)) => k,
+                None if pack => {
+                    crate::note!("the advancement {} waits for something this server does not tell of: {trigger}", self.all[i].name);
+                    &Kind::Never
+                }
+                None => continue,
+            };
+            self.criteria.push(Criterion { name: name.clone(), of: i as u16, kind: *kind, want: want(*kind, &c["conditions"], pack) });
         }
         let to = self.criteria.len() as u16;
         let find = |n: &Json| (from..to).find(|c| Some(self.criteria[*c as usize].name.as_str()) == n.as_str());
@@ -467,14 +602,37 @@ fn me(j: &Json) -> Me {
     Me::All(out)
 }
 
-fn want(kind: Kind, j: &Json) -> Want {
+fn want(kind: Kind, j: &Json, pack: bool) -> Want {
     let mut w = Want { most: f64::MAX, start: f64::MIN, ..Want::default() };
     let bounds = |v: &Json| match v.as_f64() {
         Some(n) => (n, n),
         None => (v["min"].as_f64().unwrap_or(0.0), v["max"].as_f64().unwrap_or(f64::MAX)),
     };
     for (k, v) in fields(j) {
-        match (kind, k) {
+        if pack {
+            let own = w.own.get_or_insert_default();
+            // It may be the plain description of an entity, too.
+            let one = |v: &Json| if v.is_array() || v.is_string() || !v["type"].is_null() || !v["condition"].is_null() { pred::cond(v) } else { Cond::Who(0, pred::being(v)) };
+            match k {
+                "player" => own.me = Some(one(v)),
+                "entity" | "child" | "source" | "projectile" | "lightning" | "cause" => own.who = Some(one(v)),
+                "bystander" | "parent" | "partner" => own.victims.push(one(v)),
+                "victims" => own.victims.extend(list(v).into_iter().map(one)),
+                "item" | "items" | "fired_from_weapon" | "ingredients" => own.items.extend(list(v).into_iter().map(pred::thing)),
+                _ => own_less(kind, k, v, &mut w, bounds),
+            }
+            continue;
+        }
+        own_less(kind, k, v, &mut w, bounds);
+    }
+    if kind == Kind::Speared {
+        w.most = f64::MAX;
+    }
+    w
+}
+
+fn own_less(kind: Kind, k: &str, v: &Json, w: &mut Want, bounds: impl Fn(&Json) -> (f64, f64)) {
+    match (kind, k) {
             (_, "player") => w.me = Some(me(v)),
             (_, "entity" | "child" | "source" | "projectile" | "lightning" | "cause") => w.who = who(v),
             (Kind::Lightning, "bystander") => w.victims.extend(who(v)),
@@ -505,11 +663,6 @@ fn want(kind: Kind, j: &Json) -> Want {
             (_, "start_position") => w.start = v["position"]["y"]["min"].as_f64().unwrap_or(f64::MIN),
             _ => w.me = Some(Me::Unknown),
         }
-    }
-    if kind == Kind::Speared {
-        w.most = f64::MAX;
-    }
-    w
 }
 
 fn data_effect(name: &str) -> Option<u8> {
@@ -601,7 +754,56 @@ fn blow_fits(e: &Entity, w: &World, c: &Want, b: &Blow) -> bool {
     c.tags.iter().all(|(t, want)| t.contains(&(b.kind as u16)) == *want) && c.direct.as_ref().is_none_or(|d| b.direct.is_some_and(|s| is(e, w, &s, d)))
 }
 
+/// Whoever a feat was about, and others that were part of it.
+fn concerned(f: &Feat) -> (Option<&Snap>, &[Snap]) {
+    match f {
+        Feat::Killed(s, _) | Feat::Tamed(s) | Feat::Got(s) | Feat::Summoned(s) | Feat::Met(s, _) | Feat::Gave(s, _) | Feat::Sheared(s, _) | Feat::Target(s, _) => (Some(s), &[]),
+        Feat::Bred(s, two) => (s.as_ref(), two),
+        Feat::Affected(s) | Feat::Blown(_, s) => (s.as_ref(), &[]),
+        Feat::Lightning { bolt, around } => (Some(bolt), around),
+        Feat::ShotDown { victims, .. } => (None, victims),
+        Feat::Channeled(l) => (None, l),
+        Feat::Hurt(b, _) | Feat::WasHurt(b, _) => (b.direct.as_ref(), &[]),
+        _ => (None, &[]),
+    }
+}
+
+/// What data packs ask. The player is not in the world meanwhile.
+fn fits_own(e: &Entity, w: &World, o: &Own, f: &Feat) -> bool {
+    let mut luck = pred::dice;
+    let (who, others) = concerned(f);
+    let mut about = |c: &Cond, s: &Snap| {
+        let known = loot::Who { kind: s.kind, baby: s.baby, look: s.look, captain: s.banner, ..Default::default() };
+        let near = w.entities.get(s.id).filter(|n| s.id != 0 && n.kind == s.kind);
+        c.fits(&Scene { who: [near, Some(e), Some(e)], known: [Some(known), None, None], ..Scene::at(w, e.pos) }, &mut luck)
+    };
+    if o.who.as_ref().is_some_and(|c| !who.is_some_and(|s| about(c, s))) || !o.victims.iter().all(|c| others.iter().any(|s| about(c, s))) {
+        return false;
+    }
+    let held = || [e.gear(Gear::Hand), e.gear(Gear::OffHand)];
+    let items = match f {
+        _ if o.items.is_empty() => true,
+        Feat::Has { new, .. } => {
+            let all = crate::command::in_slots(e, "container.*").into_iter().chain(crate::command::in_slots(e, "armor.*")).chain(crate::command::in_slots(e, "weapon.offhand"));
+            let all: Vec<&Stack> = all.collect();
+            match &o.items[..] {
+                [one] => all.iter().any(|s| new.contains(&s.item) && one.is(s)),
+                many => many.iter().all(|t| all.iter().any(|s| t.is(s))),
+            }
+        }
+        Feat::Ate(s) | Feat::Met(_, s) | Feat::UsedOn(_, _, s) | Feat::Dropped(_, s) | Feat::TookNest { tool: s, .. } => o.items[0].is(s),
+        Feat::Filled(i) | Feat::Saved(i) | Feat::Wore(i) | Feat::Gave(_, i) | Feat::Sheared(_, i) => held().iter().any(|s| s.item == *i && o.items[0].is(s)) || o.items[0].is(&Stack::new(*i, 1)),
+        Feat::Fished(l) | Feat::Crafted(_, l) => o.items.iter().all(|t| l.iter().any(|i| t.is(&Stack::new(*i, 1)))),
+        Feat::ShotDown { weapon, .. } => o.items[0].is(&Stack::new(*weapon, 1)),
+        _ => held().iter().any(|s| o.items[0].is(s)),
+    };
+    items && o.me.as_ref().is_none_or(|c| c.fits(&Scene::of(w, e), &mut luck))
+}
+
 fn fits(e: &Entity, w: &mut World, c: &Want, f: &Feat) -> bool {
+    if c.own.as_ref().is_some_and(|o| !fits_own(e, w, o, f)) {
+        return false;
+    }
     let snap = |w: &World, s: &Snap| c.who.as_ref().is_none_or(|m| is(e, w, s, m));
     let maybe = |w: &World, s: &Option<Snap>| c.who.as_ref().is_none_or(|m| s.is_some_and(|s| is(e, w, &s, m)));
     let item = |i: u16| c.items.is_empty() || c.items[0].contains(&i);
@@ -618,7 +820,8 @@ fn fits(e: &Entity, w: &mut World, c: &Want, f: &Feat) -> bool {
             kinds.dedup();
             item(*weapon) && each(e, w, &c.victims, victims, true) && count(kinds.len() as f64)
         }
-        Feat::Ate(i) | Feat::Filled(i) | Feat::Uses(i) | Feat::Saved(i) | Feat::Wore(i) => item(*i),
+        Feat::Ate(s) => item(s.item),
+        Feat::Filled(i) | Feat::Uses(i) | Feat::Saved(i) | Feat::Wore(i) => item(*i),
         Feat::Has { new, all } => match &c.items[..] {
             [] => true,
             [one] => new.iter().any(|i| one.contains(i)),
@@ -651,7 +854,8 @@ fn fits(e: &Entity, w: &mut World, c: &Want, f: &Feat) -> bool {
             let case = Case { state: w.get(*p), pos: *p, tool: Some(tool), ..Case::default() };
             c.place.as_ref().is_none_or(|t| w.holds(t, &case))
         }
-        Feat::Met(s, i) | Feat::Gave(s, i) | Feat::Sheared(s, i) => item(*i) && snap(w, s),
+        Feat::Met(s, i) => item(i.item) && snap(w, s),
+        Feat::Gave(s, i) | Feat::Sheared(s, i) => item(*i) && snap(w, s),
         Feat::Went(d) => named(d.name()),
         Feat::Fished(l) => c.items.is_empty() || l.iter().any(|i| item(*i)),
         Feat::Beacon(n) | Feat::Speared(n) => count(*n as f64),
@@ -675,7 +879,9 @@ fn fits(e: &Entity, w: &mut World, c: &Want, f: &Feat) -> bool {
         | Feat::Rode
         | Feat::Brewed
         | Feat::Cured
+        | Feat::Tick
         | Feat::Enchanted => true,
+        Feat::Never => false,
     };
     // What is asked about the player costs the most.
     good && c.effects.iter().all(|k| e.effect(*k).is_some()) && c.me.as_ref().is_none_or(|m| am(e, w, m))
@@ -783,7 +989,7 @@ impl Progress {
             let a = &tree().all[i as usize];
             let done = p.done[i as usize];
             // Shown for sure, hidden for sure, or as those above.
-            let rule = if done { Some(true) } else if a.hidden { Some(false) } else { None };
+            let rule = if a.bare { Some(false) } else if done { Some(true) } else if a.hidden { Some(false) } else { None };
             let mut any = done;
             for k in &a.kids {
                 any |= go(p, *k, [rule, above[0]], out);
@@ -833,10 +1039,10 @@ impl Progress {
         w.bool(first).varint(added.len() as i32);
         added.iter().for_each(|i| _ = w.bytes(&t.all[*i].packet));
         w.varint(gone.len() as i32);
-        gone.iter().for_each(|i| _ = w.str(&format!("minecraft:{}", t.all[*i].name)));
+        gone.iter().for_each(|i| _ = w.str(&crate::packs::full(&t.all[*i].name)));
         w.varint(changed.len() as i32);
         for a in changed.iter().map(|i| &t.all[*i as usize]) {
-            w.str(&format!("minecraft:{}", a.name)).varint(a.criteria.len() as i32);
+            w.str(&crate::packs::full(&a.name)).varint(a.criteria.len() as i32);
             for i in a.criteria.clone() {
                 let time = self.times[i as usize];
                 w.str(&t.criteria[i as usize].name).bool(time != 0);
@@ -867,6 +1073,10 @@ fn award(e: &mut Entity, w: &mut World, i: u16) -> bool {
     if p.times[i as usize] != 0 {
         return false;
     }
+    if !w.rare_ok(Some(&mut *e), Rare::Criterion, |_, _| Event { list: vec![a.name.clone(), t.criteria[i as usize].name.clone()], ..rare::some() }) {
+        return false;
+    }
+    let p = &mut e.p().feats;
     p.times[i as usize] = now();
     p.changed.push(of);
     let done = !p.done[of as usize] && p.complete(a);
@@ -880,12 +1090,24 @@ fn award(e: &mut Entity, w: &mut World, i: u16) -> bool {
     }
     p.done[of as usize] = true;
     p.look_again = true;
+    crate::plugins::note(e, w, vs_plugin::kit::On::Advancement, &a.name, 0.0);
     if a.experience > 0 {
         e.add_experience(w, a.experience);
     }
+    for l in &a.loot {
+        let c = Case { pos: e.block(), me: Some(e), ..Case::default() };
+        for s in w.loot(l, &c).into_iter().filter(|s| !s.is_empty()) {
+            e.give(w, s);
+        }
+    }
+    a.recipes.iter().for_each(|r| crate::book::teach_making(e, w, r));
+    if a.calls.is_some() {
+        a.calls.iter().for_each(|f| w.calls.push((e.id, f.clone())));
+        crate::command::CALLED.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
     if a.announce && w.env.rules.show_advancements {
         let key = format!("chat.type.advancement.{}", a.frame);
-        let with = vec![crate::player::name_of(e), a.title.clone()];
+        let with = vec![w.title_of(e), a.title.clone()];
         let text: Nbt = Compound::new().with("translate", key.as_str()).with("with", with).into();
         crate::say!("{}", crate::log::plain(&text));
         w.posts.push((crate::discord::About::Achievements, crate::log::plain(&text)));
@@ -958,6 +1180,13 @@ pub fn did(e: &mut Entity, w: &mut World, f: &Feat) {
     }
 }
 
+/// Whether an advancement looks at more of what players carry than its kind.
+pub fn by_looks() -> bool {
+    static BY: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    let has = Feat::Has { new: Vec::new(), all: Vec::new() }.kind();
+    *BY.get_or_init(|| tree().criteria.iter().any(|c| c.kind == has && c.want.own.as_ref().is_some_and(|o| !o.items.is_empty())))
+}
+
 impl World {
     /// Reports what a player did. It counts at the end of the tick, when the player is certainly at hand.
     pub fn feat(&mut self, who: i32, f: Feat) {
@@ -993,7 +1222,7 @@ impl World {
         }
     }
 
-    fn in_structure_named(&self, name: &str, p: BlockPos) -> bool {
+    pub(crate) fn in_structure_named(&self, name: &str, p: BlockPos) -> bool {
         let Some(all) = &self.structures else { return false };
         let kinds = all.named(name);
         self.chunks.get(&p.chunk()).is_some_and(|c| c.near.iter().any(|s| kinds.contains(&s.kind) && s.has_piece_at(p)))
@@ -1036,6 +1265,7 @@ pub fn tick(e: &mut Entity, w: &mut World) {
     } else {
         e.p().feats.lava_from = None;
     }
+    did(e, w, &Feat::Tick);
     if e.ticks % 20 == 0 {
         did(e, w, &Feat::Be);
     }
@@ -1063,7 +1293,7 @@ pub fn seen(e: &mut Entity, r: &mut Reader) -> vs_net::Result<()> {
         let mut w = Writer::packet(play_out::SELECT_ADVANCEMENTS_TAB);
         w.bool(tab.is_some());
         if let Some(t) = tab {
-            w.str(&format!("minecraft:{}", tree().all[t as usize].name));
+            w.str(&crate::packs::full(&tree().all[t as usize].name));
         }
         p.send(&w);
     }

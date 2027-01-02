@@ -1,5 +1,6 @@
 //! Changing blocks, and telling the neighbours about it.
 
+use crate::rare::{self, Rare};
 use crate::block_entity::{BlockEntity, Data};
 use crate::blocks;
 use crate::chunk::Chunk;
@@ -8,7 +9,7 @@ use crate::schedule::{Tick, priority};
 use crate::world::{Shout, To, World};
 use rustc_hash::FxHashSet;
 use std::collections::VecDeque;
-use vs_data::ids::{Kind, block, play_out};
+use vs_data::ids::{Kind, block, play_out, sound};
 use vs_data::{AIR, State, data, default_state};
 use vs_net::Writer;
 
@@ -90,6 +91,9 @@ impl World {
         if self.making.is_some() {
             return self.make(p, s, flags);
         }
+        if self.wary != crate::plugins::Wary::No && !self.agrees(p, s) {
+            return false;
+        }
         let Some(old) = self.put(p, s) else { return false };
         let changed = !old.is(s.block());
         let moved = flags & flag::MOVED != 0;
@@ -97,7 +101,16 @@ impl World {
             if flags & flag::KEEP_CONTENTS == 0 {
                 blocks::before_removal(self, p, old);
             }
-            self.remove_block_entity(p);
+            match self.remove_block_entity(p).map(|e| e.data) {
+                Some(Data::Beacon(b)) => {
+                    if b.levels > 0 {
+                        self.rarely(None, Rare::Shines, |w, _| vs_plugin::kit::Event { number: 0.0, ..rare::at(w, p) });
+                    }
+                    self.sound_at(None, p.center(), sound::BLOCK_BEACON_DEACTIVATE, Source::Blocks, 1.0, 1.0);
+                }
+                Some(Data::Items(_)) if old.kind() == Kind::JukeboxBlock => blocks::container::silence(self, p),
+                _ => {}
+            }
         }
         if flags & (flag::NEIGHBORS | flag::MOVED) != 0 && (changed || blocks::rails::is_rail(s)) {
             blocks::removed(self, old, p, moved);
@@ -165,8 +178,16 @@ impl World {
 
     fn destroy_limited(&mut self, p: BlockPos, drops: bool, limit: i32) -> bool {
         let s = self.get(p);
-        if s.is_air() {
+        if s.is_air() || self.wary != crate::plugins::Wary::No && !self.agrees(p, s.fluid_block()) {
             return false;
+        }
+        let mut drops = drops;
+        if rare::on(Rare::Destroy) {
+            let ev = vs_plugin::kit::Event { screen: crate::paper::state_name(s.fluid_block()), number: drops as i32 as f64, ..rare::at(self, p) };
+            match self.rare(None, Rare::Destroy, ev) {
+                Some(ev) => drops = ev.number != 0.0,
+                None => return false,
+            }
         }
         if !matches!(s.kind(), Kind::FireBlock | Kind::SoulFireBlock) {
             self.level_event(None, 2001, p, s.0 as i32);
@@ -266,6 +287,13 @@ impl World {
                 let s = self.get(*at);
                 if *flags & flag::NO_WIRE_SHAPES == 0 || !s.is(block::REDSTONE_WIRE) {
                     let new = blocks::shape(self, s, *at, *dir, *from);
+                    // Of all the neighbours that hear of something, plugins only learn of those that become another.
+                    if new != s && rare::on(Rare::Physics) {
+                        let (at, by, now) = (*at, at.rel(*dir), crate::paper::state_name(*from));
+                        if !self.rare_ok(None, Rare::Physics, |w, _| vs_plugin::kit::Event { screen: now, to: Some(rare::spot(w, by.center())), ..rare::at(w, at) }) {
+                            return false;
+                        }
+                    }
                     self.replace(*at, s, new, *flags, *limit);
                 }
                 false
@@ -457,6 +485,10 @@ impl World {
         self.chunk(p)?.entities.get(&Chunk::key(p)).map(|e| &e.data)
     }
 
+    pub fn block_entity_ref(&self, p: BlockPos) -> Option<&BlockEntity> {
+        if self.inside(p.y) { self.chunk(p)?.entities.get(&Chunk::key(p)) } else { None }
+    }
+
     pub fn set_block_entity(&mut self, p: BlockPos, state: State, data: Data) {
         if matches!(data, Data::Listener(_) | Data::Spreader(_)) {
             self.ears.add(p);
@@ -496,7 +528,7 @@ impl World {
             if e.ticker != ticker {
                 return false;
             }
-            if c.active {
+            if c.active && self.env.border().has(p) {
                 let since = self.clock();
                 blocks::tick_entity(self, p);
                 self.clocked_at(p, since);

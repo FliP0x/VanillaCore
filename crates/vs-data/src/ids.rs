@@ -330,964 +330,989 @@ pub mod block {
     pub const SNOW: u16 = 325;
     pub const ICE: u16 = 326;
     pub const SNOW_BLOCK: u16 = 327;
-    pub const CACTUS: u16 = 328;
-    pub const CACTUS_FLOWER: u16 = 329;
-    pub const CLAY: u16 = 330;
-    pub const SUGAR_CANE: u16 = 331;
-    pub const JUKEBOX: u16 = 332;
-    pub const OAK_FENCE: u16 = 333;
-    pub const NETHERRACK: u16 = 334;
-    pub const SOUL_SAND: u16 = 335;
-    pub const SOUL_SOIL: u16 = 336;
-    pub const BASALT: u16 = 337;
-    pub const POLISHED_BASALT: u16 = 338;
-    pub const SOUL_TORCH: u16 = 339;
-    pub const SOUL_WALL_TORCH: u16 = 340;
-    pub const COPPER_TORCH: u16 = 341;
-    pub const COPPER_WALL_TORCH: u16 = 342;
-    pub const GLOWSTONE: u16 = 343;
-    pub const NETHER_PORTAL: u16 = 344;
-    pub const CARVED_PUMPKIN: u16 = 345;
-    pub const JACK_O_LANTERN: u16 = 346;
-    pub const CAKE: u16 = 347;
-    pub const REPEATER: u16 = 348;
-    pub const WHITE_STAINED_GLASS: u16 = 349;
-    pub const ORANGE_STAINED_GLASS: u16 = 350;
-    pub const MAGENTA_STAINED_GLASS: u16 = 351;
-    pub const LIGHT_BLUE_STAINED_GLASS: u16 = 352;
-    pub const YELLOW_STAINED_GLASS: u16 = 353;
-    pub const LIME_STAINED_GLASS: u16 = 354;
-    pub const PINK_STAINED_GLASS: u16 = 355;
-    pub const GRAY_STAINED_GLASS: u16 = 356;
-    pub const LIGHT_GRAY_STAINED_GLASS: u16 = 357;
-    pub const CYAN_STAINED_GLASS: u16 = 358;
-    pub const PURPLE_STAINED_GLASS: u16 = 359;
-    pub const BLUE_STAINED_GLASS: u16 = 360;
-    pub const BROWN_STAINED_GLASS: u16 = 361;
-    pub const GREEN_STAINED_GLASS: u16 = 362;
-    pub const RED_STAINED_GLASS: u16 = 363;
-    pub const BLACK_STAINED_GLASS: u16 = 364;
-    pub const OAK_TRAPDOOR: u16 = 365;
-    pub const SPRUCE_TRAPDOOR: u16 = 366;
-    pub const BIRCH_TRAPDOOR: u16 = 367;
-    pub const JUNGLE_TRAPDOOR: u16 = 368;
-    pub const ACACIA_TRAPDOOR: u16 = 369;
-    pub const CHERRY_TRAPDOOR: u16 = 370;
-    pub const DARK_OAK_TRAPDOOR: u16 = 371;
-    pub const PALE_OAK_TRAPDOOR: u16 = 372;
-    pub const MANGROVE_TRAPDOOR: u16 = 373;
-    pub const POPLAR_TRAPDOOR: u16 = 374;
-    pub const BAMBOO_TRAPDOOR: u16 = 375;
-    pub const STONE_BRICKS: u16 = 376;
-    pub const MOSSY_STONE_BRICKS: u16 = 377;
-    pub const CRACKED_STONE_BRICKS: u16 = 378;
-    pub const CHISELED_STONE_BRICKS: u16 = 379;
-    pub const PACKED_MUD: u16 = 380;
-    pub const MUD_BRICKS: u16 = 381;
-    pub const INFESTED_STONE: u16 = 382;
-    pub const INFESTED_COBBLESTONE: u16 = 383;
-    pub const INFESTED_STONE_BRICKS: u16 = 384;
-    pub const INFESTED_MOSSY_STONE_BRICKS: u16 = 385;
-    pub const INFESTED_CRACKED_STONE_BRICKS: u16 = 386;
-    pub const INFESTED_CHISELED_STONE_BRICKS: u16 = 387;
-    pub const BROWN_MUSHROOM_BLOCK: u16 = 388;
-    pub const RED_MUSHROOM_BLOCK: u16 = 389;
-    pub const MUSHROOM_STEM: u16 = 390;
-    pub const IRON_BARS: u16 = 391;
-    pub const COPPER_BARS: u16 = 392;
-    pub const EXPOSED_COPPER_BARS: u16 = 393;
-    pub const WEATHERED_COPPER_BARS: u16 = 394;
-    pub const OXIDIZED_COPPER_BARS: u16 = 395;
-    pub const WAXED_COPPER_BARS: u16 = 396;
-    pub const WAXED_EXPOSED_COPPER_BARS: u16 = 397;
-    pub const WAXED_WEATHERED_COPPER_BARS: u16 = 398;
-    pub const WAXED_OXIDIZED_COPPER_BARS: u16 = 399;
-    pub const IRON_CHAIN: u16 = 400;
-    pub const COPPER_CHAIN: u16 = 401;
-    pub const EXPOSED_COPPER_CHAIN: u16 = 402;
-    pub const WEATHERED_COPPER_CHAIN: u16 = 403;
-    pub const OXIDIZED_COPPER_CHAIN: u16 = 404;
-    pub const WAXED_COPPER_CHAIN: u16 = 405;
-    pub const WAXED_EXPOSED_COPPER_CHAIN: u16 = 406;
-    pub const WAXED_WEATHERED_COPPER_CHAIN: u16 = 407;
-    pub const WAXED_OXIDIZED_COPPER_CHAIN: u16 = 408;
-    pub const GLASS_PANE: u16 = 409;
-    pub const PUMPKIN: u16 = 410;
-    pub const MELON: u16 = 411;
-    pub const ATTACHED_PUMPKIN_STEM: u16 = 412;
-    pub const ATTACHED_MELON_STEM: u16 = 413;
-    pub const PUMPKIN_STEM: u16 = 414;
-    pub const MELON_STEM: u16 = 415;
-    pub const VINE: u16 = 416;
-    pub const GLOW_LICHEN: u16 = 417;
-    pub const RESIN_CLUMP: u16 = 418;
-    pub const OAK_FENCE_GATE: u16 = 419;
-    pub const BRICK_STAIRS: u16 = 420;
-    pub const STONE_BRICK_STAIRS: u16 = 421;
-    pub const MUD_BRICK_STAIRS: u16 = 422;
-    pub const MYCELIUM: u16 = 423;
-    pub const LILY_PAD: u16 = 424;
-    pub const RESIN_BLOCK: u16 = 425;
-    pub const RESIN_BRICKS: u16 = 426;
-    pub const RESIN_BRICK_STAIRS: u16 = 427;
-    pub const RESIN_BRICK_SLAB: u16 = 428;
-    pub const RESIN_BRICK_WALL: u16 = 429;
-    pub const CHISELED_RESIN_BRICKS: u16 = 430;
-    pub const NETHER_BRICKS: u16 = 431;
-    pub const NETHER_BRICK_FENCE: u16 = 432;
-    pub const NETHER_BRICK_STAIRS: u16 = 433;
-    pub const NETHER_WART: u16 = 434;
-    pub const ENCHANTING_TABLE: u16 = 435;
-    pub const BREWING_STAND: u16 = 436;
-    pub const CAULDRON: u16 = 437;
-    pub const WATER_CAULDRON: u16 = 438;
-    pub const LAVA_CAULDRON: u16 = 439;
-    pub const POWDER_SNOW_CAULDRON: u16 = 440;
-    pub const END_PORTAL: u16 = 441;
-    pub const END_PORTAL_FRAME: u16 = 442;
-    pub const END_STONE: u16 = 443;
-    pub const DRAGON_EGG: u16 = 444;
-    pub const REDSTONE_LAMP: u16 = 445;
-    pub const COCOA: u16 = 446;
-    pub const SHELF_MUSHROOM: u16 = 447;
-    pub const SANDSTONE_STAIRS: u16 = 448;
-    pub const EMERALD_ORE: u16 = 449;
-    pub const DEEPSLATE_EMERALD_ORE: u16 = 450;
-    pub const ENDER_CHEST: u16 = 451;
-    pub const TRIPWIRE_HOOK: u16 = 452;
-    pub const TRIPWIRE: u16 = 453;
-    pub const EMERALD_BLOCK: u16 = 454;
-    pub const SPRUCE_STAIRS: u16 = 455;
-    pub const BIRCH_STAIRS: u16 = 456;
-    pub const JUNGLE_STAIRS: u16 = 457;
-    pub const COMMAND_BLOCK: u16 = 458;
-    pub const BEACON: u16 = 459;
-    pub const COBBLESTONE_WALL: u16 = 460;
-    pub const MOSSY_COBBLESTONE_WALL: u16 = 461;
-    pub const FLOWER_POT: u16 = 462;
-    pub const POTTED_TORCHFLOWER: u16 = 463;
-    pub const POTTED_OAK_SAPLING: u16 = 464;
-    pub const POTTED_SPRUCE_SAPLING: u16 = 465;
-    pub const POTTED_BIRCH_SAPLING: u16 = 466;
-    pub const POTTED_JUNGLE_SAPLING: u16 = 467;
-    pub const POTTED_ACACIA_SAPLING: u16 = 468;
-    pub const POTTED_CHERRY_SAPLING: u16 = 469;
-    pub const POTTED_DARK_OAK_SAPLING: u16 = 470;
-    pub const POTTED_PALE_OAK_SAPLING: u16 = 471;
-    pub const POTTED_POPLAR_SAPLING: u16 = 472;
-    pub const POTTED_MANGROVE_PROPAGULE: u16 = 473;
-    pub const POTTED_FERN: u16 = 474;
-    pub const POTTED_DANDELION: u16 = 475;
-    pub const POTTED_GOLDEN_DANDELION: u16 = 476;
-    pub const POTTED_POPPY: u16 = 477;
-    pub const POTTED_BLUE_ORCHID: u16 = 478;
-    pub const POTTED_ALLIUM: u16 = 479;
-    pub const POTTED_AZURE_BLUET: u16 = 480;
-    pub const POTTED_RED_TULIP: u16 = 481;
-    pub const POTTED_ORANGE_TULIP: u16 = 482;
-    pub const POTTED_WHITE_TULIP: u16 = 483;
-    pub const POTTED_PINK_TULIP: u16 = 484;
-    pub const POTTED_OXEYE_DAISY: u16 = 485;
-    pub const POTTED_CORNFLOWER: u16 = 486;
-    pub const POTTED_LILY_OF_THE_VALLEY: u16 = 487;
-    pub const POTTED_WITHER_ROSE: u16 = 488;
-    pub const POTTED_RED_MUSHROOM: u16 = 489;
-    pub const POTTED_BROWN_MUSHROOM: u16 = 490;
-    pub const POTTED_DEAD_BUSH: u16 = 491;
-    pub const POTTED_CACTUS: u16 = 492;
-    pub const CARROTS: u16 = 493;
-    pub const POTATOES: u16 = 494;
-    pub const OAK_BUTTON: u16 = 495;
-    pub const SPRUCE_BUTTON: u16 = 496;
-    pub const BIRCH_BUTTON: u16 = 497;
-    pub const JUNGLE_BUTTON: u16 = 498;
-    pub const ACACIA_BUTTON: u16 = 499;
-    pub const CHERRY_BUTTON: u16 = 500;
-    pub const DARK_OAK_BUTTON: u16 = 501;
-    pub const PALE_OAK_BUTTON: u16 = 502;
-    pub const MANGROVE_BUTTON: u16 = 503;
-    pub const POPLAR_BUTTON: u16 = 504;
-    pub const BAMBOO_BUTTON: u16 = 505;
-    pub const SKELETON_SKULL: u16 = 506;
-    pub const SKELETON_WALL_SKULL: u16 = 507;
-    pub const WITHER_SKELETON_SKULL: u16 = 508;
-    pub const WITHER_SKELETON_WALL_SKULL: u16 = 509;
-    pub const ZOMBIE_HEAD: u16 = 510;
-    pub const ZOMBIE_WALL_HEAD: u16 = 511;
-    pub const PLAYER_HEAD: u16 = 512;
-    pub const PLAYER_WALL_HEAD: u16 = 513;
-    pub const CREEPER_HEAD: u16 = 514;
-    pub const CREEPER_WALL_HEAD: u16 = 515;
-    pub const DRAGON_HEAD: u16 = 516;
-    pub const DRAGON_WALL_HEAD: u16 = 517;
-    pub const PIGLIN_HEAD: u16 = 518;
-    pub const PIGLIN_WALL_HEAD: u16 = 519;
-    pub const ANVIL: u16 = 520;
-    pub const CHIPPED_ANVIL: u16 = 521;
-    pub const DAMAGED_ANVIL: u16 = 522;
-    pub const TRAPPED_CHEST: u16 = 523;
-    pub const LIGHT_WEIGHTED_PRESSURE_PLATE: u16 = 524;
-    pub const HEAVY_WEIGHTED_PRESSURE_PLATE: u16 = 525;
-    pub const COMPARATOR: u16 = 526;
-    pub const DAYLIGHT_DETECTOR: u16 = 527;
-    pub const REDSTONE_BLOCK: u16 = 528;
-    pub const NETHER_QUARTZ_ORE: u16 = 529;
-    pub const HOPPER: u16 = 530;
-    pub const QUARTZ_BLOCK: u16 = 531;
-    pub const CHISELED_QUARTZ_BLOCK: u16 = 532;
-    pub const QUARTZ_PILLAR: u16 = 533;
-    pub const QUARTZ_STAIRS: u16 = 534;
-    pub const ACTIVATOR_RAIL: u16 = 535;
-    pub const DROPPER: u16 = 536;
-    pub const WHITE_TERRACOTTA: u16 = 537;
-    pub const ORANGE_TERRACOTTA: u16 = 538;
-    pub const MAGENTA_TERRACOTTA: u16 = 539;
-    pub const LIGHT_BLUE_TERRACOTTA: u16 = 540;
-    pub const YELLOW_TERRACOTTA: u16 = 541;
-    pub const LIME_TERRACOTTA: u16 = 542;
-    pub const PINK_TERRACOTTA: u16 = 543;
-    pub const GRAY_TERRACOTTA: u16 = 544;
-    pub const LIGHT_GRAY_TERRACOTTA: u16 = 545;
-    pub const CYAN_TERRACOTTA: u16 = 546;
-    pub const PURPLE_TERRACOTTA: u16 = 547;
-    pub const BLUE_TERRACOTTA: u16 = 548;
-    pub const BROWN_TERRACOTTA: u16 = 549;
-    pub const GREEN_TERRACOTTA: u16 = 550;
-    pub const RED_TERRACOTTA: u16 = 551;
-    pub const BLACK_TERRACOTTA: u16 = 552;
-    pub const WHITE_STAINED_GLASS_PANE: u16 = 553;
-    pub const ORANGE_STAINED_GLASS_PANE: u16 = 554;
-    pub const MAGENTA_STAINED_GLASS_PANE: u16 = 555;
-    pub const LIGHT_BLUE_STAINED_GLASS_PANE: u16 = 556;
-    pub const YELLOW_STAINED_GLASS_PANE: u16 = 557;
-    pub const LIME_STAINED_GLASS_PANE: u16 = 558;
-    pub const PINK_STAINED_GLASS_PANE: u16 = 559;
-    pub const GRAY_STAINED_GLASS_PANE: u16 = 560;
-    pub const LIGHT_GRAY_STAINED_GLASS_PANE: u16 = 561;
-    pub const CYAN_STAINED_GLASS_PANE: u16 = 562;
-    pub const PURPLE_STAINED_GLASS_PANE: u16 = 563;
-    pub const BLUE_STAINED_GLASS_PANE: u16 = 564;
-    pub const BROWN_STAINED_GLASS_PANE: u16 = 565;
-    pub const GREEN_STAINED_GLASS_PANE: u16 = 566;
-    pub const RED_STAINED_GLASS_PANE: u16 = 567;
-    pub const BLACK_STAINED_GLASS_PANE: u16 = 568;
-    pub const ACACIA_STAIRS: u16 = 569;
-    pub const CHERRY_STAIRS: u16 = 570;
-    pub const DARK_OAK_STAIRS: u16 = 571;
-    pub const PALE_OAK_STAIRS: u16 = 572;
-    pub const MANGROVE_STAIRS: u16 = 573;
-    pub const POPLAR_STAIRS: u16 = 574;
-    pub const BAMBOO_STAIRS: u16 = 575;
-    pub const BAMBOO_MOSAIC_STAIRS: u16 = 576;
-    pub const SLIME_BLOCK: u16 = 577;
-    pub const BARRIER: u16 = 578;
-    pub const LIGHT: u16 = 579;
-    pub const IRON_TRAPDOOR: u16 = 580;
-    pub const PRISMARINE: u16 = 581;
-    pub const PRISMARINE_BRICKS: u16 = 582;
-    pub const DARK_PRISMARINE: u16 = 583;
-    pub const PRISMARINE_STAIRS: u16 = 584;
-    pub const PRISMARINE_BRICK_STAIRS: u16 = 585;
-    pub const DARK_PRISMARINE_STAIRS: u16 = 586;
-    pub const PRISMARINE_SLAB: u16 = 587;
-    pub const PRISMARINE_BRICK_SLAB: u16 = 588;
-    pub const DARK_PRISMARINE_SLAB: u16 = 589;
-    pub const SEA_LANTERN: u16 = 590;
-    pub const HAY_BLOCK: u16 = 591;
-    pub const WHITE_CARPET: u16 = 592;
-    pub const ORANGE_CARPET: u16 = 593;
-    pub const MAGENTA_CARPET: u16 = 594;
-    pub const LIGHT_BLUE_CARPET: u16 = 595;
-    pub const YELLOW_CARPET: u16 = 596;
-    pub const LIME_CARPET: u16 = 597;
-    pub const PINK_CARPET: u16 = 598;
-    pub const GRAY_CARPET: u16 = 599;
-    pub const LIGHT_GRAY_CARPET: u16 = 600;
-    pub const CYAN_CARPET: u16 = 601;
-    pub const PURPLE_CARPET: u16 = 602;
-    pub const BLUE_CARPET: u16 = 603;
-    pub const BROWN_CARPET: u16 = 604;
-    pub const GREEN_CARPET: u16 = 605;
-    pub const RED_CARPET: u16 = 606;
-    pub const BLACK_CARPET: u16 = 607;
-    pub const TERRACOTTA: u16 = 608;
-    pub const COAL_BLOCK: u16 = 609;
-    pub const PACKED_ICE: u16 = 610;
-    pub const SUNFLOWER: u16 = 611;
-    pub const LILAC: u16 = 612;
-    pub const ROSE_BUSH: u16 = 613;
-    pub const PEONY: u16 = 614;
-    pub const TALL_GRASS: u16 = 615;
-    pub const LARGE_FERN: u16 = 616;
-    pub const WHITE_BANNER: u16 = 617;
-    pub const ORANGE_BANNER: u16 = 618;
-    pub const MAGENTA_BANNER: u16 = 619;
-    pub const LIGHT_BLUE_BANNER: u16 = 620;
-    pub const YELLOW_BANNER: u16 = 621;
-    pub const LIME_BANNER: u16 = 622;
-    pub const PINK_BANNER: u16 = 623;
-    pub const GRAY_BANNER: u16 = 624;
-    pub const LIGHT_GRAY_BANNER: u16 = 625;
-    pub const CYAN_BANNER: u16 = 626;
-    pub const PURPLE_BANNER: u16 = 627;
-    pub const BLUE_BANNER: u16 = 628;
-    pub const BROWN_BANNER: u16 = 629;
-    pub const GREEN_BANNER: u16 = 630;
-    pub const RED_BANNER: u16 = 631;
-    pub const BLACK_BANNER: u16 = 632;
-    pub const WHITE_WALL_BANNER: u16 = 633;
-    pub const ORANGE_WALL_BANNER: u16 = 634;
-    pub const MAGENTA_WALL_BANNER: u16 = 635;
-    pub const LIGHT_BLUE_WALL_BANNER: u16 = 636;
-    pub const YELLOW_WALL_BANNER: u16 = 637;
-    pub const LIME_WALL_BANNER: u16 = 638;
-    pub const PINK_WALL_BANNER: u16 = 639;
-    pub const GRAY_WALL_BANNER: u16 = 640;
-    pub const LIGHT_GRAY_WALL_BANNER: u16 = 641;
-    pub const CYAN_WALL_BANNER: u16 = 642;
-    pub const PURPLE_WALL_BANNER: u16 = 643;
-    pub const BLUE_WALL_BANNER: u16 = 644;
-    pub const BROWN_WALL_BANNER: u16 = 645;
-    pub const GREEN_WALL_BANNER: u16 = 646;
-    pub const RED_WALL_BANNER: u16 = 647;
-    pub const BLACK_WALL_BANNER: u16 = 648;
-    pub const RED_SANDSTONE: u16 = 649;
-    pub const CHISELED_RED_SANDSTONE: u16 = 650;
-    pub const CUT_RED_SANDSTONE: u16 = 651;
-    pub const RED_SANDSTONE_STAIRS: u16 = 652;
-    pub const OAK_SLAB: u16 = 653;
-    pub const SPRUCE_SLAB: u16 = 654;
-    pub const BIRCH_SLAB: u16 = 655;
-    pub const JUNGLE_SLAB: u16 = 656;
-    pub const ACACIA_SLAB: u16 = 657;
-    pub const CHERRY_SLAB: u16 = 658;
-    pub const DARK_OAK_SLAB: u16 = 659;
-    pub const PALE_OAK_SLAB: u16 = 660;
-    pub const MANGROVE_SLAB: u16 = 661;
-    pub const POPLAR_SLAB: u16 = 662;
-    pub const BAMBOO_SLAB: u16 = 663;
-    pub const BAMBOO_MOSAIC_SLAB: u16 = 664;
-    pub const STONE_SLAB: u16 = 665;
-    pub const SANDSTONE_SLAB: u16 = 666;
-    pub const CUT_SANDSTONE_SLAB: u16 = 667;
-    pub const PETRIFIED_OAK_SLAB: u16 = 668;
-    pub const COBBLESTONE_SLAB: u16 = 669;
-    pub const BRICK_SLAB: u16 = 670;
-    pub const STONE_BRICK_SLAB: u16 = 671;
-    pub const MUD_BRICK_SLAB: u16 = 672;
-    pub const NETHER_BRICK_SLAB: u16 = 673;
-    pub const QUARTZ_SLAB: u16 = 674;
-    pub const RED_SANDSTONE_SLAB: u16 = 675;
-    pub const CUT_RED_SANDSTONE_SLAB: u16 = 676;
-    pub const SMOOTH_STONE: u16 = 677;
-    pub const SMOOTH_STONE_SLAB: u16 = 678;
-    pub const SMOOTH_SANDSTONE: u16 = 679;
-    pub const SMOOTH_QUARTZ: u16 = 680;
-    pub const SMOOTH_RED_SANDSTONE: u16 = 681;
-    pub const SPRUCE_FENCE_GATE: u16 = 682;
-    pub const BIRCH_FENCE_GATE: u16 = 683;
-    pub const JUNGLE_FENCE_GATE: u16 = 684;
-    pub const ACACIA_FENCE_GATE: u16 = 685;
-    pub const CHERRY_FENCE_GATE: u16 = 686;
-    pub const DARK_OAK_FENCE_GATE: u16 = 687;
-    pub const PALE_OAK_FENCE_GATE: u16 = 688;
-    pub const MANGROVE_FENCE_GATE: u16 = 689;
-    pub const POPLAR_FENCE_GATE: u16 = 690;
-    pub const BAMBOO_FENCE_GATE: u16 = 691;
-    pub const SPRUCE_FENCE: u16 = 692;
-    pub const BIRCH_FENCE: u16 = 693;
-    pub const JUNGLE_FENCE: u16 = 694;
-    pub const ACACIA_FENCE: u16 = 695;
-    pub const CHERRY_FENCE: u16 = 696;
-    pub const DARK_OAK_FENCE: u16 = 697;
-    pub const PALE_OAK_FENCE: u16 = 698;
-    pub const MANGROVE_FENCE: u16 = 699;
-    pub const POPLAR_FENCE: u16 = 700;
-    pub const BAMBOO_FENCE: u16 = 701;
-    pub const SPRUCE_DOOR: u16 = 702;
-    pub const BIRCH_DOOR: u16 = 703;
-    pub const JUNGLE_DOOR: u16 = 704;
-    pub const ACACIA_DOOR: u16 = 705;
-    pub const CHERRY_DOOR: u16 = 706;
-    pub const DARK_OAK_DOOR: u16 = 707;
-    pub const PALE_OAK_DOOR: u16 = 708;
-    pub const MANGROVE_DOOR: u16 = 709;
-    pub const POPLAR_DOOR: u16 = 710;
-    pub const BAMBOO_DOOR: u16 = 711;
-    pub const END_ROD: u16 = 712;
-    pub const CHORUS_PLANT: u16 = 713;
-    pub const CHORUS_FLOWER: u16 = 714;
-    pub const PURPUR_BLOCK: u16 = 715;
-    pub const PURPUR_SLAB: u16 = 716;
-    pub const PURPUR_PILLAR: u16 = 717;
-    pub const PURPUR_STAIRS: u16 = 718;
-    pub const END_STONE_BRICKS: u16 = 719;
-    pub const TORCHFLOWER_CROP: u16 = 720;
-    pub const PITCHER_CROP: u16 = 721;
-    pub const PITCHER_PLANT: u16 = 722;
-    pub const BEETROOTS: u16 = 723;
-    pub const DIRT_PATH: u16 = 724;
-    pub const END_GATEWAY: u16 = 725;
-    pub const REPEATING_COMMAND_BLOCK: u16 = 726;
-    pub const CHAIN_COMMAND_BLOCK: u16 = 727;
-    pub const FROSTED_ICE: u16 = 728;
-    pub const MAGMA_BLOCK: u16 = 729;
-    pub const NETHER_WART_BLOCK: u16 = 730;
-    pub const RED_NETHER_BRICKS: u16 = 731;
-    pub const BONE_BLOCK: u16 = 732;
-    pub const STRUCTURE_VOID: u16 = 733;
-    pub const OBSERVER: u16 = 734;
-    pub const SHULKER_BOX: u16 = 735;
-    pub const WHITE_SHULKER_BOX: u16 = 736;
-    pub const ORANGE_SHULKER_BOX: u16 = 737;
-    pub const MAGENTA_SHULKER_BOX: u16 = 738;
-    pub const LIGHT_BLUE_SHULKER_BOX: u16 = 739;
-    pub const YELLOW_SHULKER_BOX: u16 = 740;
-    pub const LIME_SHULKER_BOX: u16 = 741;
-    pub const PINK_SHULKER_BOX: u16 = 742;
-    pub const GRAY_SHULKER_BOX: u16 = 743;
-    pub const LIGHT_GRAY_SHULKER_BOX: u16 = 744;
-    pub const CYAN_SHULKER_BOX: u16 = 745;
-    pub const PURPLE_SHULKER_BOX: u16 = 746;
-    pub const BLUE_SHULKER_BOX: u16 = 747;
-    pub const BROWN_SHULKER_BOX: u16 = 748;
-    pub const GREEN_SHULKER_BOX: u16 = 749;
-    pub const RED_SHULKER_BOX: u16 = 750;
-    pub const BLACK_SHULKER_BOX: u16 = 751;
-    pub const WHITE_GLAZED_TERRACOTTA: u16 = 752;
-    pub const ORANGE_GLAZED_TERRACOTTA: u16 = 753;
-    pub const MAGENTA_GLAZED_TERRACOTTA: u16 = 754;
-    pub const LIGHT_BLUE_GLAZED_TERRACOTTA: u16 = 755;
-    pub const YELLOW_GLAZED_TERRACOTTA: u16 = 756;
-    pub const LIME_GLAZED_TERRACOTTA: u16 = 757;
-    pub const PINK_GLAZED_TERRACOTTA: u16 = 758;
-    pub const GRAY_GLAZED_TERRACOTTA: u16 = 759;
-    pub const LIGHT_GRAY_GLAZED_TERRACOTTA: u16 = 760;
-    pub const CYAN_GLAZED_TERRACOTTA: u16 = 761;
-    pub const PURPLE_GLAZED_TERRACOTTA: u16 = 762;
-    pub const BLUE_GLAZED_TERRACOTTA: u16 = 763;
-    pub const BROWN_GLAZED_TERRACOTTA: u16 = 764;
-    pub const GREEN_GLAZED_TERRACOTTA: u16 = 765;
-    pub const RED_GLAZED_TERRACOTTA: u16 = 766;
-    pub const BLACK_GLAZED_TERRACOTTA: u16 = 767;
-    pub const WHITE_CONCRETE: u16 = 768;
-    pub const ORANGE_CONCRETE: u16 = 769;
-    pub const MAGENTA_CONCRETE: u16 = 770;
-    pub const LIGHT_BLUE_CONCRETE: u16 = 771;
-    pub const YELLOW_CONCRETE: u16 = 772;
-    pub const LIME_CONCRETE: u16 = 773;
-    pub const PINK_CONCRETE: u16 = 774;
-    pub const GRAY_CONCRETE: u16 = 775;
-    pub const LIGHT_GRAY_CONCRETE: u16 = 776;
-    pub const CYAN_CONCRETE: u16 = 777;
-    pub const PURPLE_CONCRETE: u16 = 778;
-    pub const BLUE_CONCRETE: u16 = 779;
-    pub const BROWN_CONCRETE: u16 = 780;
-    pub const GREEN_CONCRETE: u16 = 781;
-    pub const RED_CONCRETE: u16 = 782;
-    pub const BLACK_CONCRETE: u16 = 783;
-    pub const WHITE_CONCRETE_STAIRS: u16 = 784;
-    pub const ORANGE_CONCRETE_STAIRS: u16 = 785;
-    pub const MAGENTA_CONCRETE_STAIRS: u16 = 786;
-    pub const LIGHT_BLUE_CONCRETE_STAIRS: u16 = 787;
-    pub const YELLOW_CONCRETE_STAIRS: u16 = 788;
-    pub const LIME_CONCRETE_STAIRS: u16 = 789;
-    pub const PINK_CONCRETE_STAIRS: u16 = 790;
-    pub const GRAY_CONCRETE_STAIRS: u16 = 791;
-    pub const LIGHT_GRAY_CONCRETE_STAIRS: u16 = 792;
-    pub const CYAN_CONCRETE_STAIRS: u16 = 793;
-    pub const PURPLE_CONCRETE_STAIRS: u16 = 794;
-    pub const BLUE_CONCRETE_STAIRS: u16 = 795;
-    pub const BROWN_CONCRETE_STAIRS: u16 = 796;
-    pub const GREEN_CONCRETE_STAIRS: u16 = 797;
-    pub const RED_CONCRETE_STAIRS: u16 = 798;
-    pub const BLACK_CONCRETE_STAIRS: u16 = 799;
-    pub const WHITE_CONCRETE_SLAB: u16 = 800;
-    pub const ORANGE_CONCRETE_SLAB: u16 = 801;
-    pub const MAGENTA_CONCRETE_SLAB: u16 = 802;
-    pub const LIGHT_BLUE_CONCRETE_SLAB: u16 = 803;
-    pub const YELLOW_CONCRETE_SLAB: u16 = 804;
-    pub const LIME_CONCRETE_SLAB: u16 = 805;
-    pub const PINK_CONCRETE_SLAB: u16 = 806;
-    pub const GRAY_CONCRETE_SLAB: u16 = 807;
-    pub const LIGHT_GRAY_CONCRETE_SLAB: u16 = 808;
-    pub const CYAN_CONCRETE_SLAB: u16 = 809;
-    pub const PURPLE_CONCRETE_SLAB: u16 = 810;
-    pub const BLUE_CONCRETE_SLAB: u16 = 811;
-    pub const BROWN_CONCRETE_SLAB: u16 = 812;
-    pub const GREEN_CONCRETE_SLAB: u16 = 813;
-    pub const RED_CONCRETE_SLAB: u16 = 814;
-    pub const BLACK_CONCRETE_SLAB: u16 = 815;
-    pub const WHITE_CONCRETE_POWDER: u16 = 816;
-    pub const ORANGE_CONCRETE_POWDER: u16 = 817;
-    pub const MAGENTA_CONCRETE_POWDER: u16 = 818;
-    pub const LIGHT_BLUE_CONCRETE_POWDER: u16 = 819;
-    pub const YELLOW_CONCRETE_POWDER: u16 = 820;
-    pub const LIME_CONCRETE_POWDER: u16 = 821;
-    pub const PINK_CONCRETE_POWDER: u16 = 822;
-    pub const GRAY_CONCRETE_POWDER: u16 = 823;
-    pub const LIGHT_GRAY_CONCRETE_POWDER: u16 = 824;
-    pub const CYAN_CONCRETE_POWDER: u16 = 825;
-    pub const PURPLE_CONCRETE_POWDER: u16 = 826;
-    pub const BLUE_CONCRETE_POWDER: u16 = 827;
-    pub const BROWN_CONCRETE_POWDER: u16 = 828;
-    pub const GREEN_CONCRETE_POWDER: u16 = 829;
-    pub const RED_CONCRETE_POWDER: u16 = 830;
-    pub const BLACK_CONCRETE_POWDER: u16 = 831;
-    pub const KELP: u16 = 832;
-    pub const KELP_PLANT: u16 = 833;
-    pub const DRIED_KELP_BLOCK: u16 = 834;
-    pub const TURTLE_EGG: u16 = 835;
-    pub const SNIFFER_EGG: u16 = 836;
-    pub const DRIED_GHAST: u16 = 837;
-    pub const DEAD_TUBE_CORAL_BLOCK: u16 = 838;
-    pub const DEAD_BRAIN_CORAL_BLOCK: u16 = 839;
-    pub const DEAD_BUBBLE_CORAL_BLOCK: u16 = 840;
-    pub const DEAD_FIRE_CORAL_BLOCK: u16 = 841;
-    pub const DEAD_HORN_CORAL_BLOCK: u16 = 842;
-    pub const TUBE_CORAL_BLOCK: u16 = 843;
-    pub const BRAIN_CORAL_BLOCK: u16 = 844;
-    pub const BUBBLE_CORAL_BLOCK: u16 = 845;
-    pub const FIRE_CORAL_BLOCK: u16 = 846;
-    pub const HORN_CORAL_BLOCK: u16 = 847;
-    pub const DEAD_TUBE_CORAL: u16 = 848;
-    pub const DEAD_BRAIN_CORAL: u16 = 849;
-    pub const DEAD_BUBBLE_CORAL: u16 = 850;
-    pub const DEAD_FIRE_CORAL: u16 = 851;
-    pub const DEAD_HORN_CORAL: u16 = 852;
-    pub const TUBE_CORAL: u16 = 853;
-    pub const BRAIN_CORAL: u16 = 854;
-    pub const BUBBLE_CORAL: u16 = 855;
-    pub const FIRE_CORAL: u16 = 856;
-    pub const HORN_CORAL: u16 = 857;
-    pub const DEAD_TUBE_CORAL_FAN: u16 = 858;
-    pub const DEAD_BRAIN_CORAL_FAN: u16 = 859;
-    pub const DEAD_BUBBLE_CORAL_FAN: u16 = 860;
-    pub const DEAD_FIRE_CORAL_FAN: u16 = 861;
-    pub const DEAD_HORN_CORAL_FAN: u16 = 862;
-    pub const TUBE_CORAL_FAN: u16 = 863;
-    pub const BRAIN_CORAL_FAN: u16 = 864;
-    pub const BUBBLE_CORAL_FAN: u16 = 865;
-    pub const FIRE_CORAL_FAN: u16 = 866;
-    pub const HORN_CORAL_FAN: u16 = 867;
-    pub const DEAD_TUBE_CORAL_WALL_FAN: u16 = 868;
-    pub const DEAD_BRAIN_CORAL_WALL_FAN: u16 = 869;
-    pub const DEAD_BUBBLE_CORAL_WALL_FAN: u16 = 870;
-    pub const DEAD_FIRE_CORAL_WALL_FAN: u16 = 871;
-    pub const DEAD_HORN_CORAL_WALL_FAN: u16 = 872;
-    pub const TUBE_CORAL_WALL_FAN: u16 = 873;
-    pub const BRAIN_CORAL_WALL_FAN: u16 = 874;
-    pub const BUBBLE_CORAL_WALL_FAN: u16 = 875;
-    pub const FIRE_CORAL_WALL_FAN: u16 = 876;
-    pub const HORN_CORAL_WALL_FAN: u16 = 877;
-    pub const SEA_PICKLE: u16 = 878;
-    pub const BLUE_ICE: u16 = 879;
-    pub const CONDUIT: u16 = 880;
-    pub const BAMBOO_SAPLING: u16 = 881;
-    pub const BAMBOO: u16 = 882;
-    pub const POTTED_BAMBOO: u16 = 883;
-    pub const VOID_AIR: u16 = 884;
-    pub const CAVE_AIR: u16 = 885;
-    pub const BUBBLE_COLUMN: u16 = 886;
-    pub const POLISHED_GRANITE_STAIRS: u16 = 887;
-    pub const SMOOTH_RED_SANDSTONE_STAIRS: u16 = 888;
-    pub const MOSSY_STONE_BRICK_STAIRS: u16 = 889;
-    pub const POLISHED_DIORITE_STAIRS: u16 = 890;
-    pub const MOSSY_COBBLESTONE_STAIRS: u16 = 891;
-    pub const END_STONE_BRICK_STAIRS: u16 = 892;
-    pub const STONE_STAIRS: u16 = 893;
-    pub const SMOOTH_SANDSTONE_STAIRS: u16 = 894;
-    pub const SMOOTH_QUARTZ_STAIRS: u16 = 895;
-    pub const GRANITE_STAIRS: u16 = 896;
-    pub const ANDESITE_STAIRS: u16 = 897;
-    pub const RED_NETHER_BRICK_STAIRS: u16 = 898;
-    pub const POLISHED_ANDESITE_STAIRS: u16 = 899;
-    pub const DIORITE_STAIRS: u16 = 900;
-    pub const POLISHED_GRANITE_SLAB: u16 = 901;
-    pub const SMOOTH_RED_SANDSTONE_SLAB: u16 = 902;
-    pub const MOSSY_STONE_BRICK_SLAB: u16 = 903;
-    pub const POLISHED_DIORITE_SLAB: u16 = 904;
-    pub const MOSSY_COBBLESTONE_SLAB: u16 = 905;
-    pub const END_STONE_BRICK_SLAB: u16 = 906;
-    pub const SMOOTH_SANDSTONE_SLAB: u16 = 907;
-    pub const SMOOTH_QUARTZ_SLAB: u16 = 908;
-    pub const GRANITE_SLAB: u16 = 909;
-    pub const ANDESITE_SLAB: u16 = 910;
-    pub const RED_NETHER_BRICK_SLAB: u16 = 911;
-    pub const POLISHED_ANDESITE_SLAB: u16 = 912;
-    pub const DIORITE_SLAB: u16 = 913;
-    pub const BRICK_WALL: u16 = 914;
-    pub const PRISMARINE_WALL: u16 = 915;
-    pub const RED_SANDSTONE_WALL: u16 = 916;
-    pub const MOSSY_STONE_BRICK_WALL: u16 = 917;
-    pub const GRANITE_WALL: u16 = 918;
-    pub const STONE_BRICK_WALL: u16 = 919;
-    pub const MUD_BRICK_WALL: u16 = 920;
-    pub const NETHER_BRICK_WALL: u16 = 921;
-    pub const ANDESITE_WALL: u16 = 922;
-    pub const RED_NETHER_BRICK_WALL: u16 = 923;
-    pub const SANDSTONE_WALL: u16 = 924;
-    pub const END_STONE_BRICK_WALL: u16 = 925;
-    pub const DIORITE_WALL: u16 = 926;
-    pub const SCAFFOLDING: u16 = 927;
-    pub const LOOM: u16 = 928;
-    pub const BARREL: u16 = 929;
-    pub const SMOKER: u16 = 930;
-    pub const BLAST_FURNACE: u16 = 931;
-    pub const CARTOGRAPHY_TABLE: u16 = 932;
-    pub const FLETCHING_TABLE: u16 = 933;
-    pub const GRINDSTONE: u16 = 934;
-    pub const LECTERN: u16 = 935;
-    pub const SMITHING_TABLE: u16 = 936;
-    pub const STONECUTTER: u16 = 937;
-    pub const BELL: u16 = 938;
-    pub const LANTERN: u16 = 939;
-    pub const SOUL_LANTERN: u16 = 940;
-    pub const COPPER_LANTERN: u16 = 941;
-    pub const EXPOSED_COPPER_LANTERN: u16 = 942;
-    pub const WEATHERED_COPPER_LANTERN: u16 = 943;
-    pub const OXIDIZED_COPPER_LANTERN: u16 = 944;
-    pub const WAXED_COPPER_LANTERN: u16 = 945;
-    pub const WAXED_EXPOSED_COPPER_LANTERN: u16 = 946;
-    pub const WAXED_WEATHERED_COPPER_LANTERN: u16 = 947;
-    pub const WAXED_OXIDIZED_COPPER_LANTERN: u16 = 948;
-    pub const CAMPFIRE: u16 = 949;
-    pub const SOUL_CAMPFIRE: u16 = 950;
-    pub const SWEET_BERRY_BUSH: u16 = 951;
-    pub const WARPED_STEM: u16 = 952;
-    pub const STRIPPED_WARPED_STEM: u16 = 953;
-    pub const WARPED_HYPHAE: u16 = 954;
-    pub const STRIPPED_WARPED_HYPHAE: u16 = 955;
-    pub const WARPED_NYLIUM: u16 = 956;
-    pub const WARPED_FUNGUS: u16 = 957;
-    pub const WARPED_WART_BLOCK: u16 = 958;
-    pub const WARPED_ROOTS: u16 = 959;
-    pub const NETHER_SPROUTS: u16 = 960;
-    pub const CRIMSON_STEM: u16 = 961;
-    pub const STRIPPED_CRIMSON_STEM: u16 = 962;
-    pub const CRIMSON_HYPHAE: u16 = 963;
-    pub const STRIPPED_CRIMSON_HYPHAE: u16 = 964;
-    pub const CRIMSON_NYLIUM: u16 = 965;
-    pub const CRIMSON_FUNGUS: u16 = 966;
-    pub const SHROOMLIGHT: u16 = 967;
-    pub const WEEPING_VINES: u16 = 968;
-    pub const WEEPING_VINES_PLANT: u16 = 969;
-    pub const TWISTING_VINES: u16 = 970;
-    pub const TWISTING_VINES_PLANT: u16 = 971;
-    pub const CRIMSON_ROOTS: u16 = 972;
-    pub const CRIMSON_PLANKS: u16 = 973;
-    pub const WARPED_PLANKS: u16 = 974;
-    pub const CRIMSON_SLAB: u16 = 975;
-    pub const WARPED_SLAB: u16 = 976;
-    pub const CRIMSON_PRESSURE_PLATE: u16 = 977;
-    pub const WARPED_PRESSURE_PLATE: u16 = 978;
-    pub const CRIMSON_FENCE: u16 = 979;
-    pub const WARPED_FENCE: u16 = 980;
-    pub const CRIMSON_TRAPDOOR: u16 = 981;
-    pub const WARPED_TRAPDOOR: u16 = 982;
-    pub const CRIMSON_FENCE_GATE: u16 = 983;
-    pub const WARPED_FENCE_GATE: u16 = 984;
-    pub const CRIMSON_STAIRS: u16 = 985;
-    pub const WARPED_STAIRS: u16 = 986;
-    pub const CRIMSON_BUTTON: u16 = 987;
-    pub const WARPED_BUTTON: u16 = 988;
-    pub const CRIMSON_DOOR: u16 = 989;
-    pub const WARPED_DOOR: u16 = 990;
-    pub const CRIMSON_SIGN: u16 = 991;
-    pub const WARPED_SIGN: u16 = 992;
-    pub const CRIMSON_WALL_SIGN: u16 = 993;
-    pub const WARPED_WALL_SIGN: u16 = 994;
-    pub const STRUCTURE_BLOCK: u16 = 995;
-    pub const JIGSAW: u16 = 996;
-    pub const TEST_BLOCK: u16 = 997;
-    pub const TEST_INSTANCE_BLOCK: u16 = 998;
-    pub const COMPOSTER: u16 = 999;
-    pub const TARGET: u16 = 1000;
-    pub const BEE_NEST: u16 = 1001;
-    pub const BEEHIVE: u16 = 1002;
-    pub const HONEY_BLOCK: u16 = 1003;
-    pub const HONEYCOMB_BLOCK: u16 = 1004;
-    pub const NETHERITE_BLOCK: u16 = 1005;
-    pub const ANCIENT_DEBRIS: u16 = 1006;
-    pub const CRYING_OBSIDIAN: u16 = 1007;
-    pub const RESPAWN_ANCHOR: u16 = 1008;
-    pub const POTTED_CRIMSON_FUNGUS: u16 = 1009;
-    pub const POTTED_WARPED_FUNGUS: u16 = 1010;
-    pub const POTTED_CRIMSON_ROOTS: u16 = 1011;
-    pub const POTTED_WARPED_ROOTS: u16 = 1012;
-    pub const LODESTONE: u16 = 1013;
-    pub const BLACKSTONE: u16 = 1014;
-    pub const BLACKSTONE_STAIRS: u16 = 1015;
-    pub const BLACKSTONE_WALL: u16 = 1016;
-    pub const BLACKSTONE_SLAB: u16 = 1017;
-    pub const POLISHED_BLACKSTONE: u16 = 1018;
-    pub const POLISHED_BLACKSTONE_BRICKS: u16 = 1019;
-    pub const CRACKED_POLISHED_BLACKSTONE_BRICKS: u16 = 1020;
-    pub const CHISELED_POLISHED_BLACKSTONE: u16 = 1021;
-    pub const POLISHED_BLACKSTONE_BRICK_SLAB: u16 = 1022;
-    pub const POLISHED_BLACKSTONE_BRICK_STAIRS: u16 = 1023;
-    pub const POLISHED_BLACKSTONE_BRICK_WALL: u16 = 1024;
-    pub const GILDED_BLACKSTONE: u16 = 1025;
-    pub const POLISHED_BLACKSTONE_STAIRS: u16 = 1026;
-    pub const POLISHED_BLACKSTONE_SLAB: u16 = 1027;
-    pub const POLISHED_BLACKSTONE_PRESSURE_PLATE: u16 = 1028;
-    pub const POLISHED_BLACKSTONE_BUTTON: u16 = 1029;
-    pub const POLISHED_BLACKSTONE_WALL: u16 = 1030;
-    pub const CHISELED_NETHER_BRICKS: u16 = 1031;
-    pub const CRACKED_NETHER_BRICKS: u16 = 1032;
-    pub const QUARTZ_BRICKS: u16 = 1033;
-    pub const CANDLE: u16 = 1034;
-    pub const WHITE_CANDLE: u16 = 1035;
-    pub const ORANGE_CANDLE: u16 = 1036;
-    pub const MAGENTA_CANDLE: u16 = 1037;
-    pub const LIGHT_BLUE_CANDLE: u16 = 1038;
-    pub const YELLOW_CANDLE: u16 = 1039;
-    pub const LIME_CANDLE: u16 = 1040;
-    pub const PINK_CANDLE: u16 = 1041;
-    pub const GRAY_CANDLE: u16 = 1042;
-    pub const LIGHT_GRAY_CANDLE: u16 = 1043;
-    pub const CYAN_CANDLE: u16 = 1044;
-    pub const PURPLE_CANDLE: u16 = 1045;
-    pub const BLUE_CANDLE: u16 = 1046;
-    pub const BROWN_CANDLE: u16 = 1047;
-    pub const GREEN_CANDLE: u16 = 1048;
-    pub const RED_CANDLE: u16 = 1049;
-    pub const BLACK_CANDLE: u16 = 1050;
-    pub const CANDLE_CAKE: u16 = 1051;
-    pub const WHITE_CANDLE_CAKE: u16 = 1052;
-    pub const ORANGE_CANDLE_CAKE: u16 = 1053;
-    pub const MAGENTA_CANDLE_CAKE: u16 = 1054;
-    pub const LIGHT_BLUE_CANDLE_CAKE: u16 = 1055;
-    pub const YELLOW_CANDLE_CAKE: u16 = 1056;
-    pub const LIME_CANDLE_CAKE: u16 = 1057;
-    pub const PINK_CANDLE_CAKE: u16 = 1058;
-    pub const GRAY_CANDLE_CAKE: u16 = 1059;
-    pub const LIGHT_GRAY_CANDLE_CAKE: u16 = 1060;
-    pub const CYAN_CANDLE_CAKE: u16 = 1061;
-    pub const PURPLE_CANDLE_CAKE: u16 = 1062;
-    pub const BLUE_CANDLE_CAKE: u16 = 1063;
-    pub const BROWN_CANDLE_CAKE: u16 = 1064;
-    pub const GREEN_CANDLE_CAKE: u16 = 1065;
-    pub const RED_CANDLE_CAKE: u16 = 1066;
-    pub const BLACK_CANDLE_CAKE: u16 = 1067;
-    pub const AMETHYST_BLOCK: u16 = 1068;
-    pub const BUDDING_AMETHYST: u16 = 1069;
-    pub const AMETHYST_CLUSTER: u16 = 1070;
-    pub const LARGE_AMETHYST_BUD: u16 = 1071;
-    pub const MEDIUM_AMETHYST_BUD: u16 = 1072;
-    pub const SMALL_AMETHYST_BUD: u16 = 1073;
-    pub const TUFF: u16 = 1074;
-    pub const TUFF_SLAB: u16 = 1075;
-    pub const TUFF_STAIRS: u16 = 1076;
-    pub const TUFF_WALL: u16 = 1077;
-    pub const POLISHED_TUFF: u16 = 1078;
-    pub const POLISHED_TUFF_SLAB: u16 = 1079;
-    pub const POLISHED_TUFF_STAIRS: u16 = 1080;
-    pub const POLISHED_TUFF_WALL: u16 = 1081;
-    pub const CHISELED_TUFF: u16 = 1082;
-    pub const TUFF_BRICKS: u16 = 1083;
-    pub const TUFF_BRICK_SLAB: u16 = 1084;
-    pub const TUFF_BRICK_STAIRS: u16 = 1085;
-    pub const TUFF_BRICK_WALL: u16 = 1086;
-    pub const CHISELED_TUFF_BRICKS: u16 = 1087;
-    pub const SULFUR: u16 = 1088;
-    pub const POTENT_SULFUR: u16 = 1089;
-    pub const SULFUR_SLAB: u16 = 1090;
-    pub const SULFUR_STAIRS: u16 = 1091;
-    pub const SULFUR_WALL: u16 = 1092;
-    pub const POLISHED_SULFUR: u16 = 1093;
-    pub const POLISHED_SULFUR_SLAB: u16 = 1094;
-    pub const POLISHED_SULFUR_STAIRS: u16 = 1095;
-    pub const POLISHED_SULFUR_WALL: u16 = 1096;
-    pub const SULFUR_BRICKS: u16 = 1097;
-    pub const SULFUR_BRICK_SLAB: u16 = 1098;
-    pub const SULFUR_BRICK_STAIRS: u16 = 1099;
-    pub const SULFUR_BRICK_WALL: u16 = 1100;
-    pub const CHISELED_SULFUR: u16 = 1101;
-    pub const CINNABAR: u16 = 1102;
-    pub const CINNABAR_SLAB: u16 = 1103;
-    pub const CINNABAR_STAIRS: u16 = 1104;
-    pub const CINNABAR_WALL: u16 = 1105;
-    pub const POLISHED_CINNABAR: u16 = 1106;
-    pub const POLISHED_CINNABAR_SLAB: u16 = 1107;
-    pub const POLISHED_CINNABAR_STAIRS: u16 = 1108;
-    pub const POLISHED_CINNABAR_WALL: u16 = 1109;
-    pub const CINNABAR_BRICKS: u16 = 1110;
-    pub const CINNABAR_BRICK_SLAB: u16 = 1111;
-    pub const CINNABAR_BRICK_STAIRS: u16 = 1112;
-    pub const CINNABAR_BRICK_WALL: u16 = 1113;
-    pub const CHISELED_CINNABAR: u16 = 1114;
-    pub const CALCITE: u16 = 1115;
-    pub const TINTED_GLASS: u16 = 1116;
-    pub const POWDER_SNOW: u16 = 1117;
-    pub const SCULK_SENSOR: u16 = 1118;
-    pub const CALIBRATED_SCULK_SENSOR: u16 = 1119;
-    pub const SCULK: u16 = 1120;
-    pub const SCULK_VEIN: u16 = 1121;
-    pub const SCULK_CATALYST: u16 = 1122;
-    pub const SCULK_SHRIEKER: u16 = 1123;
-    pub const COPPER_BLOCK: u16 = 1124;
-    pub const EXPOSED_COPPER: u16 = 1125;
-    pub const WEATHERED_COPPER: u16 = 1126;
-    pub const OXIDIZED_COPPER: u16 = 1127;
-    pub const WAXED_COPPER_BLOCK: u16 = 1128;
-    pub const WAXED_EXPOSED_COPPER: u16 = 1129;
-    pub const WAXED_WEATHERED_COPPER: u16 = 1130;
-    pub const WAXED_OXIDIZED_COPPER: u16 = 1131;
-    pub const COPPER_ORE: u16 = 1132;
-    pub const DEEPSLATE_COPPER_ORE: u16 = 1133;
-    pub const CUT_COPPER: u16 = 1134;
-    pub const EXPOSED_CUT_COPPER: u16 = 1135;
-    pub const WEATHERED_CUT_COPPER: u16 = 1136;
-    pub const OXIDIZED_CUT_COPPER: u16 = 1137;
-    pub const WAXED_CUT_COPPER: u16 = 1138;
-    pub const WAXED_EXPOSED_CUT_COPPER: u16 = 1139;
-    pub const WAXED_WEATHERED_CUT_COPPER: u16 = 1140;
-    pub const WAXED_OXIDIZED_CUT_COPPER: u16 = 1141;
-    pub const CHISELED_COPPER: u16 = 1142;
-    pub const EXPOSED_CHISELED_COPPER: u16 = 1143;
-    pub const WEATHERED_CHISELED_COPPER: u16 = 1144;
-    pub const OXIDIZED_CHISELED_COPPER: u16 = 1145;
-    pub const WAXED_CHISELED_COPPER: u16 = 1146;
-    pub const WAXED_EXPOSED_CHISELED_COPPER: u16 = 1147;
-    pub const WAXED_WEATHERED_CHISELED_COPPER: u16 = 1148;
-    pub const WAXED_OXIDIZED_CHISELED_COPPER: u16 = 1149;
-    pub const CUT_COPPER_STAIRS: u16 = 1150;
-    pub const EXPOSED_CUT_COPPER_STAIRS: u16 = 1151;
-    pub const WEATHERED_CUT_COPPER_STAIRS: u16 = 1152;
-    pub const OXIDIZED_CUT_COPPER_STAIRS: u16 = 1153;
-    pub const WAXED_CUT_COPPER_STAIRS: u16 = 1154;
-    pub const WAXED_EXPOSED_CUT_COPPER_STAIRS: u16 = 1155;
-    pub const WAXED_WEATHERED_CUT_COPPER_STAIRS: u16 = 1156;
-    pub const WAXED_OXIDIZED_CUT_COPPER_STAIRS: u16 = 1157;
-    pub const CUT_COPPER_SLAB: u16 = 1158;
-    pub const EXPOSED_CUT_COPPER_SLAB: u16 = 1159;
-    pub const WEATHERED_CUT_COPPER_SLAB: u16 = 1160;
-    pub const OXIDIZED_CUT_COPPER_SLAB: u16 = 1161;
-    pub const WAXED_CUT_COPPER_SLAB: u16 = 1162;
-    pub const WAXED_EXPOSED_CUT_COPPER_SLAB: u16 = 1163;
-    pub const WAXED_WEATHERED_CUT_COPPER_SLAB: u16 = 1164;
-    pub const WAXED_OXIDIZED_CUT_COPPER_SLAB: u16 = 1165;
-    pub const COPPER_DOOR: u16 = 1166;
-    pub const EXPOSED_COPPER_DOOR: u16 = 1167;
-    pub const WEATHERED_COPPER_DOOR: u16 = 1168;
-    pub const OXIDIZED_COPPER_DOOR: u16 = 1169;
-    pub const WAXED_COPPER_DOOR: u16 = 1170;
-    pub const WAXED_EXPOSED_COPPER_DOOR: u16 = 1171;
-    pub const WAXED_WEATHERED_COPPER_DOOR: u16 = 1172;
-    pub const WAXED_OXIDIZED_COPPER_DOOR: u16 = 1173;
-    pub const COPPER_TRAPDOOR: u16 = 1174;
-    pub const EXPOSED_COPPER_TRAPDOOR: u16 = 1175;
-    pub const WEATHERED_COPPER_TRAPDOOR: u16 = 1176;
-    pub const OXIDIZED_COPPER_TRAPDOOR: u16 = 1177;
-    pub const WAXED_COPPER_TRAPDOOR: u16 = 1178;
-    pub const WAXED_EXPOSED_COPPER_TRAPDOOR: u16 = 1179;
-    pub const WAXED_WEATHERED_COPPER_TRAPDOOR: u16 = 1180;
-    pub const WAXED_OXIDIZED_COPPER_TRAPDOOR: u16 = 1181;
-    pub const COPPER_GRATE: u16 = 1182;
-    pub const EXPOSED_COPPER_GRATE: u16 = 1183;
-    pub const WEATHERED_COPPER_GRATE: u16 = 1184;
-    pub const OXIDIZED_COPPER_GRATE: u16 = 1185;
-    pub const WAXED_COPPER_GRATE: u16 = 1186;
-    pub const WAXED_EXPOSED_COPPER_GRATE: u16 = 1187;
-    pub const WAXED_WEATHERED_COPPER_GRATE: u16 = 1188;
-    pub const WAXED_OXIDIZED_COPPER_GRATE: u16 = 1189;
-    pub const COPPER_BULB: u16 = 1190;
-    pub const EXPOSED_COPPER_BULB: u16 = 1191;
-    pub const WEATHERED_COPPER_BULB: u16 = 1192;
-    pub const OXIDIZED_COPPER_BULB: u16 = 1193;
-    pub const WAXED_COPPER_BULB: u16 = 1194;
-    pub const WAXED_EXPOSED_COPPER_BULB: u16 = 1195;
-    pub const WAXED_WEATHERED_COPPER_BULB: u16 = 1196;
-    pub const WAXED_OXIDIZED_COPPER_BULB: u16 = 1197;
-    pub const COPPER_CHEST: u16 = 1198;
-    pub const EXPOSED_COPPER_CHEST: u16 = 1199;
-    pub const WEATHERED_COPPER_CHEST: u16 = 1200;
-    pub const OXIDIZED_COPPER_CHEST: u16 = 1201;
-    pub const WAXED_COPPER_CHEST: u16 = 1202;
-    pub const WAXED_EXPOSED_COPPER_CHEST: u16 = 1203;
-    pub const WAXED_WEATHERED_COPPER_CHEST: u16 = 1204;
-    pub const WAXED_OXIDIZED_COPPER_CHEST: u16 = 1205;
-    pub const COPPER_GOLEM_STATUE: u16 = 1206;
-    pub const EXPOSED_COPPER_GOLEM_STATUE: u16 = 1207;
-    pub const WEATHERED_COPPER_GOLEM_STATUE: u16 = 1208;
-    pub const OXIDIZED_COPPER_GOLEM_STATUE: u16 = 1209;
-    pub const WAXED_COPPER_GOLEM_STATUE: u16 = 1210;
-    pub const WAXED_EXPOSED_COPPER_GOLEM_STATUE: u16 = 1211;
-    pub const WAXED_WEATHERED_COPPER_GOLEM_STATUE: u16 = 1212;
-    pub const WAXED_OXIDIZED_COPPER_GOLEM_STATUE: u16 = 1213;
-    pub const LIGHTNING_ROD: u16 = 1214;
-    pub const EXPOSED_LIGHTNING_ROD: u16 = 1215;
-    pub const WEATHERED_LIGHTNING_ROD: u16 = 1216;
-    pub const OXIDIZED_LIGHTNING_ROD: u16 = 1217;
-    pub const WAXED_LIGHTNING_ROD: u16 = 1218;
-    pub const WAXED_EXPOSED_LIGHTNING_ROD: u16 = 1219;
-    pub const WAXED_WEATHERED_LIGHTNING_ROD: u16 = 1220;
-    pub const WAXED_OXIDIZED_LIGHTNING_ROD: u16 = 1221;
-    pub const DRIPSTONE_BLOCK: u16 = 1222;
-    pub const POINTED_DRIPSTONE: u16 = 1223;
-    pub const SULFUR_SPIKE: u16 = 1224;
-    pub const CAVE_VINES: u16 = 1225;
-    pub const CAVE_VINES_PLANT: u16 = 1226;
-    pub const SPORE_BLOSSOM: u16 = 1227;
-    pub const AZALEA: u16 = 1228;
-    pub const FLOWERING_AZALEA: u16 = 1229;
-    pub const MOSS_CARPET: u16 = 1230;
-    pub const PINK_PETALS: u16 = 1231;
-    pub const WILDFLOWERS: u16 = 1232;
-    pub const LEAF_LITTER: u16 = 1233;
-    pub const MOSS_BLOCK: u16 = 1234;
-    pub const BIG_DRIPLEAF: u16 = 1235;
-    pub const BIG_DRIPLEAF_STEM: u16 = 1236;
-    pub const SMALL_DRIPLEAF: u16 = 1237;
-    pub const HANGING_ROOTS: u16 = 1238;
-    pub const ROOTED_DIRT: u16 = 1239;
-    pub const MUD: u16 = 1240;
-    pub const DEEPSLATE: u16 = 1241;
-    pub const COBBLED_DEEPSLATE: u16 = 1242;
-    pub const COBBLED_DEEPSLATE_STAIRS: u16 = 1243;
-    pub const COBBLED_DEEPSLATE_SLAB: u16 = 1244;
-    pub const COBBLED_DEEPSLATE_WALL: u16 = 1245;
-    pub const POLISHED_DEEPSLATE: u16 = 1246;
-    pub const POLISHED_DEEPSLATE_STAIRS: u16 = 1247;
-    pub const POLISHED_DEEPSLATE_SLAB: u16 = 1248;
-    pub const POLISHED_DEEPSLATE_WALL: u16 = 1249;
-    pub const DEEPSLATE_TILES: u16 = 1250;
-    pub const DEEPSLATE_TILE_STAIRS: u16 = 1251;
-    pub const DEEPSLATE_TILE_SLAB: u16 = 1252;
-    pub const DEEPSLATE_TILE_WALL: u16 = 1253;
-    pub const DEEPSLATE_BRICKS: u16 = 1254;
-    pub const DEEPSLATE_BRICK_STAIRS: u16 = 1255;
-    pub const DEEPSLATE_BRICK_SLAB: u16 = 1256;
-    pub const DEEPSLATE_BRICK_WALL: u16 = 1257;
-    pub const CHISELED_DEEPSLATE: u16 = 1258;
-    pub const CRACKED_DEEPSLATE_BRICKS: u16 = 1259;
-    pub const CRACKED_DEEPSLATE_TILES: u16 = 1260;
-    pub const INFESTED_DEEPSLATE: u16 = 1261;
-    pub const SMOOTH_BASALT: u16 = 1262;
-    pub const RAW_IRON_BLOCK: u16 = 1263;
-    pub const RAW_COPPER_BLOCK: u16 = 1264;
-    pub const RAW_GOLD_BLOCK: u16 = 1265;
-    pub const POTTED_AZALEA_BUSH: u16 = 1266;
-    pub const POTTED_FLOWERING_AZALEA_BUSH: u16 = 1267;
-    pub const OCHRE_FROGLIGHT: u16 = 1268;
-    pub const VERDANT_FROGLIGHT: u16 = 1269;
-    pub const PEARLESCENT_FROGLIGHT: u16 = 1270;
-    pub const FROGSPAWN: u16 = 1271;
-    pub const REINFORCED_DEEPSLATE: u16 = 1272;
-    pub const DECORATED_POT: u16 = 1273;
-    pub const CRAFTER: u16 = 1274;
-    pub const TRIAL_SPAWNER: u16 = 1275;
-    pub const VAULT: u16 = 1276;
-    pub const HEAVY_CORE: u16 = 1277;
-    pub const PALE_MOSS_BLOCK: u16 = 1278;
-    pub const PALE_MOSS_CARPET: u16 = 1279;
-    pub const PALE_HANGING_MOSS: u16 = 1280;
-    pub const OPEN_EYEBLOSSOM: u16 = 1281;
-    pub const CLOSED_EYEBLOSSOM: u16 = 1282;
-    pub const POTTED_OPEN_EYEBLOSSOM: u16 = 1283;
-    pub const POTTED_CLOSED_EYEBLOSSOM: u16 = 1284;
-    pub const FIREFLY_BUSH: u16 = 1285;
+    pub const SNOW_BRICKS: u16 = 328;
+    pub const SNOW_BRICK_SLAB: u16 = 329;
+    pub const SNOW_BRICK_STAIRS: u16 = 330;
+    pub const SNOW_BRICK_WALL: u16 = 331;
+    pub const CACTUS: u16 = 332;
+    pub const CACTUS_FLOWER: u16 = 333;
+    pub const CLAY: u16 = 334;
+    pub const SUGAR_CANE: u16 = 335;
+    pub const JUKEBOX: u16 = 336;
+    pub const OAK_FENCE: u16 = 337;
+    pub const NETHERRACK: u16 = 338;
+    pub const SOUL_SAND: u16 = 339;
+    pub const SOUL_SOIL: u16 = 340;
+    pub const BASALT: u16 = 341;
+    pub const POLISHED_BASALT: u16 = 342;
+    pub const SOUL_TORCH: u16 = 343;
+    pub const SOUL_WALL_TORCH: u16 = 344;
+    pub const COPPER_TORCH: u16 = 345;
+    pub const COPPER_WALL_TORCH: u16 = 346;
+    pub const GLOWSTONE: u16 = 347;
+    pub const NETHER_PORTAL: u16 = 348;
+    pub const CARVED_PUMPKIN: u16 = 349;
+    pub const JACK_O_LANTERN: u16 = 350;
+    pub const CAKE: u16 = 351;
+    pub const REPEATER: u16 = 352;
+    pub const WHITE_STAINED_GLASS: u16 = 353;
+    pub const ORANGE_STAINED_GLASS: u16 = 354;
+    pub const MAGENTA_STAINED_GLASS: u16 = 355;
+    pub const LIGHT_BLUE_STAINED_GLASS: u16 = 356;
+    pub const YELLOW_STAINED_GLASS: u16 = 357;
+    pub const LIME_STAINED_GLASS: u16 = 358;
+    pub const PINK_STAINED_GLASS: u16 = 359;
+    pub const GRAY_STAINED_GLASS: u16 = 360;
+    pub const LIGHT_GRAY_STAINED_GLASS: u16 = 361;
+    pub const CYAN_STAINED_GLASS: u16 = 362;
+    pub const PURPLE_STAINED_GLASS: u16 = 363;
+    pub const BLUE_STAINED_GLASS: u16 = 364;
+    pub const BROWN_STAINED_GLASS: u16 = 365;
+    pub const GREEN_STAINED_GLASS: u16 = 366;
+    pub const RED_STAINED_GLASS: u16 = 367;
+    pub const BLACK_STAINED_GLASS: u16 = 368;
+    pub const OAK_TRAPDOOR: u16 = 369;
+    pub const SPRUCE_TRAPDOOR: u16 = 370;
+    pub const BIRCH_TRAPDOOR: u16 = 371;
+    pub const JUNGLE_TRAPDOOR: u16 = 372;
+    pub const ACACIA_TRAPDOOR: u16 = 373;
+    pub const CHERRY_TRAPDOOR: u16 = 374;
+    pub const DARK_OAK_TRAPDOOR: u16 = 375;
+    pub const PALE_OAK_TRAPDOOR: u16 = 376;
+    pub const MANGROVE_TRAPDOOR: u16 = 377;
+    pub const POPLAR_TRAPDOOR: u16 = 378;
+    pub const BAMBOO_TRAPDOOR: u16 = 379;
+    pub const STONE_BRICKS: u16 = 380;
+    pub const MOSSY_STONE_BRICKS: u16 = 381;
+    pub const CRACKED_STONE_BRICKS: u16 = 382;
+    pub const CHISELED_STONE_BRICKS: u16 = 383;
+    pub const PACKED_MUD: u16 = 384;
+    pub const MUD_BRICKS: u16 = 385;
+    pub const INFESTED_STONE: u16 = 386;
+    pub const INFESTED_COBBLESTONE: u16 = 387;
+    pub const INFESTED_STONE_BRICKS: u16 = 388;
+    pub const INFESTED_MOSSY_STONE_BRICKS: u16 = 389;
+    pub const INFESTED_CRACKED_STONE_BRICKS: u16 = 390;
+    pub const INFESTED_CHISELED_STONE_BRICKS: u16 = 391;
+    pub const BROWN_MUSHROOM_BLOCK: u16 = 392;
+    pub const RED_MUSHROOM_BLOCK: u16 = 393;
+    pub const MUSHROOM_STEM: u16 = 394;
+    pub const IRON_BARS: u16 = 395;
+    pub const COPPER_BARS: u16 = 396;
+    pub const EXPOSED_COPPER_BARS: u16 = 397;
+    pub const WEATHERED_COPPER_BARS: u16 = 398;
+    pub const OXIDIZED_COPPER_BARS: u16 = 399;
+    pub const WAXED_COPPER_BARS: u16 = 400;
+    pub const WAXED_EXPOSED_COPPER_BARS: u16 = 401;
+    pub const WAXED_WEATHERED_COPPER_BARS: u16 = 402;
+    pub const WAXED_OXIDIZED_COPPER_BARS: u16 = 403;
+    pub const IRON_CHAIN: u16 = 404;
+    pub const COPPER_CHAIN: u16 = 405;
+    pub const EXPOSED_COPPER_CHAIN: u16 = 406;
+    pub const WEATHERED_COPPER_CHAIN: u16 = 407;
+    pub const OXIDIZED_COPPER_CHAIN: u16 = 408;
+    pub const WAXED_COPPER_CHAIN: u16 = 409;
+    pub const WAXED_EXPOSED_COPPER_CHAIN: u16 = 410;
+    pub const WAXED_WEATHERED_COPPER_CHAIN: u16 = 411;
+    pub const WAXED_OXIDIZED_COPPER_CHAIN: u16 = 412;
+    pub const GLASS_PANE: u16 = 413;
+    pub const PUMPKIN: u16 = 414;
+    pub const MELON: u16 = 415;
+    pub const ATTACHED_PUMPKIN_STEM: u16 = 416;
+    pub const ATTACHED_MELON_STEM: u16 = 417;
+    pub const PUMPKIN_STEM: u16 = 418;
+    pub const MELON_STEM: u16 = 419;
+    pub const VINE: u16 = 420;
+    pub const GLOW_LICHEN: u16 = 421;
+    pub const RESIN_CLUMP: u16 = 422;
+    pub const OAK_FENCE_GATE: u16 = 423;
+    pub const BRICK_STAIRS: u16 = 424;
+    pub const STONE_BRICK_STAIRS: u16 = 425;
+    pub const MUD_BRICK_STAIRS: u16 = 426;
+    pub const MYCELIUM: u16 = 427;
+    pub const LILY_PAD: u16 = 428;
+    pub const RESIN_BLOCK: u16 = 429;
+    pub const RESIN_BRICKS: u16 = 430;
+    pub const RESIN_BRICK_STAIRS: u16 = 431;
+    pub const RESIN_BRICK_SLAB: u16 = 432;
+    pub const RESIN_BRICK_WALL: u16 = 433;
+    pub const CHISELED_RESIN_BRICKS: u16 = 434;
+    pub const NETHER_BRICKS: u16 = 435;
+    pub const NETHER_BRICK_FENCE: u16 = 436;
+    pub const NETHER_BRICK_STAIRS: u16 = 437;
+    pub const NETHER_WART: u16 = 438;
+    pub const ENCHANTING_TABLE: u16 = 439;
+    pub const BREWING_STAND: u16 = 440;
+    pub const CAULDRON: u16 = 441;
+    pub const WATER_CAULDRON: u16 = 442;
+    pub const LAVA_CAULDRON: u16 = 443;
+    pub const POWDER_SNOW_CAULDRON: u16 = 444;
+    pub const END_PORTAL: u16 = 445;
+    pub const END_PORTAL_FRAME: u16 = 446;
+    pub const END_STONE: u16 = 447;
+    pub const DRAGON_EGG: u16 = 448;
+    pub const REDSTONE_LAMP: u16 = 449;
+    pub const COCOA: u16 = 450;
+    pub const SHELF_MUSHROOM: u16 = 451;
+    pub const SANDSTONE_STAIRS: u16 = 452;
+    pub const EMERALD_ORE: u16 = 453;
+    pub const DEEPSLATE_EMERALD_ORE: u16 = 454;
+    pub const ENDER_CHEST: u16 = 455;
+    pub const TRIPWIRE_HOOK: u16 = 456;
+    pub const TRIPWIRE: u16 = 457;
+    pub const EMERALD_BLOCK: u16 = 458;
+    pub const SPRUCE_STAIRS: u16 = 459;
+    pub const BIRCH_STAIRS: u16 = 460;
+    pub const JUNGLE_STAIRS: u16 = 461;
+    pub const COMMAND_BLOCK: u16 = 462;
+    pub const BEACON: u16 = 463;
+    pub const COBBLESTONE_WALL: u16 = 464;
+    pub const MOSSY_COBBLESTONE_WALL: u16 = 465;
+    pub const FLOWER_POT: u16 = 466;
+    pub const POTTED_TORCHFLOWER: u16 = 467;
+    pub const POTTED_OAK_SAPLING: u16 = 468;
+    pub const POTTED_SPRUCE_SAPLING: u16 = 469;
+    pub const POTTED_BIRCH_SAPLING: u16 = 470;
+    pub const POTTED_JUNGLE_SAPLING: u16 = 471;
+    pub const POTTED_ACACIA_SAPLING: u16 = 472;
+    pub const POTTED_CHERRY_SAPLING: u16 = 473;
+    pub const POTTED_DARK_OAK_SAPLING: u16 = 474;
+    pub const POTTED_PALE_OAK_SAPLING: u16 = 475;
+    pub const POTTED_POPLAR_SAPLING: u16 = 476;
+    pub const POTTED_MANGROVE_PROPAGULE: u16 = 477;
+    pub const POTTED_FERN: u16 = 478;
+    pub const POTTED_DANDELION: u16 = 479;
+    pub const POTTED_GOLDEN_DANDELION: u16 = 480;
+    pub const POTTED_POPPY: u16 = 481;
+    pub const POTTED_BLUE_ORCHID: u16 = 482;
+    pub const POTTED_ALLIUM: u16 = 483;
+    pub const POTTED_AZURE_BLUET: u16 = 484;
+    pub const POTTED_RED_TULIP: u16 = 485;
+    pub const POTTED_ORANGE_TULIP: u16 = 486;
+    pub const POTTED_WHITE_TULIP: u16 = 487;
+    pub const POTTED_PINK_TULIP: u16 = 488;
+    pub const POTTED_OXEYE_DAISY: u16 = 489;
+    pub const POTTED_CORNFLOWER: u16 = 490;
+    pub const POTTED_LILY_OF_THE_VALLEY: u16 = 491;
+    pub const POTTED_WITHER_ROSE: u16 = 492;
+    pub const POTTED_RED_MUSHROOM: u16 = 493;
+    pub const POTTED_BROWN_MUSHROOM: u16 = 494;
+    pub const POTTED_DEAD_BUSH: u16 = 495;
+    pub const POTTED_CACTUS: u16 = 496;
+    pub const CARROTS: u16 = 497;
+    pub const POTATOES: u16 = 498;
+    pub const OAK_BUTTON: u16 = 499;
+    pub const SPRUCE_BUTTON: u16 = 500;
+    pub const BIRCH_BUTTON: u16 = 501;
+    pub const JUNGLE_BUTTON: u16 = 502;
+    pub const ACACIA_BUTTON: u16 = 503;
+    pub const CHERRY_BUTTON: u16 = 504;
+    pub const DARK_OAK_BUTTON: u16 = 505;
+    pub const PALE_OAK_BUTTON: u16 = 506;
+    pub const MANGROVE_BUTTON: u16 = 507;
+    pub const POPLAR_BUTTON: u16 = 508;
+    pub const BAMBOO_BUTTON: u16 = 509;
+    pub const SKELETON_SKULL: u16 = 510;
+    pub const SKELETON_WALL_SKULL: u16 = 511;
+    pub const WITHER_SKELETON_SKULL: u16 = 512;
+    pub const WITHER_SKELETON_WALL_SKULL: u16 = 513;
+    pub const ZOMBIE_HEAD: u16 = 514;
+    pub const ZOMBIE_WALL_HEAD: u16 = 515;
+    pub const PLAYER_HEAD: u16 = 516;
+    pub const PLAYER_WALL_HEAD: u16 = 517;
+    pub const CREEPER_HEAD: u16 = 518;
+    pub const CREEPER_WALL_HEAD: u16 = 519;
+    pub const DRAGON_HEAD: u16 = 520;
+    pub const DRAGON_WALL_HEAD: u16 = 521;
+    pub const PIGLIN_HEAD: u16 = 522;
+    pub const PIGLIN_WALL_HEAD: u16 = 523;
+    pub const ANVIL: u16 = 524;
+    pub const CHIPPED_ANVIL: u16 = 525;
+    pub const DAMAGED_ANVIL: u16 = 526;
+    pub const TRAPPED_CHEST: u16 = 527;
+    pub const LIGHT_WEIGHTED_PRESSURE_PLATE: u16 = 528;
+    pub const HEAVY_WEIGHTED_PRESSURE_PLATE: u16 = 529;
+    pub const COMPARATOR: u16 = 530;
+    pub const DAYLIGHT_DETECTOR: u16 = 531;
+    pub const REDSTONE_BLOCK: u16 = 532;
+    pub const NETHER_QUARTZ_ORE: u16 = 533;
+    pub const HOPPER: u16 = 534;
+    pub const QUARTZ_BLOCK: u16 = 535;
+    pub const CHISELED_QUARTZ_BLOCK: u16 = 536;
+    pub const QUARTZ_PILLAR: u16 = 537;
+    pub const QUARTZ_STAIRS: u16 = 538;
+    pub const ACTIVATOR_RAIL: u16 = 539;
+    pub const DROPPER: u16 = 540;
+    pub const WHITE_TERRACOTTA: u16 = 541;
+    pub const ORANGE_TERRACOTTA: u16 = 542;
+    pub const MAGENTA_TERRACOTTA: u16 = 543;
+    pub const LIGHT_BLUE_TERRACOTTA: u16 = 544;
+    pub const YELLOW_TERRACOTTA: u16 = 545;
+    pub const LIME_TERRACOTTA: u16 = 546;
+    pub const PINK_TERRACOTTA: u16 = 547;
+    pub const GRAY_TERRACOTTA: u16 = 548;
+    pub const LIGHT_GRAY_TERRACOTTA: u16 = 549;
+    pub const CYAN_TERRACOTTA: u16 = 550;
+    pub const PURPLE_TERRACOTTA: u16 = 551;
+    pub const BLUE_TERRACOTTA: u16 = 552;
+    pub const BROWN_TERRACOTTA: u16 = 553;
+    pub const GREEN_TERRACOTTA: u16 = 554;
+    pub const RED_TERRACOTTA: u16 = 555;
+    pub const BLACK_TERRACOTTA: u16 = 556;
+    pub const WHITE_STAINED_GLASS_PANE: u16 = 557;
+    pub const ORANGE_STAINED_GLASS_PANE: u16 = 558;
+    pub const MAGENTA_STAINED_GLASS_PANE: u16 = 559;
+    pub const LIGHT_BLUE_STAINED_GLASS_PANE: u16 = 560;
+    pub const YELLOW_STAINED_GLASS_PANE: u16 = 561;
+    pub const LIME_STAINED_GLASS_PANE: u16 = 562;
+    pub const PINK_STAINED_GLASS_PANE: u16 = 563;
+    pub const GRAY_STAINED_GLASS_PANE: u16 = 564;
+    pub const LIGHT_GRAY_STAINED_GLASS_PANE: u16 = 565;
+    pub const CYAN_STAINED_GLASS_PANE: u16 = 566;
+    pub const PURPLE_STAINED_GLASS_PANE: u16 = 567;
+    pub const BLUE_STAINED_GLASS_PANE: u16 = 568;
+    pub const BROWN_STAINED_GLASS_PANE: u16 = 569;
+    pub const GREEN_STAINED_GLASS_PANE: u16 = 570;
+    pub const RED_STAINED_GLASS_PANE: u16 = 571;
+    pub const BLACK_STAINED_GLASS_PANE: u16 = 572;
+    pub const ACACIA_STAIRS: u16 = 573;
+    pub const CHERRY_STAIRS: u16 = 574;
+    pub const DARK_OAK_STAIRS: u16 = 575;
+    pub const PALE_OAK_STAIRS: u16 = 576;
+    pub const MANGROVE_STAIRS: u16 = 577;
+    pub const POPLAR_STAIRS: u16 = 578;
+    pub const BAMBOO_STAIRS: u16 = 579;
+    pub const BAMBOO_MOSAIC_STAIRS: u16 = 580;
+    pub const SLIME_BLOCK: u16 = 581;
+    pub const BARRIER: u16 = 582;
+    pub const LIGHT: u16 = 583;
+    pub const IRON_TRAPDOOR: u16 = 584;
+    pub const PRISMARINE: u16 = 585;
+    pub const PRISMARINE_BRICKS: u16 = 586;
+    pub const DARK_PRISMARINE: u16 = 587;
+    pub const PRISMARINE_STAIRS: u16 = 588;
+    pub const PRISMARINE_BRICK_STAIRS: u16 = 589;
+    pub const DARK_PRISMARINE_STAIRS: u16 = 590;
+    pub const PRISMARINE_SLAB: u16 = 591;
+    pub const PRISMARINE_BRICK_SLAB: u16 = 592;
+    pub const DARK_PRISMARINE_SLAB: u16 = 593;
+    pub const SEA_LANTERN: u16 = 594;
+    pub const HAY_BLOCK: u16 = 595;
+    pub const WHITE_CARPET: u16 = 596;
+    pub const ORANGE_CARPET: u16 = 597;
+    pub const MAGENTA_CARPET: u16 = 598;
+    pub const LIGHT_BLUE_CARPET: u16 = 599;
+    pub const YELLOW_CARPET: u16 = 600;
+    pub const LIME_CARPET: u16 = 601;
+    pub const PINK_CARPET: u16 = 602;
+    pub const GRAY_CARPET: u16 = 603;
+    pub const LIGHT_GRAY_CARPET: u16 = 604;
+    pub const CYAN_CARPET: u16 = 605;
+    pub const PURPLE_CARPET: u16 = 606;
+    pub const BLUE_CARPET: u16 = 607;
+    pub const BROWN_CARPET: u16 = 608;
+    pub const GREEN_CARPET: u16 = 609;
+    pub const RED_CARPET: u16 = 610;
+    pub const BLACK_CARPET: u16 = 611;
+    pub const TERRACOTTA: u16 = 612;
+    pub const COAL_BLOCK: u16 = 613;
+    pub const PACKED_ICE: u16 = 614;
+    pub const PACKED_ICE_BRICKS: u16 = 615;
+    pub const PACKED_ICE_BRICK_SLAB: u16 = 616;
+    pub const PACKED_ICE_BRICK_STAIRS: u16 = 617;
+    pub const PACKED_ICE_BRICK_WALL: u16 = 618;
+    pub const CHISELED_PACKED_ICE: u16 = 619;
+    pub const SUNFLOWER: u16 = 620;
+    pub const LILAC: u16 = 621;
+    pub const ROSE_BUSH: u16 = 622;
+    pub const PEONY: u16 = 623;
+    pub const TALL_GRASS: u16 = 624;
+    pub const LARGE_FERN: u16 = 625;
+    pub const WHITE_BANNER: u16 = 626;
+    pub const ORANGE_BANNER: u16 = 627;
+    pub const MAGENTA_BANNER: u16 = 628;
+    pub const LIGHT_BLUE_BANNER: u16 = 629;
+    pub const YELLOW_BANNER: u16 = 630;
+    pub const LIME_BANNER: u16 = 631;
+    pub const PINK_BANNER: u16 = 632;
+    pub const GRAY_BANNER: u16 = 633;
+    pub const LIGHT_GRAY_BANNER: u16 = 634;
+    pub const CYAN_BANNER: u16 = 635;
+    pub const PURPLE_BANNER: u16 = 636;
+    pub const BLUE_BANNER: u16 = 637;
+    pub const BROWN_BANNER: u16 = 638;
+    pub const GREEN_BANNER: u16 = 639;
+    pub const RED_BANNER: u16 = 640;
+    pub const BLACK_BANNER: u16 = 641;
+    pub const WHITE_WALL_BANNER: u16 = 642;
+    pub const ORANGE_WALL_BANNER: u16 = 643;
+    pub const MAGENTA_WALL_BANNER: u16 = 644;
+    pub const LIGHT_BLUE_WALL_BANNER: u16 = 645;
+    pub const YELLOW_WALL_BANNER: u16 = 646;
+    pub const LIME_WALL_BANNER: u16 = 647;
+    pub const PINK_WALL_BANNER: u16 = 648;
+    pub const GRAY_WALL_BANNER: u16 = 649;
+    pub const LIGHT_GRAY_WALL_BANNER: u16 = 650;
+    pub const CYAN_WALL_BANNER: u16 = 651;
+    pub const PURPLE_WALL_BANNER: u16 = 652;
+    pub const BLUE_WALL_BANNER: u16 = 653;
+    pub const BROWN_WALL_BANNER: u16 = 654;
+    pub const GREEN_WALL_BANNER: u16 = 655;
+    pub const RED_WALL_BANNER: u16 = 656;
+    pub const BLACK_WALL_BANNER: u16 = 657;
+    pub const RED_SANDSTONE: u16 = 658;
+    pub const CHISELED_RED_SANDSTONE: u16 = 659;
+    pub const CUT_RED_SANDSTONE: u16 = 660;
+    pub const RED_SANDSTONE_STAIRS: u16 = 661;
+    pub const OAK_SLAB: u16 = 662;
+    pub const SPRUCE_SLAB: u16 = 663;
+    pub const BIRCH_SLAB: u16 = 664;
+    pub const JUNGLE_SLAB: u16 = 665;
+    pub const ACACIA_SLAB: u16 = 666;
+    pub const CHERRY_SLAB: u16 = 667;
+    pub const DARK_OAK_SLAB: u16 = 668;
+    pub const PALE_OAK_SLAB: u16 = 669;
+    pub const MANGROVE_SLAB: u16 = 670;
+    pub const POPLAR_SLAB: u16 = 671;
+    pub const BAMBOO_SLAB: u16 = 672;
+    pub const BAMBOO_MOSAIC_SLAB: u16 = 673;
+    pub const STONE_SLAB: u16 = 674;
+    pub const SANDSTONE_SLAB: u16 = 675;
+    pub const CUT_SANDSTONE_SLAB: u16 = 676;
+    pub const PETRIFIED_OAK_SLAB: u16 = 677;
+    pub const COBBLESTONE_SLAB: u16 = 678;
+    pub const BRICK_SLAB: u16 = 679;
+    pub const STONE_BRICK_SLAB: u16 = 680;
+    pub const MUD_BRICK_SLAB: u16 = 681;
+    pub const NETHER_BRICK_SLAB: u16 = 682;
+    pub const QUARTZ_SLAB: u16 = 683;
+    pub const RED_SANDSTONE_SLAB: u16 = 684;
+    pub const CUT_RED_SANDSTONE_SLAB: u16 = 685;
+    pub const SMOOTH_STONE: u16 = 686;
+    pub const SMOOTH_STONE_SLAB: u16 = 687;
+    pub const SMOOTH_SANDSTONE: u16 = 688;
+    pub const SMOOTH_QUARTZ: u16 = 689;
+    pub const SMOOTH_RED_SANDSTONE: u16 = 690;
+    pub const SPRUCE_FENCE_GATE: u16 = 691;
+    pub const BIRCH_FENCE_GATE: u16 = 692;
+    pub const JUNGLE_FENCE_GATE: u16 = 693;
+    pub const ACACIA_FENCE_GATE: u16 = 694;
+    pub const CHERRY_FENCE_GATE: u16 = 695;
+    pub const DARK_OAK_FENCE_GATE: u16 = 696;
+    pub const PALE_OAK_FENCE_GATE: u16 = 697;
+    pub const MANGROVE_FENCE_GATE: u16 = 698;
+    pub const POPLAR_FENCE_GATE: u16 = 699;
+    pub const BAMBOO_FENCE_GATE: u16 = 700;
+    pub const SPRUCE_FENCE: u16 = 701;
+    pub const BIRCH_FENCE: u16 = 702;
+    pub const JUNGLE_FENCE: u16 = 703;
+    pub const ACACIA_FENCE: u16 = 704;
+    pub const CHERRY_FENCE: u16 = 705;
+    pub const DARK_OAK_FENCE: u16 = 706;
+    pub const PALE_OAK_FENCE: u16 = 707;
+    pub const MANGROVE_FENCE: u16 = 708;
+    pub const POPLAR_FENCE: u16 = 709;
+    pub const BAMBOO_FENCE: u16 = 710;
+    pub const SPRUCE_DOOR: u16 = 711;
+    pub const BIRCH_DOOR: u16 = 712;
+    pub const JUNGLE_DOOR: u16 = 713;
+    pub const ACACIA_DOOR: u16 = 714;
+    pub const CHERRY_DOOR: u16 = 715;
+    pub const DARK_OAK_DOOR: u16 = 716;
+    pub const PALE_OAK_DOOR: u16 = 717;
+    pub const MANGROVE_DOOR: u16 = 718;
+    pub const POPLAR_DOOR: u16 = 719;
+    pub const BAMBOO_DOOR: u16 = 720;
+    pub const END_ROD: u16 = 721;
+    pub const CHORUS_PLANT: u16 = 722;
+    pub const CHORUS_FLOWER: u16 = 723;
+    pub const PURPUR_BLOCK: u16 = 724;
+    pub const PURPUR_SLAB: u16 = 725;
+    pub const PURPUR_PILLAR: u16 = 726;
+    pub const PURPUR_STAIRS: u16 = 727;
+    pub const END_STONE_BRICKS: u16 = 728;
+    pub const TORCHFLOWER_CROP: u16 = 729;
+    pub const PITCHER_CROP: u16 = 730;
+    pub const PITCHER_PLANT: u16 = 731;
+    pub const BEETROOTS: u16 = 732;
+    pub const DIRT_PATH: u16 = 733;
+    pub const END_GATEWAY: u16 = 734;
+    pub const REPEATING_COMMAND_BLOCK: u16 = 735;
+    pub const CHAIN_COMMAND_BLOCK: u16 = 736;
+    pub const FROSTED_ICE: u16 = 737;
+    pub const BRITTLE_ICE: u16 = 738;
+    pub const MAGMA_BLOCK: u16 = 739;
+    pub const NETHER_WART_BLOCK: u16 = 740;
+    pub const RED_NETHER_BRICKS: u16 = 741;
+    pub const BONE_BLOCK: u16 = 742;
+    pub const STRUCTURE_VOID: u16 = 743;
+    pub const OBSERVER: u16 = 744;
+    pub const SHULKER_BOX: u16 = 745;
+    pub const WHITE_SHULKER_BOX: u16 = 746;
+    pub const ORANGE_SHULKER_BOX: u16 = 747;
+    pub const MAGENTA_SHULKER_BOX: u16 = 748;
+    pub const LIGHT_BLUE_SHULKER_BOX: u16 = 749;
+    pub const YELLOW_SHULKER_BOX: u16 = 750;
+    pub const LIME_SHULKER_BOX: u16 = 751;
+    pub const PINK_SHULKER_BOX: u16 = 752;
+    pub const GRAY_SHULKER_BOX: u16 = 753;
+    pub const LIGHT_GRAY_SHULKER_BOX: u16 = 754;
+    pub const CYAN_SHULKER_BOX: u16 = 755;
+    pub const PURPLE_SHULKER_BOX: u16 = 756;
+    pub const BLUE_SHULKER_BOX: u16 = 757;
+    pub const BROWN_SHULKER_BOX: u16 = 758;
+    pub const GREEN_SHULKER_BOX: u16 = 759;
+    pub const RED_SHULKER_BOX: u16 = 760;
+    pub const BLACK_SHULKER_BOX: u16 = 761;
+    pub const WHITE_GLAZED_TERRACOTTA: u16 = 762;
+    pub const ORANGE_GLAZED_TERRACOTTA: u16 = 763;
+    pub const MAGENTA_GLAZED_TERRACOTTA: u16 = 764;
+    pub const LIGHT_BLUE_GLAZED_TERRACOTTA: u16 = 765;
+    pub const YELLOW_GLAZED_TERRACOTTA: u16 = 766;
+    pub const LIME_GLAZED_TERRACOTTA: u16 = 767;
+    pub const PINK_GLAZED_TERRACOTTA: u16 = 768;
+    pub const GRAY_GLAZED_TERRACOTTA: u16 = 769;
+    pub const LIGHT_GRAY_GLAZED_TERRACOTTA: u16 = 770;
+    pub const CYAN_GLAZED_TERRACOTTA: u16 = 771;
+    pub const PURPLE_GLAZED_TERRACOTTA: u16 = 772;
+    pub const BLUE_GLAZED_TERRACOTTA: u16 = 773;
+    pub const BROWN_GLAZED_TERRACOTTA: u16 = 774;
+    pub const GREEN_GLAZED_TERRACOTTA: u16 = 775;
+    pub const RED_GLAZED_TERRACOTTA: u16 = 776;
+    pub const BLACK_GLAZED_TERRACOTTA: u16 = 777;
+    pub const WHITE_CONCRETE: u16 = 778;
+    pub const ORANGE_CONCRETE: u16 = 779;
+    pub const MAGENTA_CONCRETE: u16 = 780;
+    pub const LIGHT_BLUE_CONCRETE: u16 = 781;
+    pub const YELLOW_CONCRETE: u16 = 782;
+    pub const LIME_CONCRETE: u16 = 783;
+    pub const PINK_CONCRETE: u16 = 784;
+    pub const GRAY_CONCRETE: u16 = 785;
+    pub const LIGHT_GRAY_CONCRETE: u16 = 786;
+    pub const CYAN_CONCRETE: u16 = 787;
+    pub const PURPLE_CONCRETE: u16 = 788;
+    pub const BLUE_CONCRETE: u16 = 789;
+    pub const BROWN_CONCRETE: u16 = 790;
+    pub const GREEN_CONCRETE: u16 = 791;
+    pub const RED_CONCRETE: u16 = 792;
+    pub const BLACK_CONCRETE: u16 = 793;
+    pub const WHITE_CONCRETE_STAIRS: u16 = 794;
+    pub const ORANGE_CONCRETE_STAIRS: u16 = 795;
+    pub const MAGENTA_CONCRETE_STAIRS: u16 = 796;
+    pub const LIGHT_BLUE_CONCRETE_STAIRS: u16 = 797;
+    pub const YELLOW_CONCRETE_STAIRS: u16 = 798;
+    pub const LIME_CONCRETE_STAIRS: u16 = 799;
+    pub const PINK_CONCRETE_STAIRS: u16 = 800;
+    pub const GRAY_CONCRETE_STAIRS: u16 = 801;
+    pub const LIGHT_GRAY_CONCRETE_STAIRS: u16 = 802;
+    pub const CYAN_CONCRETE_STAIRS: u16 = 803;
+    pub const PURPLE_CONCRETE_STAIRS: u16 = 804;
+    pub const BLUE_CONCRETE_STAIRS: u16 = 805;
+    pub const BROWN_CONCRETE_STAIRS: u16 = 806;
+    pub const GREEN_CONCRETE_STAIRS: u16 = 807;
+    pub const RED_CONCRETE_STAIRS: u16 = 808;
+    pub const BLACK_CONCRETE_STAIRS: u16 = 809;
+    pub const WHITE_CONCRETE_SLAB: u16 = 810;
+    pub const ORANGE_CONCRETE_SLAB: u16 = 811;
+    pub const MAGENTA_CONCRETE_SLAB: u16 = 812;
+    pub const LIGHT_BLUE_CONCRETE_SLAB: u16 = 813;
+    pub const YELLOW_CONCRETE_SLAB: u16 = 814;
+    pub const LIME_CONCRETE_SLAB: u16 = 815;
+    pub const PINK_CONCRETE_SLAB: u16 = 816;
+    pub const GRAY_CONCRETE_SLAB: u16 = 817;
+    pub const LIGHT_GRAY_CONCRETE_SLAB: u16 = 818;
+    pub const CYAN_CONCRETE_SLAB: u16 = 819;
+    pub const PURPLE_CONCRETE_SLAB: u16 = 820;
+    pub const BLUE_CONCRETE_SLAB: u16 = 821;
+    pub const BROWN_CONCRETE_SLAB: u16 = 822;
+    pub const GREEN_CONCRETE_SLAB: u16 = 823;
+    pub const RED_CONCRETE_SLAB: u16 = 824;
+    pub const BLACK_CONCRETE_SLAB: u16 = 825;
+    pub const WHITE_CONCRETE_POWDER: u16 = 826;
+    pub const ORANGE_CONCRETE_POWDER: u16 = 827;
+    pub const MAGENTA_CONCRETE_POWDER: u16 = 828;
+    pub const LIGHT_BLUE_CONCRETE_POWDER: u16 = 829;
+    pub const YELLOW_CONCRETE_POWDER: u16 = 830;
+    pub const LIME_CONCRETE_POWDER: u16 = 831;
+    pub const PINK_CONCRETE_POWDER: u16 = 832;
+    pub const GRAY_CONCRETE_POWDER: u16 = 833;
+    pub const LIGHT_GRAY_CONCRETE_POWDER: u16 = 834;
+    pub const CYAN_CONCRETE_POWDER: u16 = 835;
+    pub const PURPLE_CONCRETE_POWDER: u16 = 836;
+    pub const BLUE_CONCRETE_POWDER: u16 = 837;
+    pub const BROWN_CONCRETE_POWDER: u16 = 838;
+    pub const GREEN_CONCRETE_POWDER: u16 = 839;
+    pub const RED_CONCRETE_POWDER: u16 = 840;
+    pub const BLACK_CONCRETE_POWDER: u16 = 841;
+    pub const KELP: u16 = 842;
+    pub const KELP_PLANT: u16 = 843;
+    pub const DRIED_KELP_BLOCK: u16 = 844;
+    pub const TURTLE_EGG: u16 = 845;
+    pub const SNIFFER_EGG: u16 = 846;
+    pub const DRIED_GHAST: u16 = 847;
+    pub const DEAD_TUBE_CORAL_BLOCK: u16 = 848;
+    pub const DEAD_BRAIN_CORAL_BLOCK: u16 = 849;
+    pub const DEAD_BUBBLE_CORAL_BLOCK: u16 = 850;
+    pub const DEAD_FIRE_CORAL_BLOCK: u16 = 851;
+    pub const DEAD_HORN_CORAL_BLOCK: u16 = 852;
+    pub const TUBE_CORAL_BLOCK: u16 = 853;
+    pub const BRAIN_CORAL_BLOCK: u16 = 854;
+    pub const BUBBLE_CORAL_BLOCK: u16 = 855;
+    pub const FIRE_CORAL_BLOCK: u16 = 856;
+    pub const HORN_CORAL_BLOCK: u16 = 857;
+    pub const DEAD_TUBE_CORAL: u16 = 858;
+    pub const DEAD_BRAIN_CORAL: u16 = 859;
+    pub const DEAD_BUBBLE_CORAL: u16 = 860;
+    pub const DEAD_FIRE_CORAL: u16 = 861;
+    pub const DEAD_HORN_CORAL: u16 = 862;
+    pub const TUBE_CORAL: u16 = 863;
+    pub const BRAIN_CORAL: u16 = 864;
+    pub const BUBBLE_CORAL: u16 = 865;
+    pub const FIRE_CORAL: u16 = 866;
+    pub const HORN_CORAL: u16 = 867;
+    pub const DEAD_TUBE_CORAL_FAN: u16 = 868;
+    pub const DEAD_BRAIN_CORAL_FAN: u16 = 869;
+    pub const DEAD_BUBBLE_CORAL_FAN: u16 = 870;
+    pub const DEAD_FIRE_CORAL_FAN: u16 = 871;
+    pub const DEAD_HORN_CORAL_FAN: u16 = 872;
+    pub const TUBE_CORAL_FAN: u16 = 873;
+    pub const BRAIN_CORAL_FAN: u16 = 874;
+    pub const BUBBLE_CORAL_FAN: u16 = 875;
+    pub const FIRE_CORAL_FAN: u16 = 876;
+    pub const HORN_CORAL_FAN: u16 = 877;
+    pub const DEAD_TUBE_CORAL_WALL_FAN: u16 = 878;
+    pub const DEAD_BRAIN_CORAL_WALL_FAN: u16 = 879;
+    pub const DEAD_BUBBLE_CORAL_WALL_FAN: u16 = 880;
+    pub const DEAD_FIRE_CORAL_WALL_FAN: u16 = 881;
+    pub const DEAD_HORN_CORAL_WALL_FAN: u16 = 882;
+    pub const TUBE_CORAL_WALL_FAN: u16 = 883;
+    pub const BRAIN_CORAL_WALL_FAN: u16 = 884;
+    pub const BUBBLE_CORAL_WALL_FAN: u16 = 885;
+    pub const FIRE_CORAL_WALL_FAN: u16 = 886;
+    pub const HORN_CORAL_WALL_FAN: u16 = 887;
+    pub const SEA_PICKLE: u16 = 888;
+    pub const BLUE_ICE: u16 = 889;
+    pub const CONDUIT: u16 = 890;
+    pub const BAMBOO_SAPLING: u16 = 891;
+    pub const BAMBOO: u16 = 892;
+    pub const POTTED_BAMBOO: u16 = 893;
+    pub const VOID_AIR: u16 = 894;
+    pub const CAVE_AIR: u16 = 895;
+    pub const BUBBLE_COLUMN: u16 = 896;
+    pub const POLISHED_GRANITE_STAIRS: u16 = 897;
+    pub const SMOOTH_RED_SANDSTONE_STAIRS: u16 = 898;
+    pub const MOSSY_STONE_BRICK_STAIRS: u16 = 899;
+    pub const POLISHED_DIORITE_STAIRS: u16 = 900;
+    pub const MOSSY_COBBLESTONE_STAIRS: u16 = 901;
+    pub const END_STONE_BRICK_STAIRS: u16 = 902;
+    pub const STONE_STAIRS: u16 = 903;
+    pub const SMOOTH_SANDSTONE_STAIRS: u16 = 904;
+    pub const SMOOTH_QUARTZ_STAIRS: u16 = 905;
+    pub const GRANITE_STAIRS: u16 = 906;
+    pub const ANDESITE_STAIRS: u16 = 907;
+    pub const RED_NETHER_BRICK_STAIRS: u16 = 908;
+    pub const POLISHED_ANDESITE_STAIRS: u16 = 909;
+    pub const DIORITE_STAIRS: u16 = 910;
+    pub const POLISHED_GRANITE_SLAB: u16 = 911;
+    pub const SMOOTH_RED_SANDSTONE_SLAB: u16 = 912;
+    pub const MOSSY_STONE_BRICK_SLAB: u16 = 913;
+    pub const POLISHED_DIORITE_SLAB: u16 = 914;
+    pub const MOSSY_COBBLESTONE_SLAB: u16 = 915;
+    pub const END_STONE_BRICK_SLAB: u16 = 916;
+    pub const SMOOTH_SANDSTONE_SLAB: u16 = 917;
+    pub const SMOOTH_QUARTZ_SLAB: u16 = 918;
+    pub const GRANITE_SLAB: u16 = 919;
+    pub const ANDESITE_SLAB: u16 = 920;
+    pub const RED_NETHER_BRICK_SLAB: u16 = 921;
+    pub const POLISHED_ANDESITE_SLAB: u16 = 922;
+    pub const DIORITE_SLAB: u16 = 923;
+    pub const BRICK_WALL: u16 = 924;
+    pub const PRISMARINE_WALL: u16 = 925;
+    pub const RED_SANDSTONE_WALL: u16 = 926;
+    pub const MOSSY_STONE_BRICK_WALL: u16 = 927;
+    pub const GRANITE_WALL: u16 = 928;
+    pub const STONE_BRICK_WALL: u16 = 929;
+    pub const MUD_BRICK_WALL: u16 = 930;
+    pub const NETHER_BRICK_WALL: u16 = 931;
+    pub const ANDESITE_WALL: u16 = 932;
+    pub const RED_NETHER_BRICK_WALL: u16 = 933;
+    pub const SANDSTONE_WALL: u16 = 934;
+    pub const END_STONE_BRICK_WALL: u16 = 935;
+    pub const DIORITE_WALL: u16 = 936;
+    pub const SCAFFOLDING: u16 = 937;
+    pub const LOOM: u16 = 938;
+    pub const BARREL: u16 = 939;
+    pub const SMOKER: u16 = 940;
+    pub const BLAST_FURNACE: u16 = 941;
+    pub const CARTOGRAPHY_TABLE: u16 = 942;
+    pub const FLETCHING_TABLE: u16 = 943;
+    pub const GRINDSTONE: u16 = 944;
+    pub const LECTERN: u16 = 945;
+    pub const SMITHING_TABLE: u16 = 946;
+    pub const STONECUTTER: u16 = 947;
+    pub const BELL: u16 = 948;
+    pub const LANTERN: u16 = 949;
+    pub const SOUL_LANTERN: u16 = 950;
+    pub const COPPER_LANTERN: u16 = 951;
+    pub const EXPOSED_COPPER_LANTERN: u16 = 952;
+    pub const WEATHERED_COPPER_LANTERN: u16 = 953;
+    pub const OXIDIZED_COPPER_LANTERN: u16 = 954;
+    pub const WAXED_COPPER_LANTERN: u16 = 955;
+    pub const WAXED_EXPOSED_COPPER_LANTERN: u16 = 956;
+    pub const WAXED_WEATHERED_COPPER_LANTERN: u16 = 957;
+    pub const WAXED_OXIDIZED_COPPER_LANTERN: u16 = 958;
+    pub const CAMPFIRE: u16 = 959;
+    pub const SOUL_CAMPFIRE: u16 = 960;
+    pub const SWEET_BERRY_BUSH: u16 = 961;
+    pub const WARPED_STEM: u16 = 962;
+    pub const STRIPPED_WARPED_STEM: u16 = 963;
+    pub const WARPED_HYPHAE: u16 = 964;
+    pub const STRIPPED_WARPED_HYPHAE: u16 = 965;
+    pub const WARPED_NYLIUM: u16 = 966;
+    pub const WARPED_FUNGUS: u16 = 967;
+    pub const WARPED_WART_BLOCK: u16 = 968;
+    pub const WARPED_ROOTS: u16 = 969;
+    pub const NETHER_SPROUTS: u16 = 970;
+    pub const CRIMSON_STEM: u16 = 971;
+    pub const STRIPPED_CRIMSON_STEM: u16 = 972;
+    pub const CRIMSON_HYPHAE: u16 = 973;
+    pub const STRIPPED_CRIMSON_HYPHAE: u16 = 974;
+    pub const CRIMSON_NYLIUM: u16 = 975;
+    pub const CRIMSON_FUNGUS: u16 = 976;
+    pub const SHROOMLIGHT: u16 = 977;
+    pub const WEEPING_VINES: u16 = 978;
+    pub const WEEPING_VINES_PLANT: u16 = 979;
+    pub const TWISTING_VINES: u16 = 980;
+    pub const TWISTING_VINES_PLANT: u16 = 981;
+    pub const CRIMSON_ROOTS: u16 = 982;
+    pub const CRIMSON_PLANKS: u16 = 983;
+    pub const WARPED_PLANKS: u16 = 984;
+    pub const CRIMSON_SLAB: u16 = 985;
+    pub const WARPED_SLAB: u16 = 986;
+    pub const CRIMSON_PRESSURE_PLATE: u16 = 987;
+    pub const WARPED_PRESSURE_PLATE: u16 = 988;
+    pub const CRIMSON_FENCE: u16 = 989;
+    pub const WARPED_FENCE: u16 = 990;
+    pub const CRIMSON_TRAPDOOR: u16 = 991;
+    pub const WARPED_TRAPDOOR: u16 = 992;
+    pub const CRIMSON_FENCE_GATE: u16 = 993;
+    pub const WARPED_FENCE_GATE: u16 = 994;
+    pub const CRIMSON_STAIRS: u16 = 995;
+    pub const WARPED_STAIRS: u16 = 996;
+    pub const CRIMSON_BUTTON: u16 = 997;
+    pub const WARPED_BUTTON: u16 = 998;
+    pub const CRIMSON_DOOR: u16 = 999;
+    pub const WARPED_DOOR: u16 = 1000;
+    pub const CRIMSON_SIGN: u16 = 1001;
+    pub const WARPED_SIGN: u16 = 1002;
+    pub const CRIMSON_WALL_SIGN: u16 = 1003;
+    pub const WARPED_WALL_SIGN: u16 = 1004;
+    pub const STRUCTURE_BLOCK: u16 = 1005;
+    pub const JIGSAW: u16 = 1006;
+    pub const TEST_BLOCK: u16 = 1007;
+    pub const TEST_INSTANCE_BLOCK: u16 = 1008;
+    pub const COMPOSTER: u16 = 1009;
+    pub const TARGET: u16 = 1010;
+    pub const BEE_NEST: u16 = 1011;
+    pub const BEEHIVE: u16 = 1012;
+    pub const HONEY_BLOCK: u16 = 1013;
+    pub const HONEYCOMB_BLOCK: u16 = 1014;
+    pub const NETHERITE_BLOCK: u16 = 1015;
+    pub const ANCIENT_DEBRIS: u16 = 1016;
+    pub const CRYING_OBSIDIAN: u16 = 1017;
+    pub const RESPAWN_ANCHOR: u16 = 1018;
+    pub const POTTED_CRIMSON_FUNGUS: u16 = 1019;
+    pub const POTTED_WARPED_FUNGUS: u16 = 1020;
+    pub const POTTED_CRIMSON_ROOTS: u16 = 1021;
+    pub const POTTED_WARPED_ROOTS: u16 = 1022;
+    pub const LODESTONE: u16 = 1023;
+    pub const BLACKSTONE: u16 = 1024;
+    pub const BLACKSTONE_STAIRS: u16 = 1025;
+    pub const BLACKSTONE_WALL: u16 = 1026;
+    pub const BLACKSTONE_SLAB: u16 = 1027;
+    pub const POLISHED_BLACKSTONE: u16 = 1028;
+    pub const POLISHED_BLACKSTONE_BRICKS: u16 = 1029;
+    pub const CRACKED_POLISHED_BLACKSTONE_BRICKS: u16 = 1030;
+    pub const CHISELED_POLISHED_BLACKSTONE: u16 = 1031;
+    pub const POLISHED_BLACKSTONE_BRICK_SLAB: u16 = 1032;
+    pub const POLISHED_BLACKSTONE_BRICK_STAIRS: u16 = 1033;
+    pub const POLISHED_BLACKSTONE_BRICK_WALL: u16 = 1034;
+    pub const GILDED_BLACKSTONE: u16 = 1035;
+    pub const POLISHED_BLACKSTONE_STAIRS: u16 = 1036;
+    pub const POLISHED_BLACKSTONE_SLAB: u16 = 1037;
+    pub const POLISHED_BLACKSTONE_PRESSURE_PLATE: u16 = 1038;
+    pub const POLISHED_BLACKSTONE_BUTTON: u16 = 1039;
+    pub const POLISHED_BLACKSTONE_WALL: u16 = 1040;
+    pub const CHISELED_NETHER_BRICKS: u16 = 1041;
+    pub const CRACKED_NETHER_BRICKS: u16 = 1042;
+    pub const QUARTZ_BRICKS: u16 = 1043;
+    pub const CANDLE: u16 = 1044;
+    pub const WHITE_CANDLE: u16 = 1045;
+    pub const ORANGE_CANDLE: u16 = 1046;
+    pub const MAGENTA_CANDLE: u16 = 1047;
+    pub const LIGHT_BLUE_CANDLE: u16 = 1048;
+    pub const YELLOW_CANDLE: u16 = 1049;
+    pub const LIME_CANDLE: u16 = 1050;
+    pub const PINK_CANDLE: u16 = 1051;
+    pub const GRAY_CANDLE: u16 = 1052;
+    pub const LIGHT_GRAY_CANDLE: u16 = 1053;
+    pub const CYAN_CANDLE: u16 = 1054;
+    pub const PURPLE_CANDLE: u16 = 1055;
+    pub const BLUE_CANDLE: u16 = 1056;
+    pub const BROWN_CANDLE: u16 = 1057;
+    pub const GREEN_CANDLE: u16 = 1058;
+    pub const RED_CANDLE: u16 = 1059;
+    pub const BLACK_CANDLE: u16 = 1060;
+    pub const CANDLE_CAKE: u16 = 1061;
+    pub const WHITE_CANDLE_CAKE: u16 = 1062;
+    pub const ORANGE_CANDLE_CAKE: u16 = 1063;
+    pub const MAGENTA_CANDLE_CAKE: u16 = 1064;
+    pub const LIGHT_BLUE_CANDLE_CAKE: u16 = 1065;
+    pub const YELLOW_CANDLE_CAKE: u16 = 1066;
+    pub const LIME_CANDLE_CAKE: u16 = 1067;
+    pub const PINK_CANDLE_CAKE: u16 = 1068;
+    pub const GRAY_CANDLE_CAKE: u16 = 1069;
+    pub const LIGHT_GRAY_CANDLE_CAKE: u16 = 1070;
+    pub const CYAN_CANDLE_CAKE: u16 = 1071;
+    pub const PURPLE_CANDLE_CAKE: u16 = 1072;
+    pub const BLUE_CANDLE_CAKE: u16 = 1073;
+    pub const BROWN_CANDLE_CAKE: u16 = 1074;
+    pub const GREEN_CANDLE_CAKE: u16 = 1075;
+    pub const RED_CANDLE_CAKE: u16 = 1076;
+    pub const BLACK_CANDLE_CAKE: u16 = 1077;
+    pub const AMETHYST_BLOCK: u16 = 1078;
+    pub const ICE_CRYSTAL: u16 = 1079;
+    pub const BUDDING_AMETHYST: u16 = 1080;
+    pub const AMETHYST_CLUSTER: u16 = 1081;
+    pub const LARGE_AMETHYST_BUD: u16 = 1082;
+    pub const MEDIUM_AMETHYST_BUD: u16 = 1083;
+    pub const SMALL_AMETHYST_BUD: u16 = 1084;
+    pub const TUFF: u16 = 1085;
+    pub const TUFF_SLAB: u16 = 1086;
+    pub const TUFF_STAIRS: u16 = 1087;
+    pub const TUFF_WALL: u16 = 1088;
+    pub const POLISHED_TUFF: u16 = 1089;
+    pub const POLISHED_TUFF_SLAB: u16 = 1090;
+    pub const POLISHED_TUFF_STAIRS: u16 = 1091;
+    pub const POLISHED_TUFF_WALL: u16 = 1092;
+    pub const CHISELED_TUFF: u16 = 1093;
+    pub const TUFF_BRICKS: u16 = 1094;
+    pub const TUFF_BRICK_SLAB: u16 = 1095;
+    pub const TUFF_BRICK_STAIRS: u16 = 1096;
+    pub const TUFF_BRICK_WALL: u16 = 1097;
+    pub const CHISELED_TUFF_BRICKS: u16 = 1098;
+    pub const SULFUR: u16 = 1099;
+    pub const POTENT_SULFUR: u16 = 1100;
+    pub const SULFUR_SLAB: u16 = 1101;
+    pub const SULFUR_STAIRS: u16 = 1102;
+    pub const SULFUR_WALL: u16 = 1103;
+    pub const POLISHED_SULFUR: u16 = 1104;
+    pub const POLISHED_SULFUR_SLAB: u16 = 1105;
+    pub const POLISHED_SULFUR_STAIRS: u16 = 1106;
+    pub const POLISHED_SULFUR_WALL: u16 = 1107;
+    pub const SULFUR_BRICKS: u16 = 1108;
+    pub const SULFUR_BRICK_SLAB: u16 = 1109;
+    pub const SULFUR_BRICK_STAIRS: u16 = 1110;
+    pub const SULFUR_BRICK_WALL: u16 = 1111;
+    pub const CHISELED_SULFUR: u16 = 1112;
+    pub const CINNABAR: u16 = 1113;
+    pub const CINNABAR_SLAB: u16 = 1114;
+    pub const CINNABAR_STAIRS: u16 = 1115;
+    pub const CINNABAR_WALL: u16 = 1116;
+    pub const POLISHED_CINNABAR: u16 = 1117;
+    pub const POLISHED_CINNABAR_SLAB: u16 = 1118;
+    pub const POLISHED_CINNABAR_STAIRS: u16 = 1119;
+    pub const POLISHED_CINNABAR_WALL: u16 = 1120;
+    pub const CINNABAR_BRICKS: u16 = 1121;
+    pub const CINNABAR_BRICK_SLAB: u16 = 1122;
+    pub const CINNABAR_BRICK_STAIRS: u16 = 1123;
+    pub const CINNABAR_BRICK_WALL: u16 = 1124;
+    pub const CHISELED_CINNABAR: u16 = 1125;
+    pub const CALCITE: u16 = 1126;
+    pub const CALCITE_PILLAR: u16 = 1127;
+    pub const CALCITE_SLAB: u16 = 1128;
+    pub const CALCITE_STAIRS: u16 = 1129;
+    pub const CALCITE_WALL: u16 = 1130;
+    pub const POLISHED_CALCITE: u16 = 1131;
+    pub const POLISHED_CALCITE_SLAB: u16 = 1132;
+    pub const POLISHED_CALCITE_STAIRS: u16 = 1133;
+    pub const POLISHED_CALCITE_WALL: u16 = 1134;
+    pub const POLISHED_CALCITE_BRICKS: u16 = 1135;
+    pub const POLISHED_CALCITE_BRICK_SLAB: u16 = 1136;
+    pub const POLISHED_CALCITE_BRICK_STAIRS: u16 = 1137;
+    pub const POLISHED_CALCITE_BRICK_WALL: u16 = 1138;
+    pub const TINTED_GLASS: u16 = 1139;
+    pub const POWDER_SNOW: u16 = 1140;
+    pub const SCULK_SENSOR: u16 = 1141;
+    pub const CALIBRATED_SCULK_SENSOR: u16 = 1142;
+    pub const SCULK: u16 = 1143;
+    pub const SCULK_VEIN: u16 = 1144;
+    pub const SCULK_CATALYST: u16 = 1145;
+    pub const SCULK_SHRIEKER: u16 = 1146;
+    pub const CHISELED_SOULSHALE: u16 = 1147;
+    pub const COPPER_BLOCK: u16 = 1148;
+    pub const EXPOSED_COPPER: u16 = 1149;
+    pub const WEATHERED_COPPER: u16 = 1150;
+    pub const OXIDIZED_COPPER: u16 = 1151;
+    pub const WAXED_COPPER_BLOCK: u16 = 1152;
+    pub const WAXED_EXPOSED_COPPER: u16 = 1153;
+    pub const WAXED_WEATHERED_COPPER: u16 = 1154;
+    pub const WAXED_OXIDIZED_COPPER: u16 = 1155;
+    pub const COPPER_ORE: u16 = 1156;
+    pub const DEEPSLATE_COPPER_ORE: u16 = 1157;
+    pub const CUT_COPPER: u16 = 1158;
+    pub const EXPOSED_CUT_COPPER: u16 = 1159;
+    pub const WEATHERED_CUT_COPPER: u16 = 1160;
+    pub const OXIDIZED_CUT_COPPER: u16 = 1161;
+    pub const WAXED_CUT_COPPER: u16 = 1162;
+    pub const WAXED_EXPOSED_CUT_COPPER: u16 = 1163;
+    pub const WAXED_WEATHERED_CUT_COPPER: u16 = 1164;
+    pub const WAXED_OXIDIZED_CUT_COPPER: u16 = 1165;
+    pub const CHISELED_COPPER: u16 = 1166;
+    pub const EXPOSED_CHISELED_COPPER: u16 = 1167;
+    pub const WEATHERED_CHISELED_COPPER: u16 = 1168;
+    pub const OXIDIZED_CHISELED_COPPER: u16 = 1169;
+    pub const WAXED_CHISELED_COPPER: u16 = 1170;
+    pub const WAXED_EXPOSED_CHISELED_COPPER: u16 = 1171;
+    pub const WAXED_WEATHERED_CHISELED_COPPER: u16 = 1172;
+    pub const WAXED_OXIDIZED_CHISELED_COPPER: u16 = 1173;
+    pub const CUT_COPPER_STAIRS: u16 = 1174;
+    pub const EXPOSED_CUT_COPPER_STAIRS: u16 = 1175;
+    pub const WEATHERED_CUT_COPPER_STAIRS: u16 = 1176;
+    pub const OXIDIZED_CUT_COPPER_STAIRS: u16 = 1177;
+    pub const WAXED_CUT_COPPER_STAIRS: u16 = 1178;
+    pub const WAXED_EXPOSED_CUT_COPPER_STAIRS: u16 = 1179;
+    pub const WAXED_WEATHERED_CUT_COPPER_STAIRS: u16 = 1180;
+    pub const WAXED_OXIDIZED_CUT_COPPER_STAIRS: u16 = 1181;
+    pub const CUT_COPPER_SLAB: u16 = 1182;
+    pub const EXPOSED_CUT_COPPER_SLAB: u16 = 1183;
+    pub const WEATHERED_CUT_COPPER_SLAB: u16 = 1184;
+    pub const OXIDIZED_CUT_COPPER_SLAB: u16 = 1185;
+    pub const WAXED_CUT_COPPER_SLAB: u16 = 1186;
+    pub const WAXED_EXPOSED_CUT_COPPER_SLAB: u16 = 1187;
+    pub const WAXED_WEATHERED_CUT_COPPER_SLAB: u16 = 1188;
+    pub const WAXED_OXIDIZED_CUT_COPPER_SLAB: u16 = 1189;
+    pub const COPPER_DOOR: u16 = 1190;
+    pub const EXPOSED_COPPER_DOOR: u16 = 1191;
+    pub const WEATHERED_COPPER_DOOR: u16 = 1192;
+    pub const OXIDIZED_COPPER_DOOR: u16 = 1193;
+    pub const WAXED_COPPER_DOOR: u16 = 1194;
+    pub const WAXED_EXPOSED_COPPER_DOOR: u16 = 1195;
+    pub const WAXED_WEATHERED_COPPER_DOOR: u16 = 1196;
+    pub const WAXED_OXIDIZED_COPPER_DOOR: u16 = 1197;
+    pub const COPPER_TRAPDOOR: u16 = 1198;
+    pub const EXPOSED_COPPER_TRAPDOOR: u16 = 1199;
+    pub const WEATHERED_COPPER_TRAPDOOR: u16 = 1200;
+    pub const OXIDIZED_COPPER_TRAPDOOR: u16 = 1201;
+    pub const WAXED_COPPER_TRAPDOOR: u16 = 1202;
+    pub const WAXED_EXPOSED_COPPER_TRAPDOOR: u16 = 1203;
+    pub const WAXED_WEATHERED_COPPER_TRAPDOOR: u16 = 1204;
+    pub const WAXED_OXIDIZED_COPPER_TRAPDOOR: u16 = 1205;
+    pub const COPPER_GRATE: u16 = 1206;
+    pub const EXPOSED_COPPER_GRATE: u16 = 1207;
+    pub const WEATHERED_COPPER_GRATE: u16 = 1208;
+    pub const OXIDIZED_COPPER_GRATE: u16 = 1209;
+    pub const WAXED_COPPER_GRATE: u16 = 1210;
+    pub const WAXED_EXPOSED_COPPER_GRATE: u16 = 1211;
+    pub const WAXED_WEATHERED_COPPER_GRATE: u16 = 1212;
+    pub const WAXED_OXIDIZED_COPPER_GRATE: u16 = 1213;
+    pub const COPPER_BULB: u16 = 1214;
+    pub const EXPOSED_COPPER_BULB: u16 = 1215;
+    pub const WEATHERED_COPPER_BULB: u16 = 1216;
+    pub const OXIDIZED_COPPER_BULB: u16 = 1217;
+    pub const WAXED_COPPER_BULB: u16 = 1218;
+    pub const WAXED_EXPOSED_COPPER_BULB: u16 = 1219;
+    pub const WAXED_WEATHERED_COPPER_BULB: u16 = 1220;
+    pub const WAXED_OXIDIZED_COPPER_BULB: u16 = 1221;
+    pub const COPPER_CHEST: u16 = 1222;
+    pub const EXPOSED_COPPER_CHEST: u16 = 1223;
+    pub const WEATHERED_COPPER_CHEST: u16 = 1224;
+    pub const OXIDIZED_COPPER_CHEST: u16 = 1225;
+    pub const WAXED_COPPER_CHEST: u16 = 1226;
+    pub const WAXED_EXPOSED_COPPER_CHEST: u16 = 1227;
+    pub const WAXED_WEATHERED_COPPER_CHEST: u16 = 1228;
+    pub const WAXED_OXIDIZED_COPPER_CHEST: u16 = 1229;
+    pub const COPPER_GOLEM_STATUE: u16 = 1230;
+    pub const EXPOSED_COPPER_GOLEM_STATUE: u16 = 1231;
+    pub const WEATHERED_COPPER_GOLEM_STATUE: u16 = 1232;
+    pub const OXIDIZED_COPPER_GOLEM_STATUE: u16 = 1233;
+    pub const WAXED_COPPER_GOLEM_STATUE: u16 = 1234;
+    pub const WAXED_EXPOSED_COPPER_GOLEM_STATUE: u16 = 1235;
+    pub const WAXED_WEATHERED_COPPER_GOLEM_STATUE: u16 = 1236;
+    pub const WAXED_OXIDIZED_COPPER_GOLEM_STATUE: u16 = 1237;
+    pub const LIGHTNING_ROD: u16 = 1238;
+    pub const EXPOSED_LIGHTNING_ROD: u16 = 1239;
+    pub const WEATHERED_LIGHTNING_ROD: u16 = 1240;
+    pub const OXIDIZED_LIGHTNING_ROD: u16 = 1241;
+    pub const WAXED_LIGHTNING_ROD: u16 = 1242;
+    pub const WAXED_EXPOSED_LIGHTNING_ROD: u16 = 1243;
+    pub const WAXED_WEATHERED_LIGHTNING_ROD: u16 = 1244;
+    pub const WAXED_OXIDIZED_LIGHTNING_ROD: u16 = 1245;
+    pub const DRIPSTONE_BLOCK: u16 = 1246;
+    pub const ICICLE: u16 = 1247;
+    pub const POINTED_DRIPSTONE: u16 = 1248;
+    pub const SULFUR_SPIKE: u16 = 1249;
+    pub const CAVE_VINES: u16 = 1250;
+    pub const CAVE_VINES_PLANT: u16 = 1251;
+    pub const SPORE_BLOSSOM: u16 = 1252;
+    pub const AZALEA: u16 = 1253;
+    pub const FLOWERING_AZALEA: u16 = 1254;
+    pub const MOSS_CARPET: u16 = 1255;
+    pub const PINK_PETALS: u16 = 1256;
+    pub const WILDFLOWERS: u16 = 1257;
+    pub const LEAF_LITTER: u16 = 1258;
+    pub const MOSS_BLOCK: u16 = 1259;
+    pub const BIG_DRIPLEAF: u16 = 1260;
+    pub const BIG_DRIPLEAF_STEM: u16 = 1261;
+    pub const SMALL_DRIPLEAF: u16 = 1262;
+    pub const HANGING_ROOTS: u16 = 1263;
+    pub const ROOTED_DIRT: u16 = 1264;
+    pub const MUD: u16 = 1265;
+    pub const DEEPSLATE: u16 = 1266;
+    pub const COBBLED_DEEPSLATE: u16 = 1267;
+    pub const COBBLED_DEEPSLATE_STAIRS: u16 = 1268;
+    pub const COBBLED_DEEPSLATE_SLAB: u16 = 1269;
+    pub const COBBLED_DEEPSLATE_WALL: u16 = 1270;
+    pub const POLISHED_DEEPSLATE: u16 = 1271;
+    pub const POLISHED_DEEPSLATE_STAIRS: u16 = 1272;
+    pub const POLISHED_DEEPSLATE_SLAB: u16 = 1273;
+    pub const POLISHED_DEEPSLATE_WALL: u16 = 1274;
+    pub const DEEPSLATE_TILES: u16 = 1275;
+    pub const DEEPSLATE_TILE_STAIRS: u16 = 1276;
+    pub const DEEPSLATE_TILE_SLAB: u16 = 1277;
+    pub const DEEPSLATE_TILE_WALL: u16 = 1278;
+    pub const DEEPSLATE_BRICKS: u16 = 1279;
+    pub const DEEPSLATE_BRICK_STAIRS: u16 = 1280;
+    pub const DEEPSLATE_BRICK_SLAB: u16 = 1281;
+    pub const DEEPSLATE_BRICK_WALL: u16 = 1282;
+    pub const CHISELED_DEEPSLATE: u16 = 1283;
+    pub const CRACKED_DEEPSLATE_BRICKS: u16 = 1284;
+    pub const CRACKED_DEEPSLATE_TILES: u16 = 1285;
+    pub const INFESTED_DEEPSLATE: u16 = 1286;
+    pub const SMOOTH_BASALT: u16 = 1287;
+    pub const RAW_IRON_BLOCK: u16 = 1288;
+    pub const RAW_COPPER_BLOCK: u16 = 1289;
+    pub const RAW_GOLD_BLOCK: u16 = 1290;
+    pub const POTTED_AZALEA_BUSH: u16 = 1291;
+    pub const POTTED_FLOWERING_AZALEA_BUSH: u16 = 1292;
+    pub const OCHRE_FROGLIGHT: u16 = 1293;
+    pub const VERDANT_FROGLIGHT: u16 = 1294;
+    pub const PEARLESCENT_FROGLIGHT: u16 = 1295;
+    pub const FROGSPAWN: u16 = 1296;
+    pub const REINFORCED_DEEPSLATE: u16 = 1297;
+    pub const DECORATED_POT: u16 = 1298;
+    pub const CRAFTER: u16 = 1299;
+    pub const TRIAL_SPAWNER: u16 = 1300;
+    pub const VAULT: u16 = 1301;
+    pub const HEAVY_CORE: u16 = 1302;
+    pub const PALE_MOSS_BLOCK: u16 = 1303;
+    pub const PALE_MOSS_CARPET: u16 = 1304;
+    pub const PALE_HANGING_MOSS: u16 = 1305;
+    pub const OPEN_EYEBLOSSOM: u16 = 1306;
+    pub const CLOSED_EYEBLOSSOM: u16 = 1307;
+    pub const POTTED_OPEN_EYEBLOSSOM: u16 = 1308;
+    pub const POTTED_CLOSED_EYEBLOSSOM: u16 = 1309;
+    pub const FIREFLY_BUSH: u16 = 1310;
 }
 
 pub mod item {
@@ -1303,1652 +1328,1680 @@ pub mod item {
     pub const COBBLED_DEEPSLATE: u16 = 9;
     pub const POLISHED_DEEPSLATE: u16 = 10;
     pub const CALCITE: u16 = 11;
-    pub const TUFF: u16 = 12;
-    pub const TUFF_SLAB: u16 = 13;
-    pub const TUFF_STAIRS: u16 = 14;
-    pub const TUFF_WALL: u16 = 15;
-    pub const CHISELED_TUFF: u16 = 16;
-    pub const POLISHED_TUFF: u16 = 17;
-    pub const POLISHED_TUFF_SLAB: u16 = 18;
-    pub const POLISHED_TUFF_STAIRS: u16 = 19;
-    pub const POLISHED_TUFF_WALL: u16 = 20;
-    pub const TUFF_BRICKS: u16 = 21;
-    pub const TUFF_BRICK_SLAB: u16 = 22;
-    pub const TUFF_BRICK_STAIRS: u16 = 23;
-    pub const TUFF_BRICK_WALL: u16 = 24;
-    pub const CHISELED_TUFF_BRICKS: u16 = 25;
-    pub const SULFUR: u16 = 26;
-    pub const POTENT_SULFUR: u16 = 27;
-    pub const SULFUR_SLAB: u16 = 28;
-    pub const SULFUR_STAIRS: u16 = 29;
-    pub const SULFUR_WALL: u16 = 30;
-    pub const POLISHED_SULFUR: u16 = 31;
-    pub const POLISHED_SULFUR_SLAB: u16 = 32;
-    pub const POLISHED_SULFUR_STAIRS: u16 = 33;
-    pub const POLISHED_SULFUR_WALL: u16 = 34;
-    pub const SULFUR_BRICKS: u16 = 35;
-    pub const SULFUR_BRICK_SLAB: u16 = 36;
-    pub const SULFUR_BRICK_STAIRS: u16 = 37;
-    pub const SULFUR_BRICK_WALL: u16 = 38;
-    pub const CHISELED_SULFUR: u16 = 39;
-    pub const CINNABAR: u16 = 40;
-    pub const CINNABAR_SLAB: u16 = 41;
-    pub const CINNABAR_STAIRS: u16 = 42;
-    pub const CINNABAR_WALL: u16 = 43;
-    pub const POLISHED_CINNABAR: u16 = 44;
-    pub const POLISHED_CINNABAR_SLAB: u16 = 45;
-    pub const POLISHED_CINNABAR_STAIRS: u16 = 46;
-    pub const POLISHED_CINNABAR_WALL: u16 = 47;
-    pub const CINNABAR_BRICKS: u16 = 48;
-    pub const CINNABAR_BRICK_SLAB: u16 = 49;
-    pub const CINNABAR_BRICK_STAIRS: u16 = 50;
-    pub const CINNABAR_BRICK_WALL: u16 = 51;
-    pub const CHISELED_CINNABAR: u16 = 52;
-    pub const DRIPSTONE_BLOCK: u16 = 53;
-    pub const GRASS_BLOCK: u16 = 54;
-    pub const DIRT: u16 = 55;
-    pub const COARSE_DIRT: u16 = 56;
-    pub const PODZOL: u16 = 57;
-    pub const ROOTED_DIRT: u16 = 58;
-    pub const MUD: u16 = 59;
-    pub const CRIMSON_NYLIUM: u16 = 60;
-    pub const WARPED_NYLIUM: u16 = 61;
-    pub const COBBLESTONE: u16 = 62;
-    pub const OAK_PLANKS: u16 = 63;
-    pub const SPRUCE_PLANKS: u16 = 64;
-    pub const BIRCH_PLANKS: u16 = 65;
-    pub const JUNGLE_PLANKS: u16 = 66;
-    pub const ACACIA_PLANKS: u16 = 67;
-    pub const CHERRY_PLANKS: u16 = 68;
-    pub const DARK_OAK_PLANKS: u16 = 69;
-    pub const PALE_OAK_PLANKS: u16 = 70;
-    pub const MANGROVE_PLANKS: u16 = 71;
-    pub const POPLAR_PLANKS: u16 = 72;
-    pub const BAMBOO_PLANKS: u16 = 73;
-    pub const CRIMSON_PLANKS: u16 = 74;
-    pub const WARPED_PLANKS: u16 = 75;
-    pub const BAMBOO_MOSAIC: u16 = 76;
-    pub const OAK_SAPLING: u16 = 77;
-    pub const SPRUCE_SAPLING: u16 = 78;
-    pub const BIRCH_SAPLING: u16 = 79;
-    pub const JUNGLE_SAPLING: u16 = 80;
-    pub const ACACIA_SAPLING: u16 = 81;
-    pub const CHERRY_SAPLING: u16 = 82;
-    pub const DARK_OAK_SAPLING: u16 = 83;
-    pub const PALE_OAK_SAPLING: u16 = 84;
-    pub const MANGROVE_PROPAGULE: u16 = 85;
-    pub const POPLAR_SAPLING: u16 = 86;
-    pub const BEDROCK: u16 = 87;
-    pub const SAND: u16 = 88;
-    pub const SUSPICIOUS_SAND: u16 = 89;
-    pub const SUSPICIOUS_GRAVEL: u16 = 90;
-    pub const RED_SAND: u16 = 91;
-    pub const GRAVEL: u16 = 92;
-    pub const COAL_ORE: u16 = 93;
-    pub const DEEPSLATE_COAL_ORE: u16 = 94;
-    pub const IRON_ORE: u16 = 95;
-    pub const DEEPSLATE_IRON_ORE: u16 = 96;
-    pub const COPPER_ORE: u16 = 97;
-    pub const DEEPSLATE_COPPER_ORE: u16 = 98;
-    pub const GOLD_ORE: u16 = 99;
-    pub const DEEPSLATE_GOLD_ORE: u16 = 100;
-    pub const REDSTONE_ORE: u16 = 101;
-    pub const DEEPSLATE_REDSTONE_ORE: u16 = 102;
-    pub const EMERALD_ORE: u16 = 103;
-    pub const DEEPSLATE_EMERALD_ORE: u16 = 104;
-    pub const LAPIS_ORE: u16 = 105;
-    pub const DEEPSLATE_LAPIS_ORE: u16 = 106;
-    pub const DIAMOND_ORE: u16 = 107;
-    pub const DEEPSLATE_DIAMOND_ORE: u16 = 108;
-    pub const NETHER_GOLD_ORE: u16 = 109;
-    pub const NETHER_QUARTZ_ORE: u16 = 110;
-    pub const ANCIENT_DEBRIS: u16 = 111;
-    pub const COAL_BLOCK: u16 = 112;
-    pub const RAW_IRON_BLOCK: u16 = 113;
-    pub const RAW_COPPER_BLOCK: u16 = 114;
-    pub const RAW_GOLD_BLOCK: u16 = 115;
-    pub const HEAVY_CORE: u16 = 116;
-    pub const AMETHYST_BLOCK: u16 = 117;
-    pub const BUDDING_AMETHYST: u16 = 118;
-    pub const IRON_BLOCK: u16 = 119;
-    pub const COPPER_BLOCK: u16 = 120;
-    pub const EXPOSED_COPPER: u16 = 121;
-    pub const WEATHERED_COPPER: u16 = 122;
-    pub const OXIDIZED_COPPER: u16 = 123;
-    pub const WAXED_COPPER_BLOCK: u16 = 124;
-    pub const WAXED_EXPOSED_COPPER: u16 = 125;
-    pub const WAXED_WEATHERED_COPPER: u16 = 126;
-    pub const WAXED_OXIDIZED_COPPER: u16 = 127;
-    pub const GOLD_BLOCK: u16 = 128;
-    pub const DIAMOND_BLOCK: u16 = 129;
-    pub const NETHERITE_BLOCK: u16 = 130;
-    pub const CHISELED_COPPER: u16 = 131;
-    pub const EXPOSED_CHISELED_COPPER: u16 = 132;
-    pub const WEATHERED_CHISELED_COPPER: u16 = 133;
-    pub const OXIDIZED_CHISELED_COPPER: u16 = 134;
-    pub const WAXED_CHISELED_COPPER: u16 = 135;
-    pub const WAXED_EXPOSED_CHISELED_COPPER: u16 = 136;
-    pub const WAXED_WEATHERED_CHISELED_COPPER: u16 = 137;
-    pub const WAXED_OXIDIZED_CHISELED_COPPER: u16 = 138;
-    pub const CUT_COPPER: u16 = 139;
-    pub const EXPOSED_CUT_COPPER: u16 = 140;
-    pub const WEATHERED_CUT_COPPER: u16 = 141;
-    pub const OXIDIZED_CUT_COPPER: u16 = 142;
-    pub const WAXED_CUT_COPPER: u16 = 143;
-    pub const WAXED_EXPOSED_CUT_COPPER: u16 = 144;
-    pub const WAXED_WEATHERED_CUT_COPPER: u16 = 145;
-    pub const WAXED_OXIDIZED_CUT_COPPER: u16 = 146;
-    pub const CUT_COPPER_STAIRS: u16 = 147;
-    pub const EXPOSED_CUT_COPPER_STAIRS: u16 = 148;
-    pub const WEATHERED_CUT_COPPER_STAIRS: u16 = 149;
-    pub const OXIDIZED_CUT_COPPER_STAIRS: u16 = 150;
-    pub const WAXED_CUT_COPPER_STAIRS: u16 = 151;
-    pub const WAXED_EXPOSED_CUT_COPPER_STAIRS: u16 = 152;
-    pub const WAXED_WEATHERED_CUT_COPPER_STAIRS: u16 = 153;
-    pub const WAXED_OXIDIZED_CUT_COPPER_STAIRS: u16 = 154;
-    pub const CUT_COPPER_SLAB: u16 = 155;
-    pub const EXPOSED_CUT_COPPER_SLAB: u16 = 156;
-    pub const WEATHERED_CUT_COPPER_SLAB: u16 = 157;
-    pub const OXIDIZED_CUT_COPPER_SLAB: u16 = 158;
-    pub const WAXED_CUT_COPPER_SLAB: u16 = 159;
-    pub const WAXED_EXPOSED_CUT_COPPER_SLAB: u16 = 160;
-    pub const WAXED_WEATHERED_CUT_COPPER_SLAB: u16 = 161;
-    pub const WAXED_OXIDIZED_CUT_COPPER_SLAB: u16 = 162;
-    pub const OAK_LOG: u16 = 163;
-    pub const SPRUCE_LOG: u16 = 164;
-    pub const BIRCH_LOG: u16 = 165;
-    pub const JUNGLE_LOG: u16 = 166;
-    pub const ACACIA_LOG: u16 = 167;
-    pub const CHERRY_LOG: u16 = 168;
-    pub const PALE_OAK_LOG: u16 = 169;
-    pub const DARK_OAK_LOG: u16 = 170;
-    pub const MANGROVE_LOG: u16 = 171;
-    pub const POPLAR_LOG: u16 = 172;
-    pub const MANGROVE_ROOTS: u16 = 173;
-    pub const MUDDY_MANGROVE_ROOTS: u16 = 174;
-    pub const CRIMSON_STEM: u16 = 175;
-    pub const WARPED_STEM: u16 = 176;
-    pub const BAMBOO_BLOCK: u16 = 177;
-    pub const STRIPPED_OAK_LOG: u16 = 178;
-    pub const STRIPPED_SPRUCE_LOG: u16 = 179;
-    pub const STRIPPED_BIRCH_LOG: u16 = 180;
-    pub const STRIPPED_JUNGLE_LOG: u16 = 181;
-    pub const STRIPPED_ACACIA_LOG: u16 = 182;
-    pub const STRIPPED_CHERRY_LOG: u16 = 183;
-    pub const STRIPPED_DARK_OAK_LOG: u16 = 184;
-    pub const STRIPPED_PALE_OAK_LOG: u16 = 185;
-    pub const STRIPPED_MANGROVE_LOG: u16 = 186;
-    pub const STRIPPED_POPLAR_LOG: u16 = 187;
-    pub const STRIPPED_CRIMSON_STEM: u16 = 188;
-    pub const STRIPPED_WARPED_STEM: u16 = 189;
-    pub const STRIPPED_OAK_WOOD: u16 = 190;
-    pub const STRIPPED_SPRUCE_WOOD: u16 = 191;
-    pub const STRIPPED_BIRCH_WOOD: u16 = 192;
-    pub const STRIPPED_JUNGLE_WOOD: u16 = 193;
-    pub const STRIPPED_ACACIA_WOOD: u16 = 194;
-    pub const STRIPPED_CHERRY_WOOD: u16 = 195;
-    pub const STRIPPED_DARK_OAK_WOOD: u16 = 196;
-    pub const STRIPPED_PALE_OAK_WOOD: u16 = 197;
-    pub const STRIPPED_MANGROVE_WOOD: u16 = 198;
-    pub const STRIPPED_POPLAR_WOOD: u16 = 199;
-    pub const STRIPPED_CRIMSON_HYPHAE: u16 = 200;
-    pub const STRIPPED_WARPED_HYPHAE: u16 = 201;
-    pub const STRIPPED_BAMBOO_BLOCK: u16 = 202;
-    pub const OAK_WOOD: u16 = 203;
-    pub const SPRUCE_WOOD: u16 = 204;
-    pub const BIRCH_WOOD: u16 = 205;
-    pub const JUNGLE_WOOD: u16 = 206;
-    pub const ACACIA_WOOD: u16 = 207;
-    pub const CHERRY_WOOD: u16 = 208;
-    pub const PALE_OAK_WOOD: u16 = 209;
-    pub const DARK_OAK_WOOD: u16 = 210;
-    pub const MANGROVE_WOOD: u16 = 211;
-    pub const POPLAR_WOOD: u16 = 212;
-    pub const CRIMSON_HYPHAE: u16 = 213;
-    pub const WARPED_HYPHAE: u16 = 214;
-    pub const OAK_LEAVES: u16 = 215;
-    pub const SPRUCE_LEAVES: u16 = 216;
-    pub const BIRCH_LEAVES: u16 = 217;
-    pub const JUNGLE_LEAVES: u16 = 218;
-    pub const ACACIA_LEAVES: u16 = 219;
-    pub const CHERRY_LEAVES: u16 = 220;
-    pub const DARK_OAK_LEAVES: u16 = 221;
-    pub const PALE_OAK_LEAVES: u16 = 222;
-    pub const MANGROVE_LEAVES: u16 = 223;
-    pub const RED_POPLAR_LEAVES: u16 = 224;
-    pub const ORANGE_POPLAR_LEAVES: u16 = 225;
-    pub const YELLOW_POPLAR_LEAVES: u16 = 226;
-    pub const AZALEA_LEAVES: u16 = 227;
-    pub const FLOWERING_AZALEA_LEAVES: u16 = 228;
-    pub const SPONGE: u16 = 229;
-    pub const WET_SPONGE: u16 = 230;
-    pub const GLASS: u16 = 231;
-    pub const TINTED_GLASS: u16 = 232;
-    pub const LAPIS_BLOCK: u16 = 233;
-    pub const SANDSTONE: u16 = 234;
-    pub const CHISELED_SANDSTONE: u16 = 235;
-    pub const CUT_SANDSTONE: u16 = 236;
-    pub const COBWEB: u16 = 237;
-    pub const SHORT_GRASS: u16 = 238;
-    pub const FERN: u16 = 239;
-    pub const BUSH: u16 = 240;
-    pub const RED_SHRUB: u16 = 241;
-    pub const AZALEA: u16 = 242;
-    pub const FLOWERING_AZALEA: u16 = 243;
-    pub const DEAD_BUSH: u16 = 244;
-    pub const FIREFLY_BUSH: u16 = 245;
-    pub const SHORT_DRY_GRASS: u16 = 246;
-    pub const TALL_DRY_GRASS: u16 = 247;
-    pub const SEAGRASS: u16 = 248;
-    pub const SEA_PICKLE: u16 = 249;
-    pub const WHITE_WOOL: u16 = 250;
-    pub const ORANGE_WOOL: u16 = 251;
-    pub const MAGENTA_WOOL: u16 = 252;
-    pub const LIGHT_BLUE_WOOL: u16 = 253;
-    pub const YELLOW_WOOL: u16 = 254;
-    pub const LIME_WOOL: u16 = 255;
-    pub const PINK_WOOL: u16 = 256;
-    pub const GRAY_WOOL: u16 = 257;
-    pub const LIGHT_GRAY_WOOL: u16 = 258;
-    pub const CYAN_WOOL: u16 = 259;
-    pub const PURPLE_WOOL: u16 = 260;
-    pub const BLUE_WOOL: u16 = 261;
-    pub const BROWN_WOOL: u16 = 262;
-    pub const GREEN_WOOL: u16 = 263;
-    pub const RED_WOOL: u16 = 264;
-    pub const BLACK_WOOL: u16 = 265;
-    pub const WHITE_WOOL_STAIRS: u16 = 266;
-    pub const ORANGE_WOOL_STAIRS: u16 = 267;
-    pub const MAGENTA_WOOL_STAIRS: u16 = 268;
-    pub const LIGHT_BLUE_WOOL_STAIRS: u16 = 269;
-    pub const YELLOW_WOOL_STAIRS: u16 = 270;
-    pub const LIME_WOOL_STAIRS: u16 = 271;
-    pub const PINK_WOOL_STAIRS: u16 = 272;
-    pub const GRAY_WOOL_STAIRS: u16 = 273;
-    pub const LIGHT_GRAY_WOOL_STAIRS: u16 = 274;
-    pub const CYAN_WOOL_STAIRS: u16 = 275;
-    pub const PURPLE_WOOL_STAIRS: u16 = 276;
-    pub const BLUE_WOOL_STAIRS: u16 = 277;
-    pub const BROWN_WOOL_STAIRS: u16 = 278;
-    pub const GREEN_WOOL_STAIRS: u16 = 279;
-    pub const RED_WOOL_STAIRS: u16 = 280;
-    pub const BLACK_WOOL_STAIRS: u16 = 281;
-    pub const WHITE_WOOL_SLAB: u16 = 282;
-    pub const ORANGE_WOOL_SLAB: u16 = 283;
-    pub const MAGENTA_WOOL_SLAB: u16 = 284;
-    pub const LIGHT_BLUE_WOOL_SLAB: u16 = 285;
-    pub const YELLOW_WOOL_SLAB: u16 = 286;
-    pub const LIME_WOOL_SLAB: u16 = 287;
-    pub const PINK_WOOL_SLAB: u16 = 288;
-    pub const GRAY_WOOL_SLAB: u16 = 289;
-    pub const LIGHT_GRAY_WOOL_SLAB: u16 = 290;
-    pub const CYAN_WOOL_SLAB: u16 = 291;
-    pub const PURPLE_WOOL_SLAB: u16 = 292;
-    pub const BLUE_WOOL_SLAB: u16 = 293;
-    pub const BROWN_WOOL_SLAB: u16 = 294;
-    pub const GREEN_WOOL_SLAB: u16 = 295;
-    pub const RED_WOOL_SLAB: u16 = 296;
-    pub const BLACK_WOOL_SLAB: u16 = 297;
-    pub const DANDELION: u16 = 298;
-    pub const GOLDEN_DANDELION: u16 = 299;
-    pub const OPEN_EYEBLOSSOM: u16 = 300;
-    pub const CLOSED_EYEBLOSSOM: u16 = 301;
-    pub const POPPY: u16 = 302;
-    pub const BLUE_ORCHID: u16 = 303;
-    pub const ALLIUM: u16 = 304;
-    pub const AZURE_BLUET: u16 = 305;
-    pub const RED_TULIP: u16 = 306;
-    pub const ORANGE_TULIP: u16 = 307;
-    pub const WHITE_TULIP: u16 = 308;
-    pub const PINK_TULIP: u16 = 309;
-    pub const OXEYE_DAISY: u16 = 310;
-    pub const CORNFLOWER: u16 = 311;
-    pub const LILY_OF_THE_VALLEY: u16 = 312;
-    pub const WITHER_ROSE: u16 = 313;
-    pub const TORCHFLOWER: u16 = 314;
-    pub const PITCHER_PLANT: u16 = 315;
-    pub const SPORE_BLOSSOM: u16 = 316;
-    pub const BROWN_MUSHROOM: u16 = 317;
-    pub const RED_MUSHROOM: u16 = 318;
-    pub const SHELF_MUSHROOM: u16 = 319;
-    pub const CRIMSON_FUNGUS: u16 = 320;
-    pub const WARPED_FUNGUS: u16 = 321;
-    pub const CRIMSON_ROOTS: u16 = 322;
-    pub const WARPED_ROOTS: u16 = 323;
-    pub const NETHER_SPROUTS: u16 = 324;
-    pub const WEEPING_VINES: u16 = 325;
-    pub const TWISTING_VINES: u16 = 326;
-    pub const SUGAR_CANE: u16 = 327;
-    pub const KELP: u16 = 328;
-    pub const PINK_PETALS: u16 = 329;
-    pub const WILDFLOWERS: u16 = 330;
-    pub const LEAF_LITTER: u16 = 331;
-    pub const MOSS_CARPET: u16 = 332;
-    pub const MOSS_BLOCK: u16 = 333;
-    pub const PALE_MOSS_CARPET: u16 = 334;
-    pub const PALE_HANGING_MOSS: u16 = 335;
-    pub const PALE_MOSS_BLOCK: u16 = 336;
-    pub const HANGING_ROOTS: u16 = 337;
-    pub const BIG_DRIPLEAF: u16 = 338;
-    pub const SMALL_DRIPLEAF: u16 = 339;
-    pub const BAMBOO: u16 = 340;
-    pub const OAK_SLAB: u16 = 341;
-    pub const SPRUCE_SLAB: u16 = 342;
-    pub const BIRCH_SLAB: u16 = 343;
-    pub const JUNGLE_SLAB: u16 = 344;
-    pub const ACACIA_SLAB: u16 = 345;
-    pub const CHERRY_SLAB: u16 = 346;
-    pub const DARK_OAK_SLAB: u16 = 347;
-    pub const PALE_OAK_SLAB: u16 = 348;
-    pub const MANGROVE_SLAB: u16 = 349;
-    pub const POPLAR_SLAB: u16 = 350;
-    pub const BAMBOO_SLAB: u16 = 351;
-    pub const BAMBOO_MOSAIC_SLAB: u16 = 352;
-    pub const CRIMSON_SLAB: u16 = 353;
-    pub const WARPED_SLAB: u16 = 354;
-    pub const STONE_SLAB: u16 = 355;
-    pub const SMOOTH_STONE_SLAB: u16 = 356;
-    pub const SANDSTONE_SLAB: u16 = 357;
-    pub const CUT_SANDSTONE_SLAB: u16 = 358;
-    pub const PETRIFIED_OAK_SLAB: u16 = 359;
-    pub const COBBLESTONE_SLAB: u16 = 360;
-    pub const BRICK_SLAB: u16 = 361;
-    pub const STONE_BRICK_SLAB: u16 = 362;
-    pub const MUD_BRICK_SLAB: u16 = 363;
-    pub const NETHER_BRICK_SLAB: u16 = 364;
-    pub const QUARTZ_SLAB: u16 = 365;
-    pub const RED_SANDSTONE_SLAB: u16 = 366;
-    pub const CUT_RED_SANDSTONE_SLAB: u16 = 367;
-    pub const PURPUR_SLAB: u16 = 368;
-    pub const PRISMARINE_SLAB: u16 = 369;
-    pub const PRISMARINE_BRICK_SLAB: u16 = 370;
-    pub const DARK_PRISMARINE_SLAB: u16 = 371;
-    pub const SMOOTH_QUARTZ: u16 = 372;
-    pub const SMOOTH_RED_SANDSTONE: u16 = 373;
-    pub const SMOOTH_SANDSTONE: u16 = 374;
-    pub const SMOOTH_STONE: u16 = 375;
-    pub const BRICKS: u16 = 376;
-    pub const ACACIA_SHELF: u16 = 377;
-    pub const BAMBOO_SHELF: u16 = 378;
-    pub const BIRCH_SHELF: u16 = 379;
-    pub const CHERRY_SHELF: u16 = 380;
-    pub const CRIMSON_SHELF: u16 = 381;
-    pub const DARK_OAK_SHELF: u16 = 382;
-    pub const JUNGLE_SHELF: u16 = 383;
-    pub const MANGROVE_SHELF: u16 = 384;
-    pub const POPLAR_SHELF: u16 = 385;
-    pub const OAK_SHELF: u16 = 386;
-    pub const PALE_OAK_SHELF: u16 = 387;
-    pub const SPRUCE_SHELF: u16 = 388;
-    pub const WARPED_SHELF: u16 = 389;
-    pub const BOOKSHELF: u16 = 390;
-    pub const CHISELED_BOOKSHELF: u16 = 391;
-    pub const DECORATED_POT: u16 = 392;
-    pub const MOSSY_COBBLESTONE: u16 = 393;
-    pub const OBSIDIAN: u16 = 394;
-    pub const TORCH: u16 = 395;
-    pub const END_ROD: u16 = 396;
-    pub const CHORUS_PLANT: u16 = 397;
-    pub const CHORUS_FLOWER: u16 = 398;
-    pub const PURPUR_BLOCK: u16 = 399;
-    pub const PURPUR_PILLAR: u16 = 400;
-    pub const PURPUR_STAIRS: u16 = 401;
-    pub const SPAWNER: u16 = 402;
-    pub const CREAKING_HEART: u16 = 403;
-    pub const CHEST: u16 = 404;
-    pub const CRAFTING_TABLE: u16 = 405;
-    pub const FARMLAND: u16 = 406;
-    pub const FURNACE: u16 = 407;
-    pub const LADDER: u16 = 408;
-    pub const COBBLESTONE_STAIRS: u16 = 409;
-    pub const SNOW: u16 = 410;
-    pub const ICE: u16 = 411;
-    pub const SNOW_BLOCK: u16 = 412;
-    pub const CACTUS: u16 = 413;
-    pub const CACTUS_FLOWER: u16 = 414;
-    pub const CLAY: u16 = 415;
-    pub const JUKEBOX: u16 = 416;
-    pub const OAK_FENCE: u16 = 417;
-    pub const SPRUCE_FENCE: u16 = 418;
-    pub const BIRCH_FENCE: u16 = 419;
-    pub const JUNGLE_FENCE: u16 = 420;
-    pub const ACACIA_FENCE: u16 = 421;
-    pub const CHERRY_FENCE: u16 = 422;
-    pub const DARK_OAK_FENCE: u16 = 423;
-    pub const PALE_OAK_FENCE: u16 = 424;
-    pub const MANGROVE_FENCE: u16 = 425;
-    pub const POPLAR_FENCE: u16 = 426;
-    pub const BAMBOO_FENCE: u16 = 427;
-    pub const CRIMSON_FENCE: u16 = 428;
-    pub const WARPED_FENCE: u16 = 429;
-    pub const PUMPKIN: u16 = 430;
-    pub const CARVED_PUMPKIN: u16 = 431;
-    pub const JACK_O_LANTERN: u16 = 432;
-    pub const NETHERRACK: u16 = 433;
-    pub const SOUL_SAND: u16 = 434;
-    pub const SOUL_SOIL: u16 = 435;
-    pub const BASALT: u16 = 436;
-    pub const POLISHED_BASALT: u16 = 437;
-    pub const SMOOTH_BASALT: u16 = 438;
-    pub const SOUL_TORCH: u16 = 439;
-    pub const COPPER_TORCH: u16 = 440;
-    pub const GLOWSTONE: u16 = 441;
-    pub const INFESTED_STONE: u16 = 442;
-    pub const INFESTED_COBBLESTONE: u16 = 443;
-    pub const INFESTED_STONE_BRICKS: u16 = 444;
-    pub const INFESTED_MOSSY_STONE_BRICKS: u16 = 445;
-    pub const INFESTED_CRACKED_STONE_BRICKS: u16 = 446;
-    pub const INFESTED_CHISELED_STONE_BRICKS: u16 = 447;
-    pub const INFESTED_DEEPSLATE: u16 = 448;
-    pub const STONE_BRICKS: u16 = 449;
-    pub const MOSSY_STONE_BRICKS: u16 = 450;
-    pub const CRACKED_STONE_BRICKS: u16 = 451;
-    pub const CHISELED_STONE_BRICKS: u16 = 452;
-    pub const PACKED_MUD: u16 = 453;
-    pub const MUD_BRICKS: u16 = 454;
-    pub const DEEPSLATE_BRICKS: u16 = 455;
-    pub const CRACKED_DEEPSLATE_BRICKS: u16 = 456;
-    pub const DEEPSLATE_TILES: u16 = 457;
-    pub const CRACKED_DEEPSLATE_TILES: u16 = 458;
-    pub const CHISELED_DEEPSLATE: u16 = 459;
-    pub const REINFORCED_DEEPSLATE: u16 = 460;
-    pub const BROWN_MUSHROOM_BLOCK: u16 = 461;
-    pub const RED_MUSHROOM_BLOCK: u16 = 462;
-    pub const MUSHROOM_STEM: u16 = 463;
-    pub const IRON_BARS: u16 = 464;
-    pub const COPPER_BARS: u16 = 465;
-    pub const EXPOSED_COPPER_BARS: u16 = 466;
-    pub const WEATHERED_COPPER_BARS: u16 = 467;
-    pub const OXIDIZED_COPPER_BARS: u16 = 468;
-    pub const WAXED_COPPER_BARS: u16 = 469;
-    pub const WAXED_EXPOSED_COPPER_BARS: u16 = 470;
-    pub const WAXED_WEATHERED_COPPER_BARS: u16 = 471;
-    pub const WAXED_OXIDIZED_COPPER_BARS: u16 = 472;
-    pub const IRON_CHAIN: u16 = 473;
-    pub const COPPER_CHAIN: u16 = 474;
-    pub const EXPOSED_COPPER_CHAIN: u16 = 475;
-    pub const WEATHERED_COPPER_CHAIN: u16 = 476;
-    pub const OXIDIZED_COPPER_CHAIN: u16 = 477;
-    pub const WAXED_COPPER_CHAIN: u16 = 478;
-    pub const WAXED_EXPOSED_COPPER_CHAIN: u16 = 479;
-    pub const WAXED_WEATHERED_COPPER_CHAIN: u16 = 480;
-    pub const WAXED_OXIDIZED_COPPER_CHAIN: u16 = 481;
-    pub const GLASS_PANE: u16 = 482;
-    pub const MELON: u16 = 483;
-    pub const VINE: u16 = 484;
-    pub const GLOW_LICHEN: u16 = 485;
-    pub const RESIN_CLUMP: u16 = 486;
-    pub const RESIN_BLOCK: u16 = 487;
-    pub const RESIN_BRICKS: u16 = 488;
-    pub const RESIN_BRICK_STAIRS: u16 = 489;
-    pub const RESIN_BRICK_SLAB: u16 = 490;
-    pub const RESIN_BRICK_WALL: u16 = 491;
-    pub const CHISELED_RESIN_BRICKS: u16 = 492;
-    pub const BRICK_STAIRS: u16 = 493;
-    pub const STONE_BRICK_STAIRS: u16 = 494;
-    pub const MUD_BRICK_STAIRS: u16 = 495;
-    pub const MYCELIUM: u16 = 496;
-    pub const LILY_PAD: u16 = 497;
-    pub const NETHER_BRICKS: u16 = 498;
-    pub const CRACKED_NETHER_BRICKS: u16 = 499;
-    pub const CHISELED_NETHER_BRICKS: u16 = 500;
-    pub const NETHER_BRICK_FENCE: u16 = 501;
-    pub const NETHER_BRICK_STAIRS: u16 = 502;
-    pub const SCULK: u16 = 503;
-    pub const SCULK_VEIN: u16 = 504;
-    pub const SCULK_CATALYST: u16 = 505;
-    pub const SCULK_SHRIEKER: u16 = 506;
-    pub const ENCHANTING_TABLE: u16 = 507;
-    pub const END_PORTAL_FRAME: u16 = 508;
-    pub const END_STONE: u16 = 509;
-    pub const END_STONE_BRICKS: u16 = 510;
-    pub const DRAGON_EGG: u16 = 511;
-    pub const SANDSTONE_STAIRS: u16 = 512;
-    pub const ENDER_CHEST: u16 = 513;
-    pub const EMERALD_BLOCK: u16 = 514;
-    pub const OAK_STAIRS: u16 = 515;
-    pub const SPRUCE_STAIRS: u16 = 516;
-    pub const BIRCH_STAIRS: u16 = 517;
-    pub const JUNGLE_STAIRS: u16 = 518;
-    pub const ACACIA_STAIRS: u16 = 519;
-    pub const CHERRY_STAIRS: u16 = 520;
-    pub const DARK_OAK_STAIRS: u16 = 521;
-    pub const PALE_OAK_STAIRS: u16 = 522;
-    pub const MANGROVE_STAIRS: u16 = 523;
-    pub const POPLAR_STAIRS: u16 = 524;
-    pub const BAMBOO_STAIRS: u16 = 525;
-    pub const BAMBOO_MOSAIC_STAIRS: u16 = 526;
-    pub const CRIMSON_STAIRS: u16 = 527;
-    pub const WARPED_STAIRS: u16 = 528;
-    pub const COMMAND_BLOCK: u16 = 529;
-    pub const BEACON: u16 = 530;
-    pub const COBBLESTONE_WALL: u16 = 531;
-    pub const MOSSY_COBBLESTONE_WALL: u16 = 532;
-    pub const BRICK_WALL: u16 = 533;
-    pub const PRISMARINE_WALL: u16 = 534;
-    pub const RED_SANDSTONE_WALL: u16 = 535;
-    pub const MOSSY_STONE_BRICK_WALL: u16 = 536;
-    pub const GRANITE_WALL: u16 = 537;
-    pub const STONE_BRICK_WALL: u16 = 538;
-    pub const MUD_BRICK_WALL: u16 = 539;
-    pub const NETHER_BRICK_WALL: u16 = 540;
-    pub const ANDESITE_WALL: u16 = 541;
-    pub const RED_NETHER_BRICK_WALL: u16 = 542;
-    pub const SANDSTONE_WALL: u16 = 543;
-    pub const END_STONE_BRICK_WALL: u16 = 544;
-    pub const DIORITE_WALL: u16 = 545;
-    pub const BLACKSTONE_WALL: u16 = 546;
-    pub const POLISHED_BLACKSTONE_WALL: u16 = 547;
-    pub const POLISHED_BLACKSTONE_BRICK_WALL: u16 = 548;
-    pub const COBBLED_DEEPSLATE_WALL: u16 = 549;
-    pub const POLISHED_DEEPSLATE_WALL: u16 = 550;
-    pub const DEEPSLATE_BRICK_WALL: u16 = 551;
-    pub const DEEPSLATE_TILE_WALL: u16 = 552;
-    pub const ANVIL: u16 = 553;
-    pub const CHIPPED_ANVIL: u16 = 554;
-    pub const DAMAGED_ANVIL: u16 = 555;
-    pub const CHISELED_QUARTZ_BLOCK: u16 = 556;
-    pub const QUARTZ_BLOCK: u16 = 557;
-    pub const QUARTZ_BRICKS: u16 = 558;
-    pub const QUARTZ_PILLAR: u16 = 559;
-    pub const QUARTZ_STAIRS: u16 = 560;
-    pub const WHITE_TERRACOTTA: u16 = 561;
-    pub const ORANGE_TERRACOTTA: u16 = 562;
-    pub const MAGENTA_TERRACOTTA: u16 = 563;
-    pub const LIGHT_BLUE_TERRACOTTA: u16 = 564;
-    pub const YELLOW_TERRACOTTA: u16 = 565;
-    pub const LIME_TERRACOTTA: u16 = 566;
-    pub const PINK_TERRACOTTA: u16 = 567;
-    pub const GRAY_TERRACOTTA: u16 = 568;
-    pub const LIGHT_GRAY_TERRACOTTA: u16 = 569;
-    pub const CYAN_TERRACOTTA: u16 = 570;
-    pub const PURPLE_TERRACOTTA: u16 = 571;
-    pub const BLUE_TERRACOTTA: u16 = 572;
-    pub const BROWN_TERRACOTTA: u16 = 573;
-    pub const GREEN_TERRACOTTA: u16 = 574;
-    pub const RED_TERRACOTTA: u16 = 575;
-    pub const BLACK_TERRACOTTA: u16 = 576;
-    pub const BARRIER: u16 = 577;
-    pub const LIGHT: u16 = 578;
-    pub const HAY_BLOCK: u16 = 579;
-    pub const WHITE_CARPET: u16 = 580;
-    pub const ORANGE_CARPET: u16 = 581;
-    pub const MAGENTA_CARPET: u16 = 582;
-    pub const LIGHT_BLUE_CARPET: u16 = 583;
-    pub const YELLOW_CARPET: u16 = 584;
-    pub const LIME_CARPET: u16 = 585;
-    pub const PINK_CARPET: u16 = 586;
-    pub const GRAY_CARPET: u16 = 587;
-    pub const LIGHT_GRAY_CARPET: u16 = 588;
-    pub const CYAN_CARPET: u16 = 589;
-    pub const PURPLE_CARPET: u16 = 590;
-    pub const BLUE_CARPET: u16 = 591;
-    pub const BROWN_CARPET: u16 = 592;
-    pub const GREEN_CARPET: u16 = 593;
-    pub const RED_CARPET: u16 = 594;
-    pub const BLACK_CARPET: u16 = 595;
-    pub const TERRACOTTA: u16 = 596;
-    pub const PACKED_ICE: u16 = 597;
-    pub const DIRT_PATH: u16 = 598;
-    pub const SUNFLOWER: u16 = 599;
-    pub const LILAC: u16 = 600;
-    pub const ROSE_BUSH: u16 = 601;
-    pub const PEONY: u16 = 602;
-    pub const TALL_GRASS: u16 = 603;
-    pub const LARGE_FERN: u16 = 604;
-    pub const WHITE_STAINED_GLASS: u16 = 605;
-    pub const ORANGE_STAINED_GLASS: u16 = 606;
-    pub const MAGENTA_STAINED_GLASS: u16 = 607;
-    pub const LIGHT_BLUE_STAINED_GLASS: u16 = 608;
-    pub const YELLOW_STAINED_GLASS: u16 = 609;
-    pub const LIME_STAINED_GLASS: u16 = 610;
-    pub const PINK_STAINED_GLASS: u16 = 611;
-    pub const GRAY_STAINED_GLASS: u16 = 612;
-    pub const LIGHT_GRAY_STAINED_GLASS: u16 = 613;
-    pub const CYAN_STAINED_GLASS: u16 = 614;
-    pub const PURPLE_STAINED_GLASS: u16 = 615;
-    pub const BLUE_STAINED_GLASS: u16 = 616;
-    pub const BROWN_STAINED_GLASS: u16 = 617;
-    pub const GREEN_STAINED_GLASS: u16 = 618;
-    pub const RED_STAINED_GLASS: u16 = 619;
-    pub const BLACK_STAINED_GLASS: u16 = 620;
-    pub const WHITE_STAINED_GLASS_PANE: u16 = 621;
-    pub const ORANGE_STAINED_GLASS_PANE: u16 = 622;
-    pub const MAGENTA_STAINED_GLASS_PANE: u16 = 623;
-    pub const LIGHT_BLUE_STAINED_GLASS_PANE: u16 = 624;
-    pub const YELLOW_STAINED_GLASS_PANE: u16 = 625;
-    pub const LIME_STAINED_GLASS_PANE: u16 = 626;
-    pub const PINK_STAINED_GLASS_PANE: u16 = 627;
-    pub const GRAY_STAINED_GLASS_PANE: u16 = 628;
-    pub const LIGHT_GRAY_STAINED_GLASS_PANE: u16 = 629;
-    pub const CYAN_STAINED_GLASS_PANE: u16 = 630;
-    pub const PURPLE_STAINED_GLASS_PANE: u16 = 631;
-    pub const BLUE_STAINED_GLASS_PANE: u16 = 632;
-    pub const BROWN_STAINED_GLASS_PANE: u16 = 633;
-    pub const GREEN_STAINED_GLASS_PANE: u16 = 634;
-    pub const RED_STAINED_GLASS_PANE: u16 = 635;
-    pub const BLACK_STAINED_GLASS_PANE: u16 = 636;
-    pub const PRISMARINE: u16 = 637;
-    pub const PRISMARINE_BRICKS: u16 = 638;
-    pub const DARK_PRISMARINE: u16 = 639;
-    pub const PRISMARINE_STAIRS: u16 = 640;
-    pub const PRISMARINE_BRICK_STAIRS: u16 = 641;
-    pub const DARK_PRISMARINE_STAIRS: u16 = 642;
-    pub const SEA_LANTERN: u16 = 643;
-    pub const RED_SANDSTONE: u16 = 644;
-    pub const CHISELED_RED_SANDSTONE: u16 = 645;
-    pub const CUT_RED_SANDSTONE: u16 = 646;
-    pub const RED_SANDSTONE_STAIRS: u16 = 647;
-    pub const REPEATING_COMMAND_BLOCK: u16 = 648;
-    pub const CHAIN_COMMAND_BLOCK: u16 = 649;
-    pub const MAGMA_BLOCK: u16 = 650;
-    pub const NETHER_WART_BLOCK: u16 = 651;
-    pub const WARPED_WART_BLOCK: u16 = 652;
-    pub const RED_NETHER_BRICKS: u16 = 653;
-    pub const BONE_BLOCK: u16 = 654;
-    pub const STRUCTURE_VOID: u16 = 655;
-    pub const SHULKER_BOX: u16 = 656;
-    pub const WHITE_SHULKER_BOX: u16 = 657;
-    pub const ORANGE_SHULKER_BOX: u16 = 658;
-    pub const MAGENTA_SHULKER_BOX: u16 = 659;
-    pub const LIGHT_BLUE_SHULKER_BOX: u16 = 660;
-    pub const YELLOW_SHULKER_BOX: u16 = 661;
-    pub const LIME_SHULKER_BOX: u16 = 662;
-    pub const PINK_SHULKER_BOX: u16 = 663;
-    pub const GRAY_SHULKER_BOX: u16 = 664;
-    pub const LIGHT_GRAY_SHULKER_BOX: u16 = 665;
-    pub const CYAN_SHULKER_BOX: u16 = 666;
-    pub const PURPLE_SHULKER_BOX: u16 = 667;
-    pub const BLUE_SHULKER_BOX: u16 = 668;
-    pub const BROWN_SHULKER_BOX: u16 = 669;
-    pub const GREEN_SHULKER_BOX: u16 = 670;
-    pub const RED_SHULKER_BOX: u16 = 671;
-    pub const BLACK_SHULKER_BOX: u16 = 672;
-    pub const WHITE_GLAZED_TERRACOTTA: u16 = 673;
-    pub const ORANGE_GLAZED_TERRACOTTA: u16 = 674;
-    pub const MAGENTA_GLAZED_TERRACOTTA: u16 = 675;
-    pub const LIGHT_BLUE_GLAZED_TERRACOTTA: u16 = 676;
-    pub const YELLOW_GLAZED_TERRACOTTA: u16 = 677;
-    pub const LIME_GLAZED_TERRACOTTA: u16 = 678;
-    pub const PINK_GLAZED_TERRACOTTA: u16 = 679;
-    pub const GRAY_GLAZED_TERRACOTTA: u16 = 680;
-    pub const LIGHT_GRAY_GLAZED_TERRACOTTA: u16 = 681;
-    pub const CYAN_GLAZED_TERRACOTTA: u16 = 682;
-    pub const PURPLE_GLAZED_TERRACOTTA: u16 = 683;
-    pub const BLUE_GLAZED_TERRACOTTA: u16 = 684;
-    pub const BROWN_GLAZED_TERRACOTTA: u16 = 685;
-    pub const GREEN_GLAZED_TERRACOTTA: u16 = 686;
-    pub const RED_GLAZED_TERRACOTTA: u16 = 687;
-    pub const BLACK_GLAZED_TERRACOTTA: u16 = 688;
-    pub const WHITE_CONCRETE: u16 = 689;
-    pub const ORANGE_CONCRETE: u16 = 690;
-    pub const MAGENTA_CONCRETE: u16 = 691;
-    pub const LIGHT_BLUE_CONCRETE: u16 = 692;
-    pub const YELLOW_CONCRETE: u16 = 693;
-    pub const LIME_CONCRETE: u16 = 694;
-    pub const PINK_CONCRETE: u16 = 695;
-    pub const GRAY_CONCRETE: u16 = 696;
-    pub const LIGHT_GRAY_CONCRETE: u16 = 697;
-    pub const CYAN_CONCRETE: u16 = 698;
-    pub const PURPLE_CONCRETE: u16 = 699;
-    pub const BLUE_CONCRETE: u16 = 700;
-    pub const BROWN_CONCRETE: u16 = 701;
-    pub const GREEN_CONCRETE: u16 = 702;
-    pub const RED_CONCRETE: u16 = 703;
-    pub const BLACK_CONCRETE: u16 = 704;
-    pub const WHITE_CONCRETE_STAIRS: u16 = 705;
-    pub const ORANGE_CONCRETE_STAIRS: u16 = 706;
-    pub const MAGENTA_CONCRETE_STAIRS: u16 = 707;
-    pub const LIGHT_BLUE_CONCRETE_STAIRS: u16 = 708;
-    pub const YELLOW_CONCRETE_STAIRS: u16 = 709;
-    pub const LIME_CONCRETE_STAIRS: u16 = 710;
-    pub const PINK_CONCRETE_STAIRS: u16 = 711;
-    pub const GRAY_CONCRETE_STAIRS: u16 = 712;
-    pub const LIGHT_GRAY_CONCRETE_STAIRS: u16 = 713;
-    pub const CYAN_CONCRETE_STAIRS: u16 = 714;
-    pub const PURPLE_CONCRETE_STAIRS: u16 = 715;
-    pub const BLUE_CONCRETE_STAIRS: u16 = 716;
-    pub const BROWN_CONCRETE_STAIRS: u16 = 717;
-    pub const GREEN_CONCRETE_STAIRS: u16 = 718;
-    pub const RED_CONCRETE_STAIRS: u16 = 719;
-    pub const BLACK_CONCRETE_STAIRS: u16 = 720;
-    pub const WHITE_CONCRETE_SLAB: u16 = 721;
-    pub const ORANGE_CONCRETE_SLAB: u16 = 722;
-    pub const MAGENTA_CONCRETE_SLAB: u16 = 723;
-    pub const LIGHT_BLUE_CONCRETE_SLAB: u16 = 724;
-    pub const YELLOW_CONCRETE_SLAB: u16 = 725;
-    pub const LIME_CONCRETE_SLAB: u16 = 726;
-    pub const PINK_CONCRETE_SLAB: u16 = 727;
-    pub const GRAY_CONCRETE_SLAB: u16 = 728;
-    pub const LIGHT_GRAY_CONCRETE_SLAB: u16 = 729;
-    pub const CYAN_CONCRETE_SLAB: u16 = 730;
-    pub const PURPLE_CONCRETE_SLAB: u16 = 731;
-    pub const BLUE_CONCRETE_SLAB: u16 = 732;
-    pub const BROWN_CONCRETE_SLAB: u16 = 733;
-    pub const GREEN_CONCRETE_SLAB: u16 = 734;
-    pub const RED_CONCRETE_SLAB: u16 = 735;
-    pub const BLACK_CONCRETE_SLAB: u16 = 736;
-    pub const WHITE_CONCRETE_POWDER: u16 = 737;
-    pub const ORANGE_CONCRETE_POWDER: u16 = 738;
-    pub const MAGENTA_CONCRETE_POWDER: u16 = 739;
-    pub const LIGHT_BLUE_CONCRETE_POWDER: u16 = 740;
-    pub const YELLOW_CONCRETE_POWDER: u16 = 741;
-    pub const LIME_CONCRETE_POWDER: u16 = 742;
-    pub const PINK_CONCRETE_POWDER: u16 = 743;
-    pub const GRAY_CONCRETE_POWDER: u16 = 744;
-    pub const LIGHT_GRAY_CONCRETE_POWDER: u16 = 745;
-    pub const CYAN_CONCRETE_POWDER: u16 = 746;
-    pub const PURPLE_CONCRETE_POWDER: u16 = 747;
-    pub const BLUE_CONCRETE_POWDER: u16 = 748;
-    pub const BROWN_CONCRETE_POWDER: u16 = 749;
-    pub const GREEN_CONCRETE_POWDER: u16 = 750;
-    pub const RED_CONCRETE_POWDER: u16 = 751;
-    pub const BLACK_CONCRETE_POWDER: u16 = 752;
-    pub const TURTLE_EGG: u16 = 753;
-    pub const SNIFFER_EGG: u16 = 754;
-    pub const DRIED_GHAST: u16 = 755;
-    pub const DEAD_TUBE_CORAL_BLOCK: u16 = 756;
-    pub const DEAD_BRAIN_CORAL_BLOCK: u16 = 757;
-    pub const DEAD_BUBBLE_CORAL_BLOCK: u16 = 758;
-    pub const DEAD_FIRE_CORAL_BLOCK: u16 = 759;
-    pub const DEAD_HORN_CORAL_BLOCK: u16 = 760;
-    pub const TUBE_CORAL_BLOCK: u16 = 761;
-    pub const BRAIN_CORAL_BLOCK: u16 = 762;
-    pub const BUBBLE_CORAL_BLOCK: u16 = 763;
-    pub const FIRE_CORAL_BLOCK: u16 = 764;
-    pub const HORN_CORAL_BLOCK: u16 = 765;
-    pub const TUBE_CORAL: u16 = 766;
-    pub const BRAIN_CORAL: u16 = 767;
-    pub const BUBBLE_CORAL: u16 = 768;
-    pub const FIRE_CORAL: u16 = 769;
-    pub const HORN_CORAL: u16 = 770;
-    pub const DEAD_BRAIN_CORAL: u16 = 771;
-    pub const DEAD_BUBBLE_CORAL: u16 = 772;
-    pub const DEAD_FIRE_CORAL: u16 = 773;
-    pub const DEAD_HORN_CORAL: u16 = 774;
-    pub const DEAD_TUBE_CORAL: u16 = 775;
-    pub const TUBE_CORAL_FAN: u16 = 776;
-    pub const BRAIN_CORAL_FAN: u16 = 777;
-    pub const BUBBLE_CORAL_FAN: u16 = 778;
-    pub const FIRE_CORAL_FAN: u16 = 779;
-    pub const HORN_CORAL_FAN: u16 = 780;
-    pub const DEAD_TUBE_CORAL_FAN: u16 = 781;
-    pub const DEAD_BRAIN_CORAL_FAN: u16 = 782;
-    pub const DEAD_BUBBLE_CORAL_FAN: u16 = 783;
-    pub const DEAD_FIRE_CORAL_FAN: u16 = 784;
-    pub const DEAD_HORN_CORAL_FAN: u16 = 785;
-    pub const BLUE_ICE: u16 = 786;
-    pub const CONDUIT: u16 = 787;
-    pub const POLISHED_GRANITE_STAIRS: u16 = 788;
-    pub const SMOOTH_RED_SANDSTONE_STAIRS: u16 = 789;
-    pub const MOSSY_STONE_BRICK_STAIRS: u16 = 790;
-    pub const POLISHED_DIORITE_STAIRS: u16 = 791;
-    pub const MOSSY_COBBLESTONE_STAIRS: u16 = 792;
-    pub const END_STONE_BRICK_STAIRS: u16 = 793;
-    pub const STONE_STAIRS: u16 = 794;
-    pub const SMOOTH_SANDSTONE_STAIRS: u16 = 795;
-    pub const SMOOTH_QUARTZ_STAIRS: u16 = 796;
-    pub const GRANITE_STAIRS: u16 = 797;
-    pub const ANDESITE_STAIRS: u16 = 798;
-    pub const RED_NETHER_BRICK_STAIRS: u16 = 799;
-    pub const POLISHED_ANDESITE_STAIRS: u16 = 800;
-    pub const DIORITE_STAIRS: u16 = 801;
-    pub const COBBLED_DEEPSLATE_STAIRS: u16 = 802;
-    pub const POLISHED_DEEPSLATE_STAIRS: u16 = 803;
-    pub const DEEPSLATE_BRICK_STAIRS: u16 = 804;
-    pub const DEEPSLATE_TILE_STAIRS: u16 = 805;
-    pub const POLISHED_GRANITE_SLAB: u16 = 806;
-    pub const SMOOTH_RED_SANDSTONE_SLAB: u16 = 807;
-    pub const MOSSY_STONE_BRICK_SLAB: u16 = 808;
-    pub const POLISHED_DIORITE_SLAB: u16 = 809;
-    pub const MOSSY_COBBLESTONE_SLAB: u16 = 810;
-    pub const END_STONE_BRICK_SLAB: u16 = 811;
-    pub const SMOOTH_SANDSTONE_SLAB: u16 = 812;
-    pub const SMOOTH_QUARTZ_SLAB: u16 = 813;
-    pub const GRANITE_SLAB: u16 = 814;
-    pub const ANDESITE_SLAB: u16 = 815;
-    pub const RED_NETHER_BRICK_SLAB: u16 = 816;
-    pub const POLISHED_ANDESITE_SLAB: u16 = 817;
-    pub const DIORITE_SLAB: u16 = 818;
-    pub const COBBLED_DEEPSLATE_SLAB: u16 = 819;
-    pub const POLISHED_DEEPSLATE_SLAB: u16 = 820;
-    pub const DEEPSLATE_BRICK_SLAB: u16 = 821;
-    pub const DEEPSLATE_TILE_SLAB: u16 = 822;
-    pub const SCAFFOLDING: u16 = 823;
-    pub const REDSTONE: u16 = 824;
-    pub const REDSTONE_TORCH: u16 = 825;
-    pub const REDSTONE_BLOCK: u16 = 826;
-    pub const REPEATER: u16 = 827;
-    pub const COMPARATOR: u16 = 828;
-    pub const PISTON: u16 = 829;
-    pub const STICKY_PISTON: u16 = 830;
-    pub const SLIME_BLOCK: u16 = 831;
-    pub const HONEY_BLOCK: u16 = 832;
-    pub const OBSERVER: u16 = 833;
-    pub const HOPPER: u16 = 834;
-    pub const DISPENSER: u16 = 835;
-    pub const DROPPER: u16 = 836;
-    pub const LECTERN: u16 = 837;
-    pub const TARGET: u16 = 838;
-    pub const LEVER: u16 = 839;
-    pub const LIGHTNING_ROD: u16 = 840;
-    pub const EXPOSED_LIGHTNING_ROD: u16 = 841;
-    pub const WEATHERED_LIGHTNING_ROD: u16 = 842;
-    pub const OXIDIZED_LIGHTNING_ROD: u16 = 843;
-    pub const WAXED_LIGHTNING_ROD: u16 = 844;
-    pub const WAXED_EXPOSED_LIGHTNING_ROD: u16 = 845;
-    pub const WAXED_WEATHERED_LIGHTNING_ROD: u16 = 846;
-    pub const WAXED_OXIDIZED_LIGHTNING_ROD: u16 = 847;
-    pub const DAYLIGHT_DETECTOR: u16 = 848;
-    pub const SCULK_SENSOR: u16 = 849;
-    pub const CALIBRATED_SCULK_SENSOR: u16 = 850;
-    pub const TRIPWIRE_HOOK: u16 = 851;
-    pub const TRAPPED_CHEST: u16 = 852;
-    pub const TNT: u16 = 853;
-    pub const REDSTONE_LAMP: u16 = 854;
-    pub const NOTE_BLOCK: u16 = 855;
-    pub const STONE_BUTTON: u16 = 856;
-    pub const POLISHED_BLACKSTONE_BUTTON: u16 = 857;
-    pub const OAK_BUTTON: u16 = 858;
-    pub const SPRUCE_BUTTON: u16 = 859;
-    pub const BIRCH_BUTTON: u16 = 860;
-    pub const JUNGLE_BUTTON: u16 = 861;
-    pub const ACACIA_BUTTON: u16 = 862;
-    pub const CHERRY_BUTTON: u16 = 863;
-    pub const DARK_OAK_BUTTON: u16 = 864;
-    pub const PALE_OAK_BUTTON: u16 = 865;
-    pub const MANGROVE_BUTTON: u16 = 866;
-    pub const POPLAR_BUTTON: u16 = 867;
-    pub const BAMBOO_BUTTON: u16 = 868;
-    pub const CRIMSON_BUTTON: u16 = 869;
-    pub const WARPED_BUTTON: u16 = 870;
-    pub const STONE_PRESSURE_PLATE: u16 = 871;
-    pub const POLISHED_BLACKSTONE_PRESSURE_PLATE: u16 = 872;
-    pub const LIGHT_WEIGHTED_PRESSURE_PLATE: u16 = 873;
-    pub const HEAVY_WEIGHTED_PRESSURE_PLATE: u16 = 874;
-    pub const OAK_PRESSURE_PLATE: u16 = 875;
-    pub const SPRUCE_PRESSURE_PLATE: u16 = 876;
-    pub const BIRCH_PRESSURE_PLATE: u16 = 877;
-    pub const JUNGLE_PRESSURE_PLATE: u16 = 878;
-    pub const ACACIA_PRESSURE_PLATE: u16 = 879;
-    pub const CHERRY_PRESSURE_PLATE: u16 = 880;
-    pub const DARK_OAK_PRESSURE_PLATE: u16 = 881;
-    pub const PALE_OAK_PRESSURE_PLATE: u16 = 882;
-    pub const MANGROVE_PRESSURE_PLATE: u16 = 883;
-    pub const POPLAR_PRESSURE_PLATE: u16 = 884;
-    pub const BAMBOO_PRESSURE_PLATE: u16 = 885;
-    pub const CRIMSON_PRESSURE_PLATE: u16 = 886;
-    pub const WARPED_PRESSURE_PLATE: u16 = 887;
-    pub const IRON_DOOR: u16 = 888;
-    pub const OAK_DOOR: u16 = 889;
-    pub const SPRUCE_DOOR: u16 = 890;
-    pub const BIRCH_DOOR: u16 = 891;
-    pub const JUNGLE_DOOR: u16 = 892;
-    pub const ACACIA_DOOR: u16 = 893;
-    pub const CHERRY_DOOR: u16 = 894;
-    pub const DARK_OAK_DOOR: u16 = 895;
-    pub const PALE_OAK_DOOR: u16 = 896;
-    pub const MANGROVE_DOOR: u16 = 897;
-    pub const POPLAR_DOOR: u16 = 898;
-    pub const BAMBOO_DOOR: u16 = 899;
-    pub const CRIMSON_DOOR: u16 = 900;
-    pub const WARPED_DOOR: u16 = 901;
-    pub const COPPER_DOOR: u16 = 902;
-    pub const EXPOSED_COPPER_DOOR: u16 = 903;
-    pub const WEATHERED_COPPER_DOOR: u16 = 904;
-    pub const OXIDIZED_COPPER_DOOR: u16 = 905;
-    pub const WAXED_COPPER_DOOR: u16 = 906;
-    pub const WAXED_EXPOSED_COPPER_DOOR: u16 = 907;
-    pub const WAXED_WEATHERED_COPPER_DOOR: u16 = 908;
-    pub const WAXED_OXIDIZED_COPPER_DOOR: u16 = 909;
-    pub const IRON_TRAPDOOR: u16 = 910;
-    pub const OAK_TRAPDOOR: u16 = 911;
-    pub const SPRUCE_TRAPDOOR: u16 = 912;
-    pub const BIRCH_TRAPDOOR: u16 = 913;
-    pub const JUNGLE_TRAPDOOR: u16 = 914;
-    pub const ACACIA_TRAPDOOR: u16 = 915;
-    pub const CHERRY_TRAPDOOR: u16 = 916;
-    pub const DARK_OAK_TRAPDOOR: u16 = 917;
-    pub const PALE_OAK_TRAPDOOR: u16 = 918;
-    pub const MANGROVE_TRAPDOOR: u16 = 919;
-    pub const POPLAR_TRAPDOOR: u16 = 920;
-    pub const BAMBOO_TRAPDOOR: u16 = 921;
-    pub const CRIMSON_TRAPDOOR: u16 = 922;
-    pub const WARPED_TRAPDOOR: u16 = 923;
-    pub const COPPER_TRAPDOOR: u16 = 924;
-    pub const EXPOSED_COPPER_TRAPDOOR: u16 = 925;
-    pub const WEATHERED_COPPER_TRAPDOOR: u16 = 926;
-    pub const OXIDIZED_COPPER_TRAPDOOR: u16 = 927;
-    pub const WAXED_COPPER_TRAPDOOR: u16 = 928;
-    pub const WAXED_EXPOSED_COPPER_TRAPDOOR: u16 = 929;
-    pub const WAXED_WEATHERED_COPPER_TRAPDOOR: u16 = 930;
-    pub const WAXED_OXIDIZED_COPPER_TRAPDOOR: u16 = 931;
-    pub const OAK_FENCE_GATE: u16 = 932;
-    pub const SPRUCE_FENCE_GATE: u16 = 933;
-    pub const BIRCH_FENCE_GATE: u16 = 934;
-    pub const JUNGLE_FENCE_GATE: u16 = 935;
-    pub const ACACIA_FENCE_GATE: u16 = 936;
-    pub const CHERRY_FENCE_GATE: u16 = 937;
-    pub const DARK_OAK_FENCE_GATE: u16 = 938;
-    pub const PALE_OAK_FENCE_GATE: u16 = 939;
-    pub const MANGROVE_FENCE_GATE: u16 = 940;
-    pub const POPLAR_FENCE_GATE: u16 = 941;
-    pub const BAMBOO_FENCE_GATE: u16 = 942;
-    pub const CRIMSON_FENCE_GATE: u16 = 943;
-    pub const WARPED_FENCE_GATE: u16 = 944;
-    pub const POWERED_RAIL: u16 = 945;
-    pub const DETECTOR_RAIL: u16 = 946;
-    pub const RAIL: u16 = 947;
-    pub const ACTIVATOR_RAIL: u16 = 948;
-    pub const SADDLE: u16 = 949;
-    pub const WHITE_HARNESS: u16 = 950;
-    pub const ORANGE_HARNESS: u16 = 951;
-    pub const MAGENTA_HARNESS: u16 = 952;
-    pub const LIGHT_BLUE_HARNESS: u16 = 953;
-    pub const YELLOW_HARNESS: u16 = 954;
-    pub const LIME_HARNESS: u16 = 955;
-    pub const PINK_HARNESS: u16 = 956;
-    pub const GRAY_HARNESS: u16 = 957;
-    pub const LIGHT_GRAY_HARNESS: u16 = 958;
-    pub const CYAN_HARNESS: u16 = 959;
-    pub const PURPLE_HARNESS: u16 = 960;
-    pub const BLUE_HARNESS: u16 = 961;
-    pub const BROWN_HARNESS: u16 = 962;
-    pub const GREEN_HARNESS: u16 = 963;
-    pub const RED_HARNESS: u16 = 964;
-    pub const BLACK_HARNESS: u16 = 965;
-    pub const MINECART: u16 = 966;
-    pub const CHEST_MINECART: u16 = 967;
-    pub const FURNACE_MINECART: u16 = 968;
-    pub const TNT_MINECART: u16 = 969;
-    pub const HOPPER_MINECART: u16 = 970;
-    pub const CARROT_ON_A_STICK: u16 = 971;
-    pub const WARPED_FUNGUS_ON_A_STICK: u16 = 972;
-    pub const PHANTOM_MEMBRANE: u16 = 973;
-    pub const ELYTRA: u16 = 974;
-    pub const OAK_BOAT: u16 = 975;
-    pub const OAK_CHEST_BOAT: u16 = 976;
-    pub const SPRUCE_BOAT: u16 = 977;
-    pub const SPRUCE_CHEST_BOAT: u16 = 978;
-    pub const BIRCH_BOAT: u16 = 979;
-    pub const BIRCH_CHEST_BOAT: u16 = 980;
-    pub const JUNGLE_BOAT: u16 = 981;
-    pub const JUNGLE_CHEST_BOAT: u16 = 982;
-    pub const ACACIA_BOAT: u16 = 983;
-    pub const ACACIA_CHEST_BOAT: u16 = 984;
-    pub const CHERRY_BOAT: u16 = 985;
-    pub const CHERRY_CHEST_BOAT: u16 = 986;
-    pub const DARK_OAK_BOAT: u16 = 987;
-    pub const DARK_OAK_CHEST_BOAT: u16 = 988;
-    pub const PALE_OAK_BOAT: u16 = 989;
-    pub const PALE_OAK_CHEST_BOAT: u16 = 990;
-    pub const MANGROVE_BOAT: u16 = 991;
-    pub const MANGROVE_CHEST_BOAT: u16 = 992;
-    pub const POPLAR_BOAT: u16 = 993;
-    pub const POPLAR_CHEST_BOAT: u16 = 994;
-    pub const BAMBOO_RAFT: u16 = 995;
-    pub const BAMBOO_CHEST_RAFT: u16 = 996;
-    pub const STRUCTURE_BLOCK: u16 = 997;
-    pub const JIGSAW: u16 = 998;
-    pub const TEST_BLOCK: u16 = 999;
-    pub const TEST_INSTANCE_BLOCK: u16 = 1000;
-    pub const TURTLE_HELMET: u16 = 1001;
-    pub const TURTLE_SCUTE: u16 = 1002;
-    pub const ARMADILLO_SCUTE: u16 = 1003;
-    pub const WOLF_ARMOR: u16 = 1004;
-    pub const FLINT_AND_STEEL: u16 = 1005;
-    pub const BOWL: u16 = 1006;
-    pub const APPLE: u16 = 1007;
-    pub const BOW: u16 = 1008;
-    pub const ARROW: u16 = 1009;
-    pub const COAL: u16 = 1010;
-    pub const CHARCOAL: u16 = 1011;
-    pub const DIAMOND: u16 = 1012;
-    pub const EMERALD: u16 = 1013;
-    pub const LAPIS_LAZULI: u16 = 1014;
-    pub const QUARTZ: u16 = 1015;
-    pub const AMETHYST_SHARD: u16 = 1016;
-    pub const RAW_IRON: u16 = 1017;
-    pub const IRON_INGOT: u16 = 1018;
-    pub const RAW_COPPER: u16 = 1019;
-    pub const COPPER_INGOT: u16 = 1020;
-    pub const RAW_GOLD: u16 = 1021;
-    pub const GOLD_INGOT: u16 = 1022;
-    pub const NETHERITE_INGOT: u16 = 1023;
-    pub const NETHERITE_SCRAP: u16 = 1024;
-    pub const WOODEN_SWORD: u16 = 1025;
-    pub const WOODEN_SHOVEL: u16 = 1026;
-    pub const WOODEN_PICKAXE: u16 = 1027;
-    pub const WOODEN_AXE: u16 = 1028;
-    pub const WOODEN_HOE: u16 = 1029;
-    pub const COPPER_SWORD: u16 = 1030;
-    pub const COPPER_SHOVEL: u16 = 1031;
-    pub const COPPER_PICKAXE: u16 = 1032;
-    pub const COPPER_AXE: u16 = 1033;
-    pub const COPPER_HOE: u16 = 1034;
-    pub const STONE_SWORD: u16 = 1035;
-    pub const STONE_SHOVEL: u16 = 1036;
-    pub const STONE_PICKAXE: u16 = 1037;
-    pub const STONE_AXE: u16 = 1038;
-    pub const STONE_HOE: u16 = 1039;
-    pub const GOLDEN_SWORD: u16 = 1040;
-    pub const GOLDEN_SHOVEL: u16 = 1041;
-    pub const GOLDEN_PICKAXE: u16 = 1042;
-    pub const GOLDEN_AXE: u16 = 1043;
-    pub const GOLDEN_HOE: u16 = 1044;
-    pub const IRON_SWORD: u16 = 1045;
-    pub const IRON_SHOVEL: u16 = 1046;
-    pub const IRON_PICKAXE: u16 = 1047;
-    pub const IRON_AXE: u16 = 1048;
-    pub const IRON_HOE: u16 = 1049;
-    pub const DIAMOND_SWORD: u16 = 1050;
-    pub const DIAMOND_SHOVEL: u16 = 1051;
-    pub const DIAMOND_PICKAXE: u16 = 1052;
-    pub const DIAMOND_AXE: u16 = 1053;
-    pub const DIAMOND_HOE: u16 = 1054;
-    pub const NETHERITE_SWORD: u16 = 1055;
-    pub const NETHERITE_SHOVEL: u16 = 1056;
-    pub const NETHERITE_PICKAXE: u16 = 1057;
-    pub const NETHERITE_AXE: u16 = 1058;
-    pub const NETHERITE_HOE: u16 = 1059;
-    pub const STICK: u16 = 1060;
-    pub const MUSHROOM_STEW: u16 = 1061;
-    pub const STRING: u16 = 1062;
-    pub const FEATHER: u16 = 1063;
-    pub const GUNPOWDER: u16 = 1064;
-    pub const WHEAT_SEEDS: u16 = 1065;
-    pub const WHEAT: u16 = 1066;
-    pub const BREAD: u16 = 1067;
-    pub const LEATHER_HELMET: u16 = 1068;
-    pub const LEATHER_CHESTPLATE: u16 = 1069;
-    pub const LEATHER_LEGGINGS: u16 = 1070;
-    pub const LEATHER_BOOTS: u16 = 1071;
-    pub const COPPER_HELMET: u16 = 1072;
-    pub const COPPER_CHESTPLATE: u16 = 1073;
-    pub const COPPER_LEGGINGS: u16 = 1074;
-    pub const COPPER_BOOTS: u16 = 1075;
-    pub const CHAINMAIL_HELMET: u16 = 1076;
-    pub const CHAINMAIL_CHESTPLATE: u16 = 1077;
-    pub const CHAINMAIL_LEGGINGS: u16 = 1078;
-    pub const CHAINMAIL_BOOTS: u16 = 1079;
-    pub const IRON_HELMET: u16 = 1080;
-    pub const IRON_CHESTPLATE: u16 = 1081;
-    pub const IRON_LEGGINGS: u16 = 1082;
-    pub const IRON_BOOTS: u16 = 1083;
-    pub const DIAMOND_HELMET: u16 = 1084;
-    pub const DIAMOND_CHESTPLATE: u16 = 1085;
-    pub const DIAMOND_LEGGINGS: u16 = 1086;
-    pub const DIAMOND_BOOTS: u16 = 1087;
-    pub const GOLDEN_HELMET: u16 = 1088;
-    pub const GOLDEN_CHESTPLATE: u16 = 1089;
-    pub const GOLDEN_LEGGINGS: u16 = 1090;
-    pub const GOLDEN_BOOTS: u16 = 1091;
-    pub const NETHERITE_HELMET: u16 = 1092;
-    pub const NETHERITE_CHESTPLATE: u16 = 1093;
-    pub const NETHERITE_LEGGINGS: u16 = 1094;
-    pub const NETHERITE_BOOTS: u16 = 1095;
-    pub const FLINT: u16 = 1096;
-    pub const PORKCHOP: u16 = 1097;
-    pub const COOKED_PORKCHOP: u16 = 1098;
-    pub const PAINTING: u16 = 1099;
-    pub const GOLDEN_APPLE: u16 = 1100;
-    pub const ENCHANTED_GOLDEN_APPLE: u16 = 1101;
-    pub const OAK_SIGN: u16 = 1102;
-    pub const SPRUCE_SIGN: u16 = 1103;
-    pub const BIRCH_SIGN: u16 = 1104;
-    pub const JUNGLE_SIGN: u16 = 1105;
-    pub const ACACIA_SIGN: u16 = 1106;
-    pub const CHERRY_SIGN: u16 = 1107;
-    pub const DARK_OAK_SIGN: u16 = 1108;
-    pub const PALE_OAK_SIGN: u16 = 1109;
-    pub const MANGROVE_SIGN: u16 = 1110;
-    pub const POPLAR_SIGN: u16 = 1111;
-    pub const BAMBOO_SIGN: u16 = 1112;
-    pub const CRIMSON_SIGN: u16 = 1113;
-    pub const WARPED_SIGN: u16 = 1114;
-    pub const OAK_HANGING_SIGN: u16 = 1115;
-    pub const SPRUCE_HANGING_SIGN: u16 = 1116;
-    pub const BIRCH_HANGING_SIGN: u16 = 1117;
-    pub const JUNGLE_HANGING_SIGN: u16 = 1118;
-    pub const ACACIA_HANGING_SIGN: u16 = 1119;
-    pub const CHERRY_HANGING_SIGN: u16 = 1120;
-    pub const DARK_OAK_HANGING_SIGN: u16 = 1121;
-    pub const PALE_OAK_HANGING_SIGN: u16 = 1122;
-    pub const MANGROVE_HANGING_SIGN: u16 = 1123;
-    pub const POPLAR_HANGING_SIGN: u16 = 1124;
-    pub const BAMBOO_HANGING_SIGN: u16 = 1125;
-    pub const CRIMSON_HANGING_SIGN: u16 = 1126;
-    pub const WARPED_HANGING_SIGN: u16 = 1127;
-    pub const BUCKET: u16 = 1128;
-    pub const WATER_BUCKET: u16 = 1129;
-    pub const LAVA_BUCKET: u16 = 1130;
-    pub const POWDER_SNOW_BUCKET: u16 = 1131;
-    pub const SNOWBALL: u16 = 1132;
-    pub const LEATHER: u16 = 1133;
-    pub const MILK_BUCKET: u16 = 1134;
-    pub const PUFFERFISH_BUCKET: u16 = 1135;
-    pub const SALMON_BUCKET: u16 = 1136;
-    pub const COD_BUCKET: u16 = 1137;
-    pub const TROPICAL_FISH_BUCKET: u16 = 1138;
-    pub const AXOLOTL_BUCKET: u16 = 1139;
-    pub const SULFUR_CUBE_BUCKET: u16 = 1140;
-    pub const TADPOLE_BUCKET: u16 = 1141;
-    pub const BRICK: u16 = 1142;
-    pub const CLAY_BALL: u16 = 1143;
-    pub const DRIED_KELP_BLOCK: u16 = 1144;
-    pub const PAPER: u16 = 1145;
-    pub const BOOK: u16 = 1146;
-    pub const SLIME_BALL: u16 = 1147;
-    pub const EGG: u16 = 1148;
-    pub const BLUE_EGG: u16 = 1149;
-    pub const BROWN_EGG: u16 = 1150;
-    pub const COMPASS: u16 = 1151;
-    pub const RECOVERY_COMPASS: u16 = 1152;
-    pub const BUNDLE: u16 = 1153;
-    pub const WHITE_BUNDLE: u16 = 1154;
-    pub const ORANGE_BUNDLE: u16 = 1155;
-    pub const MAGENTA_BUNDLE: u16 = 1156;
-    pub const LIGHT_BLUE_BUNDLE: u16 = 1157;
-    pub const YELLOW_BUNDLE: u16 = 1158;
-    pub const LIME_BUNDLE: u16 = 1159;
-    pub const PINK_BUNDLE: u16 = 1160;
-    pub const GRAY_BUNDLE: u16 = 1161;
-    pub const LIGHT_GRAY_BUNDLE: u16 = 1162;
-    pub const CYAN_BUNDLE: u16 = 1163;
-    pub const PURPLE_BUNDLE: u16 = 1164;
-    pub const BLUE_BUNDLE: u16 = 1165;
-    pub const BROWN_BUNDLE: u16 = 1166;
-    pub const GREEN_BUNDLE: u16 = 1167;
-    pub const RED_BUNDLE: u16 = 1168;
-    pub const BLACK_BUNDLE: u16 = 1169;
-    pub const WHITE_CUSHION: u16 = 1170;
-    pub const ORANGE_CUSHION: u16 = 1171;
-    pub const MAGENTA_CUSHION: u16 = 1172;
-    pub const LIGHT_BLUE_CUSHION: u16 = 1173;
-    pub const YELLOW_CUSHION: u16 = 1174;
-    pub const LIME_CUSHION: u16 = 1175;
-    pub const PINK_CUSHION: u16 = 1176;
-    pub const GRAY_CUSHION: u16 = 1177;
-    pub const LIGHT_GRAY_CUSHION: u16 = 1178;
-    pub const CYAN_CUSHION: u16 = 1179;
-    pub const PURPLE_CUSHION: u16 = 1180;
-    pub const BLUE_CUSHION: u16 = 1181;
-    pub const BROWN_CUSHION: u16 = 1182;
-    pub const GREEN_CUSHION: u16 = 1183;
-    pub const RED_CUSHION: u16 = 1184;
-    pub const BLACK_CUSHION: u16 = 1185;
-    pub const FISHING_ROD: u16 = 1186;
-    pub const CLOCK: u16 = 1187;
-    pub const SPYGLASS: u16 = 1188;
-    pub const GLOWSTONE_DUST: u16 = 1189;
-    pub const COD: u16 = 1190;
-    pub const SALMON: u16 = 1191;
-    pub const TROPICAL_FISH: u16 = 1192;
-    pub const PUFFERFISH: u16 = 1193;
-    pub const COOKED_COD: u16 = 1194;
-    pub const COOKED_SALMON: u16 = 1195;
-    pub const INK_SAC: u16 = 1196;
-    pub const GLOW_INK_SAC: u16 = 1197;
-    pub const COCOA_BEANS: u16 = 1198;
-    pub const WHITE_DYE: u16 = 1199;
-    pub const ORANGE_DYE: u16 = 1200;
-    pub const MAGENTA_DYE: u16 = 1201;
-    pub const LIGHT_BLUE_DYE: u16 = 1202;
-    pub const YELLOW_DYE: u16 = 1203;
-    pub const LIME_DYE: u16 = 1204;
-    pub const PINK_DYE: u16 = 1205;
-    pub const GRAY_DYE: u16 = 1206;
-    pub const LIGHT_GRAY_DYE: u16 = 1207;
-    pub const CYAN_DYE: u16 = 1208;
-    pub const PURPLE_DYE: u16 = 1209;
-    pub const BLUE_DYE: u16 = 1210;
-    pub const BROWN_DYE: u16 = 1211;
-    pub const GREEN_DYE: u16 = 1212;
-    pub const RED_DYE: u16 = 1213;
-    pub const BLACK_DYE: u16 = 1214;
-    pub const BONE_MEAL: u16 = 1215;
-    pub const BONE: u16 = 1216;
-    pub const SUGAR: u16 = 1217;
-    pub const CAKE: u16 = 1218;
-    pub const WHITE_BED: u16 = 1219;
-    pub const ORANGE_BED: u16 = 1220;
-    pub const MAGENTA_BED: u16 = 1221;
-    pub const LIGHT_BLUE_BED: u16 = 1222;
-    pub const YELLOW_BED: u16 = 1223;
-    pub const LIME_BED: u16 = 1224;
-    pub const PINK_BED: u16 = 1225;
-    pub const GRAY_BED: u16 = 1226;
-    pub const LIGHT_GRAY_BED: u16 = 1227;
-    pub const CYAN_BED: u16 = 1228;
-    pub const PURPLE_BED: u16 = 1229;
-    pub const BLUE_BED: u16 = 1230;
-    pub const BROWN_BED: u16 = 1231;
-    pub const GREEN_BED: u16 = 1232;
-    pub const RED_BED: u16 = 1233;
-    pub const BLACK_BED: u16 = 1234;
-    pub const STRAW_BED: u16 = 1235;
-    pub const COOKIE: u16 = 1236;
-    pub const CRAFTER: u16 = 1237;
-    pub const FILLED_MAP: u16 = 1238;
-    pub const OCEAN_MONUMENT_MAP: u16 = 1239;
-    pub const WOODLAND_MANSION_MAP: u16 = 1240;
-    pub const BURIED_TRIAL_CHAMBERS_MAP: u16 = 1241;
-    pub const JUNGLE_PYRAMID_MAP: u16 = 1242;
-    pub const SWAMP_HUT_MAP: u16 = 1243;
-    pub const DESERT_VILLAGE_MAP: u16 = 1244;
-    pub const PLAINS_VILLAGE_MAP: u16 = 1245;
-    pub const SAVANNA_VILLAGE_MAP: u16 = 1246;
-    pub const SNOWY_VILLAGE_MAP: u16 = 1247;
-    pub const TAIGA_VILLAGE_MAP: u16 = 1248;
-    pub const BURIED_TREASURE_MAP: u16 = 1249;
-    pub const BURIED_ANCIENT_CITY_MAP: u16 = 1250;
-    pub const BURIED_MINESHAFT_MAP: u16 = 1251;
-    pub const DESERT_PYRAMID_MAP: u16 = 1252;
-    pub const ABANDONED_CAMP_MAP: u16 = 1253;
-    pub const WARM_OCEAN_RUINS_MAP: u16 = 1254;
-    pub const SHEARS: u16 = 1255;
-    pub const MELON_SLICE: u16 = 1256;
-    pub const DRIED_KELP: u16 = 1257;
-    pub const PUMPKIN_SEEDS: u16 = 1258;
-    pub const MELON_SEEDS: u16 = 1259;
-    pub const BEEF: u16 = 1260;
-    pub const COOKED_BEEF: u16 = 1261;
-    pub const CHICKEN: u16 = 1262;
-    pub const COOKED_CHICKEN: u16 = 1263;
-    pub const ROTTEN_FLESH: u16 = 1264;
-    pub const ENDER_PEARL: u16 = 1265;
-    pub const BLAZE_ROD: u16 = 1266;
-    pub const GHAST_TEAR: u16 = 1267;
-    pub const GOLD_NUGGET: u16 = 1268;
-    pub const NETHER_WART: u16 = 1269;
-    pub const GLASS_BOTTLE: u16 = 1270;
-    pub const POTION: u16 = 1271;
-    pub const SPIDER_EYE: u16 = 1272;
-    pub const FERMENTED_SPIDER_EYE: u16 = 1273;
-    pub const BLAZE_POWDER: u16 = 1274;
-    pub const MAGMA_CREAM: u16 = 1275;
-    pub const BREWING_STAND: u16 = 1276;
-    pub const CAULDRON: u16 = 1277;
-    pub const ENDER_EYE: u16 = 1278;
-    pub const GLISTERING_MELON_SLICE: u16 = 1279;
-    pub const CHICKEN_SPAWN_EGG: u16 = 1280;
-    pub const COW_SPAWN_EGG: u16 = 1281;
-    pub const PIG_SPAWN_EGG: u16 = 1282;
-    pub const SHEEP_SPAWN_EGG: u16 = 1283;
-    pub const CAMEL_SPAWN_EGG: u16 = 1284;
-    pub const DONKEY_SPAWN_EGG: u16 = 1285;
-    pub const HORSE_SPAWN_EGG: u16 = 1286;
-    pub const MULE_SPAWN_EGG: u16 = 1287;
-    pub const CAT_SPAWN_EGG: u16 = 1288;
-    pub const PARROT_SPAWN_EGG: u16 = 1289;
-    pub const WOLF_SPAWN_EGG: u16 = 1290;
-    pub const ARMADILLO_SPAWN_EGG: u16 = 1291;
-    pub const BAT_SPAWN_EGG: u16 = 1292;
-    pub const BEE_SPAWN_EGG: u16 = 1293;
-    pub const FOX_SPAWN_EGG: u16 = 1294;
-    pub const GOAT_SPAWN_EGG: u16 = 1295;
-    pub const LLAMA_SPAWN_EGG: u16 = 1296;
-    pub const OCELOT_SPAWN_EGG: u16 = 1297;
-    pub const PANDA_SPAWN_EGG: u16 = 1298;
-    pub const POLAR_BEAR_SPAWN_EGG: u16 = 1299;
-    pub const RABBIT_SPAWN_EGG: u16 = 1300;
-    pub const AXOLOTL_SPAWN_EGG: u16 = 1301;
-    pub const COD_SPAWN_EGG: u16 = 1302;
-    pub const DOLPHIN_SPAWN_EGG: u16 = 1303;
-    pub const FROG_SPAWN_EGG: u16 = 1304;
-    pub const GLOW_SQUID_SPAWN_EGG: u16 = 1305;
-    pub const NAUTILUS_SPAWN_EGG: u16 = 1306;
-    pub const PUFFERFISH_SPAWN_EGG: u16 = 1307;
-    pub const SALMON_SPAWN_EGG: u16 = 1308;
-    pub const SQUID_SPAWN_EGG: u16 = 1309;
-    pub const TADPOLE_SPAWN_EGG: u16 = 1310;
-    pub const TROPICAL_FISH_SPAWN_EGG: u16 = 1311;
-    pub const TURTLE_SPAWN_EGG: u16 = 1312;
-    pub const ALLAY_SPAWN_EGG: u16 = 1313;
-    pub const MOOSHROOM_SPAWN_EGG: u16 = 1314;
-    pub const SNIFFER_SPAWN_EGG: u16 = 1315;
-    pub const SULFUR_CUBE_SPAWN_EGG: u16 = 1316;
-    pub const COPPER_GOLEM_SPAWN_EGG: u16 = 1317;
-    pub const IRON_GOLEM_SPAWN_EGG: u16 = 1318;
-    pub const SNOW_GOLEM_SPAWN_EGG: u16 = 1319;
-    pub const TRADER_LLAMA_SPAWN_EGG: u16 = 1320;
-    pub const VILLAGER_SPAWN_EGG: u16 = 1321;
-    pub const WANDERING_TRADER_SPAWN_EGG: u16 = 1322;
-    pub const BOGGED_SPAWN_EGG: u16 = 1323;
-    pub const CAMEL_HUSK_SPAWN_EGG: u16 = 1324;
-    pub const DROWNED_SPAWN_EGG: u16 = 1325;
-    pub const HUSK_SPAWN_EGG: u16 = 1326;
-    pub const PARCHED_SPAWN_EGG: u16 = 1327;
-    pub const SKELETON_SPAWN_EGG: u16 = 1328;
-    pub const SKELETON_HORSE_SPAWN_EGG: u16 = 1329;
-    pub const STRAY_SPAWN_EGG: u16 = 1330;
-    pub const WITHER_SPAWN_EGG: u16 = 1331;
-    pub const WITHER_SKELETON_SPAWN_EGG: u16 = 1332;
-    pub const ZOMBIE_SPAWN_EGG: u16 = 1333;
-    pub const ZOMBIE_HORSE_SPAWN_EGG: u16 = 1334;
-    pub const ZOMBIE_NAUTILUS_SPAWN_EGG: u16 = 1335;
-    pub const ZOMBIE_VILLAGER_SPAWN_EGG: u16 = 1336;
-    pub const CAVE_SPIDER_SPAWN_EGG: u16 = 1337;
-    pub const SPIDER_SPAWN_EGG: u16 = 1338;
-    pub const BREEZE_SPAWN_EGG: u16 = 1339;
-    pub const CREAKING_SPAWN_EGG: u16 = 1340;
-    pub const CREEPER_SPAWN_EGG: u16 = 1341;
-    pub const ELDER_GUARDIAN_SPAWN_EGG: u16 = 1342;
-    pub const GUARDIAN_SPAWN_EGG: u16 = 1343;
-    pub const PHANTOM_SPAWN_EGG: u16 = 1344;
-    pub const SILVERFISH_SPAWN_EGG: u16 = 1345;
-    pub const SLIME_SPAWN_EGG: u16 = 1346;
-    pub const WARDEN_SPAWN_EGG: u16 = 1347;
-    pub const WITCH_SPAWN_EGG: u16 = 1348;
-    pub const EVOKER_SPAWN_EGG: u16 = 1349;
-    pub const PILLAGER_SPAWN_EGG: u16 = 1350;
-    pub const RAVAGER_SPAWN_EGG: u16 = 1351;
-    pub const VINDICATOR_SPAWN_EGG: u16 = 1352;
-    pub const VEX_SPAWN_EGG: u16 = 1353;
-    pub const BLAZE_SPAWN_EGG: u16 = 1354;
-    pub const GHAST_SPAWN_EGG: u16 = 1355;
-    pub const HAPPY_GHAST_SPAWN_EGG: u16 = 1356;
-    pub const HOGLIN_SPAWN_EGG: u16 = 1357;
-    pub const MAGMA_CUBE_SPAWN_EGG: u16 = 1358;
-    pub const PIGLIN_SPAWN_EGG: u16 = 1359;
-    pub const PIGLIN_BRUTE_SPAWN_EGG: u16 = 1360;
-    pub const STRIDER_SPAWN_EGG: u16 = 1361;
-    pub const ZOGLIN_SPAWN_EGG: u16 = 1362;
-    pub const ZOMBIFIED_PIGLIN_SPAWN_EGG: u16 = 1363;
-    pub const ENDER_DRAGON_SPAWN_EGG: u16 = 1364;
-    pub const ENDERMAN_SPAWN_EGG: u16 = 1365;
-    pub const ENDERMITE_SPAWN_EGG: u16 = 1366;
-    pub const SHULKER_SPAWN_EGG: u16 = 1367;
-    pub const EXPERIENCE_BOTTLE: u16 = 1368;
-    pub const FIRE_CHARGE: u16 = 1369;
-    pub const WIND_CHARGE: u16 = 1370;
-    pub const WRITABLE_BOOK: u16 = 1371;
-    pub const WRITTEN_BOOK: u16 = 1372;
-    pub const BREEZE_ROD: u16 = 1373;
-    pub const MACE: u16 = 1374;
-    pub const ITEM_FRAME: u16 = 1375;
-    pub const GLOW_ITEM_FRAME: u16 = 1376;
-    pub const FLOWER_POT: u16 = 1377;
-    pub const CARROT: u16 = 1378;
-    pub const POTATO: u16 = 1379;
-    pub const BAKED_POTATO: u16 = 1380;
-    pub const POISONOUS_POTATO: u16 = 1381;
-    pub const MAP: u16 = 1382;
-    pub const GOLDEN_CARROT: u16 = 1383;
-    pub const SKELETON_SKULL: u16 = 1384;
-    pub const WITHER_SKELETON_SKULL: u16 = 1385;
-    pub const PLAYER_HEAD: u16 = 1386;
-    pub const ZOMBIE_HEAD: u16 = 1387;
-    pub const CREEPER_HEAD: u16 = 1388;
-    pub const DRAGON_HEAD: u16 = 1389;
-    pub const PIGLIN_HEAD: u16 = 1390;
-    pub const NETHER_STAR: u16 = 1391;
-    pub const PUMPKIN_PIE: u16 = 1392;
-    pub const FIREWORK_ROCKET: u16 = 1393;
-    pub const FIREWORK_STAR: u16 = 1394;
-    pub const ENCHANTED_BOOK: u16 = 1395;
-    pub const NETHER_BRICK: u16 = 1396;
-    pub const RESIN_BRICK: u16 = 1397;
-    pub const PRISMARINE_SHARD: u16 = 1398;
-    pub const PRISMARINE_CRYSTALS: u16 = 1399;
-    pub const RABBIT: u16 = 1400;
-    pub const COOKED_RABBIT: u16 = 1401;
-    pub const RABBIT_STEW: u16 = 1402;
-    pub const RABBIT_FOOT: u16 = 1403;
-    pub const RABBIT_HIDE: u16 = 1404;
-    pub const ARMOR_STAND: u16 = 1405;
-    pub const COPPER_HORSE_ARMOR: u16 = 1406;
-    pub const IRON_HORSE_ARMOR: u16 = 1407;
-    pub const GOLDEN_HORSE_ARMOR: u16 = 1408;
-    pub const DIAMOND_HORSE_ARMOR: u16 = 1409;
-    pub const NETHERITE_HORSE_ARMOR: u16 = 1410;
-    pub const LEATHER_HORSE_ARMOR: u16 = 1411;
-    pub const LEAD: u16 = 1412;
-    pub const NAME_TAG: u16 = 1413;
-    pub const COMMAND_BLOCK_MINECART: u16 = 1414;
-    pub const MUTTON: u16 = 1415;
-    pub const COOKED_MUTTON: u16 = 1416;
-    pub const WHITE_BANNER: u16 = 1417;
-    pub const ORANGE_BANNER: u16 = 1418;
-    pub const MAGENTA_BANNER: u16 = 1419;
-    pub const LIGHT_BLUE_BANNER: u16 = 1420;
-    pub const YELLOW_BANNER: u16 = 1421;
-    pub const LIME_BANNER: u16 = 1422;
-    pub const PINK_BANNER: u16 = 1423;
-    pub const GRAY_BANNER: u16 = 1424;
-    pub const LIGHT_GRAY_BANNER: u16 = 1425;
-    pub const CYAN_BANNER: u16 = 1426;
-    pub const PURPLE_BANNER: u16 = 1427;
-    pub const BLUE_BANNER: u16 = 1428;
-    pub const BROWN_BANNER: u16 = 1429;
-    pub const GREEN_BANNER: u16 = 1430;
-    pub const RED_BANNER: u16 = 1431;
-    pub const BLACK_BANNER: u16 = 1432;
-    pub const END_CRYSTAL: u16 = 1433;
-    pub const CHORUS_FRUIT: u16 = 1434;
-    pub const POPPED_CHORUS_FRUIT: u16 = 1435;
-    pub const TORCHFLOWER_SEEDS: u16 = 1436;
-    pub const PITCHER_POD: u16 = 1437;
-    pub const BEETROOT: u16 = 1438;
-    pub const BEETROOT_SEEDS: u16 = 1439;
-    pub const BEETROOT_SOUP: u16 = 1440;
-    pub const DRAGON_BREATH: u16 = 1441;
-    pub const SPLASH_POTION: u16 = 1442;
-    pub const SPECTRAL_ARROW: u16 = 1443;
-    pub const TIPPED_ARROW: u16 = 1444;
-    pub const LINGERING_POTION: u16 = 1445;
-    pub const SHIELD: u16 = 1446;
-    pub const WOODEN_SPEAR: u16 = 1447;
-    pub const STONE_SPEAR: u16 = 1448;
-    pub const COPPER_SPEAR: u16 = 1449;
-    pub const IRON_SPEAR: u16 = 1450;
-    pub const GOLDEN_SPEAR: u16 = 1451;
-    pub const DIAMOND_SPEAR: u16 = 1452;
-    pub const NETHERITE_SPEAR: u16 = 1453;
-    pub const TOTEM_OF_UNDYING: u16 = 1454;
-    pub const SHULKER_SHELL: u16 = 1455;
-    pub const IRON_NUGGET: u16 = 1456;
-    pub const COPPER_NUGGET: u16 = 1457;
-    pub const KNOWLEDGE_BOOK: u16 = 1458;
-    pub const DEBUG_STICK: u16 = 1459;
-    pub const MUSIC_DISC_13: u16 = 1460;
-    pub const MUSIC_DISC_CAT: u16 = 1461;
-    pub const MUSIC_DISC_BLOCKS: u16 = 1462;
-    pub const MUSIC_DISC_BOUNCE: u16 = 1463;
-    pub const MUSIC_DISC_CHIRP: u16 = 1464;
-    pub const MUSIC_DISC_CREATOR: u16 = 1465;
-    pub const MUSIC_DISC_CREATOR_MUSIC_BOX: u16 = 1466;
-    pub const MUSIC_DISC_FAR: u16 = 1467;
-    pub const MUSIC_DISC_LAVA_CHICKEN: u16 = 1468;
-    pub const MUSIC_DISC_MALL: u16 = 1469;
-    pub const MUSIC_DISC_MELLOHI: u16 = 1470;
-    pub const MUSIC_DISC_STAL: u16 = 1471;
-    pub const MUSIC_DISC_STRAD: u16 = 1472;
-    pub const MUSIC_DISC_WARD: u16 = 1473;
-    pub const MUSIC_DISC_11: u16 = 1474;
-    pub const MUSIC_DISC_WAIT: u16 = 1475;
-    pub const MUSIC_DISC_OTHERSIDE: u16 = 1476;
-    pub const MUSIC_DISC_RELIC: u16 = 1477;
-    pub const MUSIC_DISC_5: u16 = 1478;
-    pub const MUSIC_DISC_PIGSTEP: u16 = 1479;
-    pub const MUSIC_DISC_PRECIPICE: u16 = 1480;
-    pub const MUSIC_DISC_TEARS: u16 = 1481;
-    pub const DISC_FRAGMENT_5: u16 = 1482;
-    pub const TRIDENT: u16 = 1483;
-    pub const NAUTILUS_SHELL: u16 = 1484;
-    pub const IRON_NAUTILUS_ARMOR: u16 = 1485;
-    pub const GOLDEN_NAUTILUS_ARMOR: u16 = 1486;
-    pub const DIAMOND_NAUTILUS_ARMOR: u16 = 1487;
-    pub const NETHERITE_NAUTILUS_ARMOR: u16 = 1488;
-    pub const COPPER_NAUTILUS_ARMOR: u16 = 1489;
-    pub const HEART_OF_THE_SEA: u16 = 1490;
-    pub const CROSSBOW: u16 = 1491;
-    pub const SUSPICIOUS_STEW: u16 = 1492;
-    pub const LOOM: u16 = 1493;
-    pub const FLOWER_BANNER_PATTERN: u16 = 1494;
-    pub const CREEPER_BANNER_PATTERN: u16 = 1495;
-    pub const SKULL_BANNER_PATTERN: u16 = 1496;
-    pub const MOJANG_BANNER_PATTERN: u16 = 1497;
-    pub const GLOBE_BANNER_PATTERN: u16 = 1498;
-    pub const PIGLIN_BANNER_PATTERN: u16 = 1499;
-    pub const FLOW_BANNER_PATTERN: u16 = 1500;
-    pub const GUSTER_BANNER_PATTERN: u16 = 1501;
-    pub const FIELD_MASONED_BANNER_PATTERN: u16 = 1502;
-    pub const BORDURE_INDENTED_BANNER_PATTERN: u16 = 1503;
-    pub const GOAT_HORN: u16 = 1504;
-    pub const COMPOSTER: u16 = 1505;
-    pub const BARREL: u16 = 1506;
-    pub const SMOKER: u16 = 1507;
-    pub const BLAST_FURNACE: u16 = 1508;
-    pub const CARTOGRAPHY_TABLE: u16 = 1509;
-    pub const FLETCHING_TABLE: u16 = 1510;
-    pub const GRINDSTONE: u16 = 1511;
-    pub const SMITHING_TABLE: u16 = 1512;
-    pub const STONECUTTER: u16 = 1513;
-    pub const BELL: u16 = 1514;
-    pub const LANTERN: u16 = 1515;
-    pub const SOUL_LANTERN: u16 = 1516;
-    pub const COPPER_LANTERN: u16 = 1517;
-    pub const EXPOSED_COPPER_LANTERN: u16 = 1518;
-    pub const WEATHERED_COPPER_LANTERN: u16 = 1519;
-    pub const OXIDIZED_COPPER_LANTERN: u16 = 1520;
-    pub const WAXED_COPPER_LANTERN: u16 = 1521;
-    pub const WAXED_EXPOSED_COPPER_LANTERN: u16 = 1522;
-    pub const WAXED_WEATHERED_COPPER_LANTERN: u16 = 1523;
-    pub const WAXED_OXIDIZED_COPPER_LANTERN: u16 = 1524;
-    pub const SWEET_BERRIES: u16 = 1525;
-    pub const GLOW_BERRIES: u16 = 1526;
-    pub const CAMPFIRE: u16 = 1527;
-    pub const SOUL_CAMPFIRE: u16 = 1528;
-    pub const SHROOMLIGHT: u16 = 1529;
-    pub const HONEYCOMB: u16 = 1530;
-    pub const BEE_NEST: u16 = 1531;
-    pub const BEEHIVE: u16 = 1532;
-    pub const HONEY_BOTTLE: u16 = 1533;
-    pub const HONEYCOMB_BLOCK: u16 = 1534;
-    pub const LODESTONE: u16 = 1535;
-    pub const CRYING_OBSIDIAN: u16 = 1536;
-    pub const BLACKSTONE: u16 = 1537;
-    pub const BLACKSTONE_SLAB: u16 = 1538;
-    pub const BLACKSTONE_STAIRS: u16 = 1539;
-    pub const GILDED_BLACKSTONE: u16 = 1540;
-    pub const POLISHED_BLACKSTONE: u16 = 1541;
-    pub const POLISHED_BLACKSTONE_SLAB: u16 = 1542;
-    pub const POLISHED_BLACKSTONE_STAIRS: u16 = 1543;
-    pub const CHISELED_POLISHED_BLACKSTONE: u16 = 1544;
-    pub const POLISHED_BLACKSTONE_BRICKS: u16 = 1545;
-    pub const POLISHED_BLACKSTONE_BRICK_SLAB: u16 = 1546;
-    pub const POLISHED_BLACKSTONE_BRICK_STAIRS: u16 = 1547;
-    pub const CRACKED_POLISHED_BLACKSTONE_BRICKS: u16 = 1548;
-    pub const RESPAWN_ANCHOR: u16 = 1549;
-    pub const CANDLE: u16 = 1550;
-    pub const WHITE_CANDLE: u16 = 1551;
-    pub const ORANGE_CANDLE: u16 = 1552;
-    pub const MAGENTA_CANDLE: u16 = 1553;
-    pub const LIGHT_BLUE_CANDLE: u16 = 1554;
-    pub const YELLOW_CANDLE: u16 = 1555;
-    pub const LIME_CANDLE: u16 = 1556;
-    pub const PINK_CANDLE: u16 = 1557;
-    pub const GRAY_CANDLE: u16 = 1558;
-    pub const LIGHT_GRAY_CANDLE: u16 = 1559;
-    pub const CYAN_CANDLE: u16 = 1560;
-    pub const PURPLE_CANDLE: u16 = 1561;
-    pub const BLUE_CANDLE: u16 = 1562;
-    pub const BROWN_CANDLE: u16 = 1563;
-    pub const GREEN_CANDLE: u16 = 1564;
-    pub const RED_CANDLE: u16 = 1565;
-    pub const BLACK_CANDLE: u16 = 1566;
-    pub const SMALL_AMETHYST_BUD: u16 = 1567;
-    pub const MEDIUM_AMETHYST_BUD: u16 = 1568;
-    pub const LARGE_AMETHYST_BUD: u16 = 1569;
-    pub const AMETHYST_CLUSTER: u16 = 1570;
-    pub const POINTED_DRIPSTONE: u16 = 1571;
-    pub const SULFUR_SPIKE: u16 = 1572;
-    pub const OCHRE_FROGLIGHT: u16 = 1573;
-    pub const VERDANT_FROGLIGHT: u16 = 1574;
-    pub const PEARLESCENT_FROGLIGHT: u16 = 1575;
-    pub const FROGSPAWN: u16 = 1576;
-    pub const ECHO_SHARD: u16 = 1577;
-    pub const BRUSH: u16 = 1578;
-    pub const NETHERITE_UPGRADE_SMITHING_TEMPLATE: u16 = 1579;
-    pub const SENTRY_ARMOR_TRIM_SMITHING_TEMPLATE: u16 = 1580;
-    pub const DUNE_ARMOR_TRIM_SMITHING_TEMPLATE: u16 = 1581;
-    pub const COAST_ARMOR_TRIM_SMITHING_TEMPLATE: u16 = 1582;
-    pub const WILD_ARMOR_TRIM_SMITHING_TEMPLATE: u16 = 1583;
-    pub const WARD_ARMOR_TRIM_SMITHING_TEMPLATE: u16 = 1584;
-    pub const EYE_ARMOR_TRIM_SMITHING_TEMPLATE: u16 = 1585;
-    pub const VEX_ARMOR_TRIM_SMITHING_TEMPLATE: u16 = 1586;
-    pub const TIDE_ARMOR_TRIM_SMITHING_TEMPLATE: u16 = 1587;
-    pub const SNOUT_ARMOR_TRIM_SMITHING_TEMPLATE: u16 = 1588;
-    pub const RIB_ARMOR_TRIM_SMITHING_TEMPLATE: u16 = 1589;
-    pub const SPIRE_ARMOR_TRIM_SMITHING_TEMPLATE: u16 = 1590;
-    pub const WAYFINDER_ARMOR_TRIM_SMITHING_TEMPLATE: u16 = 1591;
-    pub const SHAPER_ARMOR_TRIM_SMITHING_TEMPLATE: u16 = 1592;
-    pub const SILENCE_ARMOR_TRIM_SMITHING_TEMPLATE: u16 = 1593;
-    pub const RAISER_ARMOR_TRIM_SMITHING_TEMPLATE: u16 = 1594;
-    pub const HOST_ARMOR_TRIM_SMITHING_TEMPLATE: u16 = 1595;
-    pub const FLOW_ARMOR_TRIM_SMITHING_TEMPLATE: u16 = 1596;
-    pub const BOLT_ARMOR_TRIM_SMITHING_TEMPLATE: u16 = 1597;
-    pub const ANGLER_POTTERY_SHERD: u16 = 1598;
-    pub const ARCHER_POTTERY_SHERD: u16 = 1599;
-    pub const ARMS_UP_POTTERY_SHERD: u16 = 1600;
-    pub const BLADE_POTTERY_SHERD: u16 = 1601;
-    pub const BREWER_POTTERY_SHERD: u16 = 1602;
-    pub const BURN_POTTERY_SHERD: u16 = 1603;
-    pub const DANGER_POTTERY_SHERD: u16 = 1604;
-    pub const EXPLORER_POTTERY_SHERD: u16 = 1605;
-    pub const FLOW_POTTERY_SHERD: u16 = 1606;
-    pub const FRIEND_POTTERY_SHERD: u16 = 1607;
-    pub const GUSTER_POTTERY_SHERD: u16 = 1608;
-    pub const HEART_POTTERY_SHERD: u16 = 1609;
-    pub const HEARTBREAK_POTTERY_SHERD: u16 = 1610;
-    pub const HOWL_POTTERY_SHERD: u16 = 1611;
-    pub const MINER_POTTERY_SHERD: u16 = 1612;
-    pub const MOURNER_POTTERY_SHERD: u16 = 1613;
-    pub const PLENTY_POTTERY_SHERD: u16 = 1614;
-    pub const PRIZE_POTTERY_SHERD: u16 = 1615;
-    pub const SCRAPE_POTTERY_SHERD: u16 = 1616;
-    pub const SHEAF_POTTERY_SHERD: u16 = 1617;
-    pub const SHELTER_POTTERY_SHERD: u16 = 1618;
-    pub const SKULL_POTTERY_SHERD: u16 = 1619;
-    pub const SNORT_POTTERY_SHERD: u16 = 1620;
-    pub const COPPER_GRATE: u16 = 1621;
-    pub const EXPOSED_COPPER_GRATE: u16 = 1622;
-    pub const WEATHERED_COPPER_GRATE: u16 = 1623;
-    pub const OXIDIZED_COPPER_GRATE: u16 = 1624;
-    pub const WAXED_COPPER_GRATE: u16 = 1625;
-    pub const WAXED_EXPOSED_COPPER_GRATE: u16 = 1626;
-    pub const WAXED_WEATHERED_COPPER_GRATE: u16 = 1627;
-    pub const WAXED_OXIDIZED_COPPER_GRATE: u16 = 1628;
-    pub const COPPER_BULB: u16 = 1629;
-    pub const EXPOSED_COPPER_BULB: u16 = 1630;
-    pub const WEATHERED_COPPER_BULB: u16 = 1631;
-    pub const OXIDIZED_COPPER_BULB: u16 = 1632;
-    pub const WAXED_COPPER_BULB: u16 = 1633;
-    pub const WAXED_EXPOSED_COPPER_BULB: u16 = 1634;
-    pub const WAXED_WEATHERED_COPPER_BULB: u16 = 1635;
-    pub const WAXED_OXIDIZED_COPPER_BULB: u16 = 1636;
-    pub const COPPER_CHEST: u16 = 1637;
-    pub const EXPOSED_COPPER_CHEST: u16 = 1638;
-    pub const WEATHERED_COPPER_CHEST: u16 = 1639;
-    pub const OXIDIZED_COPPER_CHEST: u16 = 1640;
-    pub const WAXED_COPPER_CHEST: u16 = 1641;
-    pub const WAXED_EXPOSED_COPPER_CHEST: u16 = 1642;
-    pub const WAXED_WEATHERED_COPPER_CHEST: u16 = 1643;
-    pub const WAXED_OXIDIZED_COPPER_CHEST: u16 = 1644;
-    pub const COPPER_GOLEM_STATUE: u16 = 1645;
-    pub const EXPOSED_COPPER_GOLEM_STATUE: u16 = 1646;
-    pub const WEATHERED_COPPER_GOLEM_STATUE: u16 = 1647;
-    pub const OXIDIZED_COPPER_GOLEM_STATUE: u16 = 1648;
-    pub const WAXED_COPPER_GOLEM_STATUE: u16 = 1649;
-    pub const WAXED_EXPOSED_COPPER_GOLEM_STATUE: u16 = 1650;
-    pub const WAXED_WEATHERED_COPPER_GOLEM_STATUE: u16 = 1651;
-    pub const WAXED_OXIDIZED_COPPER_GOLEM_STATUE: u16 = 1652;
-    pub const TRIAL_SPAWNER: u16 = 1653;
-    pub const TRIAL_KEY: u16 = 1654;
-    pub const OMINOUS_TRIAL_KEY: u16 = 1655;
-    pub const VAULT: u16 = 1656;
-    pub const OMINOUS_BOTTLE: u16 = 1657;
+    pub const CALCITE_PILLAR: u16 = 12;
+    pub const CALCITE_SLAB: u16 = 13;
+    pub const CALCITE_STAIRS: u16 = 14;
+    pub const CALCITE_WALL: u16 = 15;
+    pub const POLISHED_CALCITE: u16 = 16;
+    pub const POLISHED_CALCITE_SLAB: u16 = 17;
+    pub const POLISHED_CALCITE_STAIRS: u16 = 18;
+    pub const POLISHED_CALCITE_WALL: u16 = 19;
+    pub const POLISHED_CALCITE_BRICKS: u16 = 20;
+    pub const POLISHED_CALCITE_BRICK_SLAB: u16 = 21;
+    pub const POLISHED_CALCITE_BRICK_STAIRS: u16 = 22;
+    pub const POLISHED_CALCITE_BRICK_WALL: u16 = 23;
+    pub const TUFF: u16 = 24;
+    pub const TUFF_SLAB: u16 = 25;
+    pub const TUFF_STAIRS: u16 = 26;
+    pub const TUFF_WALL: u16 = 27;
+    pub const CHISELED_TUFF: u16 = 28;
+    pub const POLISHED_TUFF: u16 = 29;
+    pub const POLISHED_TUFF_SLAB: u16 = 30;
+    pub const POLISHED_TUFF_STAIRS: u16 = 31;
+    pub const POLISHED_TUFF_WALL: u16 = 32;
+    pub const TUFF_BRICKS: u16 = 33;
+    pub const TUFF_BRICK_SLAB: u16 = 34;
+    pub const TUFF_BRICK_STAIRS: u16 = 35;
+    pub const TUFF_BRICK_WALL: u16 = 36;
+    pub const CHISELED_TUFF_BRICKS: u16 = 37;
+    pub const SULFUR: u16 = 38;
+    pub const POTENT_SULFUR: u16 = 39;
+    pub const SULFUR_SLAB: u16 = 40;
+    pub const SULFUR_STAIRS: u16 = 41;
+    pub const SULFUR_WALL: u16 = 42;
+    pub const POLISHED_SULFUR: u16 = 43;
+    pub const POLISHED_SULFUR_SLAB: u16 = 44;
+    pub const POLISHED_SULFUR_STAIRS: u16 = 45;
+    pub const POLISHED_SULFUR_WALL: u16 = 46;
+    pub const SULFUR_BRICKS: u16 = 47;
+    pub const SULFUR_BRICK_SLAB: u16 = 48;
+    pub const SULFUR_BRICK_STAIRS: u16 = 49;
+    pub const SULFUR_BRICK_WALL: u16 = 50;
+    pub const CHISELED_SULFUR: u16 = 51;
+    pub const CINNABAR: u16 = 52;
+    pub const CINNABAR_SLAB: u16 = 53;
+    pub const CINNABAR_STAIRS: u16 = 54;
+    pub const CINNABAR_WALL: u16 = 55;
+    pub const POLISHED_CINNABAR: u16 = 56;
+    pub const POLISHED_CINNABAR_SLAB: u16 = 57;
+    pub const POLISHED_CINNABAR_STAIRS: u16 = 58;
+    pub const POLISHED_CINNABAR_WALL: u16 = 59;
+    pub const CINNABAR_BRICKS: u16 = 60;
+    pub const CINNABAR_BRICK_SLAB: u16 = 61;
+    pub const CINNABAR_BRICK_STAIRS: u16 = 62;
+    pub const CINNABAR_BRICK_WALL: u16 = 63;
+    pub const CHISELED_CINNABAR: u16 = 64;
+    pub const DRIPSTONE_BLOCK: u16 = 65;
+    pub const GRASS_BLOCK: u16 = 66;
+    pub const DIRT: u16 = 67;
+    pub const COARSE_DIRT: u16 = 68;
+    pub const PODZOL: u16 = 69;
+    pub const ROOTED_DIRT: u16 = 70;
+    pub const MUD: u16 = 71;
+    pub const CRIMSON_NYLIUM: u16 = 72;
+    pub const WARPED_NYLIUM: u16 = 73;
+    pub const COBBLESTONE: u16 = 74;
+    pub const OAK_PLANKS: u16 = 75;
+    pub const SPRUCE_PLANKS: u16 = 76;
+    pub const BIRCH_PLANKS: u16 = 77;
+    pub const JUNGLE_PLANKS: u16 = 78;
+    pub const ACACIA_PLANKS: u16 = 79;
+    pub const CHERRY_PLANKS: u16 = 80;
+    pub const DARK_OAK_PLANKS: u16 = 81;
+    pub const PALE_OAK_PLANKS: u16 = 82;
+    pub const MANGROVE_PLANKS: u16 = 83;
+    pub const POPLAR_PLANKS: u16 = 84;
+    pub const BAMBOO_PLANKS: u16 = 85;
+    pub const CRIMSON_PLANKS: u16 = 86;
+    pub const WARPED_PLANKS: u16 = 87;
+    pub const BAMBOO_MOSAIC: u16 = 88;
+    pub const OAK_SAPLING: u16 = 89;
+    pub const SPRUCE_SAPLING: u16 = 90;
+    pub const BIRCH_SAPLING: u16 = 91;
+    pub const JUNGLE_SAPLING: u16 = 92;
+    pub const ACACIA_SAPLING: u16 = 93;
+    pub const CHERRY_SAPLING: u16 = 94;
+    pub const DARK_OAK_SAPLING: u16 = 95;
+    pub const PALE_OAK_SAPLING: u16 = 96;
+    pub const MANGROVE_PROPAGULE: u16 = 97;
+    pub const POPLAR_SAPLING: u16 = 98;
+    pub const BEDROCK: u16 = 99;
+    pub const SAND: u16 = 100;
+    pub const SUSPICIOUS_SAND: u16 = 101;
+    pub const SUSPICIOUS_GRAVEL: u16 = 102;
+    pub const RED_SAND: u16 = 103;
+    pub const GRAVEL: u16 = 104;
+    pub const COAL_ORE: u16 = 105;
+    pub const DEEPSLATE_COAL_ORE: u16 = 106;
+    pub const IRON_ORE: u16 = 107;
+    pub const DEEPSLATE_IRON_ORE: u16 = 108;
+    pub const COPPER_ORE: u16 = 109;
+    pub const DEEPSLATE_COPPER_ORE: u16 = 110;
+    pub const GOLD_ORE: u16 = 111;
+    pub const DEEPSLATE_GOLD_ORE: u16 = 112;
+    pub const REDSTONE_ORE: u16 = 113;
+    pub const DEEPSLATE_REDSTONE_ORE: u16 = 114;
+    pub const EMERALD_ORE: u16 = 115;
+    pub const DEEPSLATE_EMERALD_ORE: u16 = 116;
+    pub const LAPIS_ORE: u16 = 117;
+    pub const DEEPSLATE_LAPIS_ORE: u16 = 118;
+    pub const DIAMOND_ORE: u16 = 119;
+    pub const DEEPSLATE_DIAMOND_ORE: u16 = 120;
+    pub const NETHER_GOLD_ORE: u16 = 121;
+    pub const NETHER_QUARTZ_ORE: u16 = 122;
+    pub const ANCIENT_DEBRIS: u16 = 123;
+    pub const COAL_BLOCK: u16 = 124;
+    pub const RAW_IRON_BLOCK: u16 = 125;
+    pub const RAW_COPPER_BLOCK: u16 = 126;
+    pub const RAW_GOLD_BLOCK: u16 = 127;
+    pub const HEAVY_CORE: u16 = 128;
+    pub const AMETHYST_BLOCK: u16 = 129;
+    pub const BUDDING_AMETHYST: u16 = 130;
+    pub const IRON_BLOCK: u16 = 131;
+    pub const COPPER_BLOCK: u16 = 132;
+    pub const EXPOSED_COPPER: u16 = 133;
+    pub const WEATHERED_COPPER: u16 = 134;
+    pub const OXIDIZED_COPPER: u16 = 135;
+    pub const WAXED_COPPER_BLOCK: u16 = 136;
+    pub const WAXED_EXPOSED_COPPER: u16 = 137;
+    pub const WAXED_WEATHERED_COPPER: u16 = 138;
+    pub const WAXED_OXIDIZED_COPPER: u16 = 139;
+    pub const GOLD_BLOCK: u16 = 140;
+    pub const DIAMOND_BLOCK: u16 = 141;
+    pub const NETHERITE_BLOCK: u16 = 142;
+    pub const CHISELED_COPPER: u16 = 143;
+    pub const EXPOSED_CHISELED_COPPER: u16 = 144;
+    pub const WEATHERED_CHISELED_COPPER: u16 = 145;
+    pub const OXIDIZED_CHISELED_COPPER: u16 = 146;
+    pub const WAXED_CHISELED_COPPER: u16 = 147;
+    pub const WAXED_EXPOSED_CHISELED_COPPER: u16 = 148;
+    pub const WAXED_WEATHERED_CHISELED_COPPER: u16 = 149;
+    pub const WAXED_OXIDIZED_CHISELED_COPPER: u16 = 150;
+    pub const CUT_COPPER: u16 = 151;
+    pub const EXPOSED_CUT_COPPER: u16 = 152;
+    pub const WEATHERED_CUT_COPPER: u16 = 153;
+    pub const OXIDIZED_CUT_COPPER: u16 = 154;
+    pub const WAXED_CUT_COPPER: u16 = 155;
+    pub const WAXED_EXPOSED_CUT_COPPER: u16 = 156;
+    pub const WAXED_WEATHERED_CUT_COPPER: u16 = 157;
+    pub const WAXED_OXIDIZED_CUT_COPPER: u16 = 158;
+    pub const CUT_COPPER_STAIRS: u16 = 159;
+    pub const EXPOSED_CUT_COPPER_STAIRS: u16 = 160;
+    pub const WEATHERED_CUT_COPPER_STAIRS: u16 = 161;
+    pub const OXIDIZED_CUT_COPPER_STAIRS: u16 = 162;
+    pub const WAXED_CUT_COPPER_STAIRS: u16 = 163;
+    pub const WAXED_EXPOSED_CUT_COPPER_STAIRS: u16 = 164;
+    pub const WAXED_WEATHERED_CUT_COPPER_STAIRS: u16 = 165;
+    pub const WAXED_OXIDIZED_CUT_COPPER_STAIRS: u16 = 166;
+    pub const CUT_COPPER_SLAB: u16 = 167;
+    pub const EXPOSED_CUT_COPPER_SLAB: u16 = 168;
+    pub const WEATHERED_CUT_COPPER_SLAB: u16 = 169;
+    pub const OXIDIZED_CUT_COPPER_SLAB: u16 = 170;
+    pub const WAXED_CUT_COPPER_SLAB: u16 = 171;
+    pub const WAXED_EXPOSED_CUT_COPPER_SLAB: u16 = 172;
+    pub const WAXED_WEATHERED_CUT_COPPER_SLAB: u16 = 173;
+    pub const WAXED_OXIDIZED_CUT_COPPER_SLAB: u16 = 174;
+    pub const OAK_LOG: u16 = 175;
+    pub const SPRUCE_LOG: u16 = 176;
+    pub const BIRCH_LOG: u16 = 177;
+    pub const JUNGLE_LOG: u16 = 178;
+    pub const ACACIA_LOG: u16 = 179;
+    pub const CHERRY_LOG: u16 = 180;
+    pub const PALE_OAK_LOG: u16 = 181;
+    pub const DARK_OAK_LOG: u16 = 182;
+    pub const MANGROVE_LOG: u16 = 183;
+    pub const POPLAR_LOG: u16 = 184;
+    pub const MANGROVE_ROOTS: u16 = 185;
+    pub const MUDDY_MANGROVE_ROOTS: u16 = 186;
+    pub const CRIMSON_STEM: u16 = 187;
+    pub const WARPED_STEM: u16 = 188;
+    pub const BAMBOO_BLOCK: u16 = 189;
+    pub const STRIPPED_OAK_LOG: u16 = 190;
+    pub const STRIPPED_SPRUCE_LOG: u16 = 191;
+    pub const STRIPPED_BIRCH_LOG: u16 = 192;
+    pub const STRIPPED_JUNGLE_LOG: u16 = 193;
+    pub const STRIPPED_ACACIA_LOG: u16 = 194;
+    pub const STRIPPED_CHERRY_LOG: u16 = 195;
+    pub const STRIPPED_DARK_OAK_LOG: u16 = 196;
+    pub const STRIPPED_PALE_OAK_LOG: u16 = 197;
+    pub const STRIPPED_MANGROVE_LOG: u16 = 198;
+    pub const STRIPPED_POPLAR_LOG: u16 = 199;
+    pub const STRIPPED_CRIMSON_STEM: u16 = 200;
+    pub const STRIPPED_WARPED_STEM: u16 = 201;
+    pub const STRIPPED_OAK_WOOD: u16 = 202;
+    pub const STRIPPED_SPRUCE_WOOD: u16 = 203;
+    pub const STRIPPED_BIRCH_WOOD: u16 = 204;
+    pub const STRIPPED_JUNGLE_WOOD: u16 = 205;
+    pub const STRIPPED_ACACIA_WOOD: u16 = 206;
+    pub const STRIPPED_CHERRY_WOOD: u16 = 207;
+    pub const STRIPPED_DARK_OAK_WOOD: u16 = 208;
+    pub const STRIPPED_PALE_OAK_WOOD: u16 = 209;
+    pub const STRIPPED_MANGROVE_WOOD: u16 = 210;
+    pub const STRIPPED_POPLAR_WOOD: u16 = 211;
+    pub const STRIPPED_CRIMSON_HYPHAE: u16 = 212;
+    pub const STRIPPED_WARPED_HYPHAE: u16 = 213;
+    pub const STRIPPED_BAMBOO_BLOCK: u16 = 214;
+    pub const OAK_WOOD: u16 = 215;
+    pub const SPRUCE_WOOD: u16 = 216;
+    pub const BIRCH_WOOD: u16 = 217;
+    pub const JUNGLE_WOOD: u16 = 218;
+    pub const ACACIA_WOOD: u16 = 219;
+    pub const CHERRY_WOOD: u16 = 220;
+    pub const PALE_OAK_WOOD: u16 = 221;
+    pub const DARK_OAK_WOOD: u16 = 222;
+    pub const MANGROVE_WOOD: u16 = 223;
+    pub const POPLAR_WOOD: u16 = 224;
+    pub const CRIMSON_HYPHAE: u16 = 225;
+    pub const WARPED_HYPHAE: u16 = 226;
+    pub const OAK_LEAVES: u16 = 227;
+    pub const SPRUCE_LEAVES: u16 = 228;
+    pub const BIRCH_LEAVES: u16 = 229;
+    pub const JUNGLE_LEAVES: u16 = 230;
+    pub const ACACIA_LEAVES: u16 = 231;
+    pub const CHERRY_LEAVES: u16 = 232;
+    pub const DARK_OAK_LEAVES: u16 = 233;
+    pub const PALE_OAK_LEAVES: u16 = 234;
+    pub const MANGROVE_LEAVES: u16 = 235;
+    pub const RED_POPLAR_LEAVES: u16 = 236;
+    pub const ORANGE_POPLAR_LEAVES: u16 = 237;
+    pub const YELLOW_POPLAR_LEAVES: u16 = 238;
+    pub const AZALEA_LEAVES: u16 = 239;
+    pub const FLOWERING_AZALEA_LEAVES: u16 = 240;
+    pub const SPONGE: u16 = 241;
+    pub const WET_SPONGE: u16 = 242;
+    pub const GLASS: u16 = 243;
+    pub const TINTED_GLASS: u16 = 244;
+    pub const LAPIS_BLOCK: u16 = 245;
+    pub const SANDSTONE: u16 = 246;
+    pub const CHISELED_SANDSTONE: u16 = 247;
+    pub const CUT_SANDSTONE: u16 = 248;
+    pub const COBWEB: u16 = 249;
+    pub const SHORT_GRASS: u16 = 250;
+    pub const FERN: u16 = 251;
+    pub const BUSH: u16 = 252;
+    pub const RED_SHRUB: u16 = 253;
+    pub const AZALEA: u16 = 254;
+    pub const FLOWERING_AZALEA: u16 = 255;
+    pub const DEAD_BUSH: u16 = 256;
+    pub const FIREFLY_BUSH: u16 = 257;
+    pub const SHORT_DRY_GRASS: u16 = 258;
+    pub const TALL_DRY_GRASS: u16 = 259;
+    pub const SEAGRASS: u16 = 260;
+    pub const SEA_PICKLE: u16 = 261;
+    pub const WHITE_WOOL: u16 = 262;
+    pub const ORANGE_WOOL: u16 = 263;
+    pub const MAGENTA_WOOL: u16 = 264;
+    pub const LIGHT_BLUE_WOOL: u16 = 265;
+    pub const YELLOW_WOOL: u16 = 266;
+    pub const LIME_WOOL: u16 = 267;
+    pub const PINK_WOOL: u16 = 268;
+    pub const GRAY_WOOL: u16 = 269;
+    pub const LIGHT_GRAY_WOOL: u16 = 270;
+    pub const CYAN_WOOL: u16 = 271;
+    pub const PURPLE_WOOL: u16 = 272;
+    pub const BLUE_WOOL: u16 = 273;
+    pub const BROWN_WOOL: u16 = 274;
+    pub const GREEN_WOOL: u16 = 275;
+    pub const RED_WOOL: u16 = 276;
+    pub const BLACK_WOOL: u16 = 277;
+    pub const WHITE_WOOL_STAIRS: u16 = 278;
+    pub const ORANGE_WOOL_STAIRS: u16 = 279;
+    pub const MAGENTA_WOOL_STAIRS: u16 = 280;
+    pub const LIGHT_BLUE_WOOL_STAIRS: u16 = 281;
+    pub const YELLOW_WOOL_STAIRS: u16 = 282;
+    pub const LIME_WOOL_STAIRS: u16 = 283;
+    pub const PINK_WOOL_STAIRS: u16 = 284;
+    pub const GRAY_WOOL_STAIRS: u16 = 285;
+    pub const LIGHT_GRAY_WOOL_STAIRS: u16 = 286;
+    pub const CYAN_WOOL_STAIRS: u16 = 287;
+    pub const PURPLE_WOOL_STAIRS: u16 = 288;
+    pub const BLUE_WOOL_STAIRS: u16 = 289;
+    pub const BROWN_WOOL_STAIRS: u16 = 290;
+    pub const GREEN_WOOL_STAIRS: u16 = 291;
+    pub const RED_WOOL_STAIRS: u16 = 292;
+    pub const BLACK_WOOL_STAIRS: u16 = 293;
+    pub const WHITE_WOOL_SLAB: u16 = 294;
+    pub const ORANGE_WOOL_SLAB: u16 = 295;
+    pub const MAGENTA_WOOL_SLAB: u16 = 296;
+    pub const LIGHT_BLUE_WOOL_SLAB: u16 = 297;
+    pub const YELLOW_WOOL_SLAB: u16 = 298;
+    pub const LIME_WOOL_SLAB: u16 = 299;
+    pub const PINK_WOOL_SLAB: u16 = 300;
+    pub const GRAY_WOOL_SLAB: u16 = 301;
+    pub const LIGHT_GRAY_WOOL_SLAB: u16 = 302;
+    pub const CYAN_WOOL_SLAB: u16 = 303;
+    pub const PURPLE_WOOL_SLAB: u16 = 304;
+    pub const BLUE_WOOL_SLAB: u16 = 305;
+    pub const BROWN_WOOL_SLAB: u16 = 306;
+    pub const GREEN_WOOL_SLAB: u16 = 307;
+    pub const RED_WOOL_SLAB: u16 = 308;
+    pub const BLACK_WOOL_SLAB: u16 = 309;
+    pub const DANDELION: u16 = 310;
+    pub const GOLDEN_DANDELION: u16 = 311;
+    pub const OPEN_EYEBLOSSOM: u16 = 312;
+    pub const CLOSED_EYEBLOSSOM: u16 = 313;
+    pub const POPPY: u16 = 314;
+    pub const BLUE_ORCHID: u16 = 315;
+    pub const ALLIUM: u16 = 316;
+    pub const AZURE_BLUET: u16 = 317;
+    pub const RED_TULIP: u16 = 318;
+    pub const ORANGE_TULIP: u16 = 319;
+    pub const WHITE_TULIP: u16 = 320;
+    pub const PINK_TULIP: u16 = 321;
+    pub const OXEYE_DAISY: u16 = 322;
+    pub const CORNFLOWER: u16 = 323;
+    pub const LILY_OF_THE_VALLEY: u16 = 324;
+    pub const WITHER_ROSE: u16 = 325;
+    pub const TORCHFLOWER: u16 = 326;
+    pub const PITCHER_PLANT: u16 = 327;
+    pub const SPORE_BLOSSOM: u16 = 328;
+    pub const BROWN_MUSHROOM: u16 = 329;
+    pub const RED_MUSHROOM: u16 = 330;
+    pub const SHELF_MUSHROOM: u16 = 331;
+    pub const CRIMSON_FUNGUS: u16 = 332;
+    pub const WARPED_FUNGUS: u16 = 333;
+    pub const CRIMSON_ROOTS: u16 = 334;
+    pub const WARPED_ROOTS: u16 = 335;
+    pub const NETHER_SPROUTS: u16 = 336;
+    pub const WEEPING_VINES: u16 = 337;
+    pub const TWISTING_VINES: u16 = 338;
+    pub const SUGAR_CANE: u16 = 339;
+    pub const KELP: u16 = 340;
+    pub const PINK_PETALS: u16 = 341;
+    pub const WILDFLOWERS: u16 = 342;
+    pub const LEAF_LITTER: u16 = 343;
+    pub const MOSS_CARPET: u16 = 344;
+    pub const MOSS_BLOCK: u16 = 345;
+    pub const PALE_MOSS_CARPET: u16 = 346;
+    pub const PALE_HANGING_MOSS: u16 = 347;
+    pub const PALE_MOSS_BLOCK: u16 = 348;
+    pub const HANGING_ROOTS: u16 = 349;
+    pub const BIG_DRIPLEAF: u16 = 350;
+    pub const SMALL_DRIPLEAF: u16 = 351;
+    pub const BAMBOO: u16 = 352;
+    pub const OAK_SLAB: u16 = 353;
+    pub const SPRUCE_SLAB: u16 = 354;
+    pub const BIRCH_SLAB: u16 = 355;
+    pub const JUNGLE_SLAB: u16 = 356;
+    pub const ACACIA_SLAB: u16 = 357;
+    pub const CHERRY_SLAB: u16 = 358;
+    pub const DARK_OAK_SLAB: u16 = 359;
+    pub const PALE_OAK_SLAB: u16 = 360;
+    pub const MANGROVE_SLAB: u16 = 361;
+    pub const POPLAR_SLAB: u16 = 362;
+    pub const BAMBOO_SLAB: u16 = 363;
+    pub const BAMBOO_MOSAIC_SLAB: u16 = 364;
+    pub const CRIMSON_SLAB: u16 = 365;
+    pub const WARPED_SLAB: u16 = 366;
+    pub const STONE_SLAB: u16 = 367;
+    pub const SMOOTH_STONE_SLAB: u16 = 368;
+    pub const SANDSTONE_SLAB: u16 = 369;
+    pub const CUT_SANDSTONE_SLAB: u16 = 370;
+    pub const PETRIFIED_OAK_SLAB: u16 = 371;
+    pub const COBBLESTONE_SLAB: u16 = 372;
+    pub const BRICK_SLAB: u16 = 373;
+    pub const STONE_BRICK_SLAB: u16 = 374;
+    pub const MUD_BRICK_SLAB: u16 = 375;
+    pub const NETHER_BRICK_SLAB: u16 = 376;
+    pub const QUARTZ_SLAB: u16 = 377;
+    pub const RED_SANDSTONE_SLAB: u16 = 378;
+    pub const CUT_RED_SANDSTONE_SLAB: u16 = 379;
+    pub const PURPUR_SLAB: u16 = 380;
+    pub const PRISMARINE_SLAB: u16 = 381;
+    pub const PRISMARINE_BRICK_SLAB: u16 = 382;
+    pub const DARK_PRISMARINE_SLAB: u16 = 383;
+    pub const SMOOTH_QUARTZ: u16 = 384;
+    pub const SMOOTH_RED_SANDSTONE: u16 = 385;
+    pub const SMOOTH_SANDSTONE: u16 = 386;
+    pub const SMOOTH_STONE: u16 = 387;
+    pub const BRICKS: u16 = 388;
+    pub const ACACIA_SHELF: u16 = 389;
+    pub const BAMBOO_SHELF: u16 = 390;
+    pub const BIRCH_SHELF: u16 = 391;
+    pub const CHERRY_SHELF: u16 = 392;
+    pub const CRIMSON_SHELF: u16 = 393;
+    pub const DARK_OAK_SHELF: u16 = 394;
+    pub const JUNGLE_SHELF: u16 = 395;
+    pub const MANGROVE_SHELF: u16 = 396;
+    pub const POPLAR_SHELF: u16 = 397;
+    pub const OAK_SHELF: u16 = 398;
+    pub const PALE_OAK_SHELF: u16 = 399;
+    pub const SPRUCE_SHELF: u16 = 400;
+    pub const WARPED_SHELF: u16 = 401;
+    pub const BOOKSHELF: u16 = 402;
+    pub const CHISELED_BOOKSHELF: u16 = 403;
+    pub const DECORATED_POT: u16 = 404;
+    pub const MOSSY_COBBLESTONE: u16 = 405;
+    pub const OBSIDIAN: u16 = 406;
+    pub const TORCH: u16 = 407;
+    pub const END_ROD: u16 = 408;
+    pub const CHORUS_PLANT: u16 = 409;
+    pub const CHORUS_FLOWER: u16 = 410;
+    pub const PURPUR_BLOCK: u16 = 411;
+    pub const PURPUR_PILLAR: u16 = 412;
+    pub const PURPUR_STAIRS: u16 = 413;
+    pub const SPAWNER: u16 = 414;
+    pub const CREAKING_HEART: u16 = 415;
+    pub const CHEST: u16 = 416;
+    pub const CRAFTING_TABLE: u16 = 417;
+    pub const FARMLAND: u16 = 418;
+    pub const FURNACE: u16 = 419;
+    pub const LADDER: u16 = 420;
+    pub const COBBLESTONE_STAIRS: u16 = 421;
+    pub const SNOW: u16 = 422;
+    pub const ICE: u16 = 423;
+    pub const SNOW_BLOCK: u16 = 424;
+    pub const SNOW_BRICKS: u16 = 425;
+    pub const SNOW_BRICK_STAIRS: u16 = 426;
+    pub const SNOW_BRICK_SLAB: u16 = 427;
+    pub const SNOW_BRICK_WALL: u16 = 428;
+    pub const CACTUS: u16 = 429;
+    pub const CACTUS_FLOWER: u16 = 430;
+    pub const CLAY: u16 = 431;
+    pub const JUKEBOX: u16 = 432;
+    pub const OAK_FENCE: u16 = 433;
+    pub const SPRUCE_FENCE: u16 = 434;
+    pub const BIRCH_FENCE: u16 = 435;
+    pub const JUNGLE_FENCE: u16 = 436;
+    pub const ACACIA_FENCE: u16 = 437;
+    pub const CHERRY_FENCE: u16 = 438;
+    pub const DARK_OAK_FENCE: u16 = 439;
+    pub const PALE_OAK_FENCE: u16 = 440;
+    pub const MANGROVE_FENCE: u16 = 441;
+    pub const POPLAR_FENCE: u16 = 442;
+    pub const BAMBOO_FENCE: u16 = 443;
+    pub const CRIMSON_FENCE: u16 = 444;
+    pub const WARPED_FENCE: u16 = 445;
+    pub const PUMPKIN: u16 = 446;
+    pub const CARVED_PUMPKIN: u16 = 447;
+    pub const JACK_O_LANTERN: u16 = 448;
+    pub const NETHERRACK: u16 = 449;
+    pub const SOUL_SAND: u16 = 450;
+    pub const SOUL_SOIL: u16 = 451;
+    pub const BASALT: u16 = 452;
+    pub const POLISHED_BASALT: u16 = 453;
+    pub const SMOOTH_BASALT: u16 = 454;
+    pub const SOUL_TORCH: u16 = 455;
+    pub const COPPER_TORCH: u16 = 456;
+    pub const GLOWSTONE: u16 = 457;
+    pub const INFESTED_STONE: u16 = 458;
+    pub const INFESTED_COBBLESTONE: u16 = 459;
+    pub const INFESTED_STONE_BRICKS: u16 = 460;
+    pub const INFESTED_MOSSY_STONE_BRICKS: u16 = 461;
+    pub const INFESTED_CRACKED_STONE_BRICKS: u16 = 462;
+    pub const INFESTED_CHISELED_STONE_BRICKS: u16 = 463;
+    pub const INFESTED_DEEPSLATE: u16 = 464;
+    pub const STONE_BRICKS: u16 = 465;
+    pub const MOSSY_STONE_BRICKS: u16 = 466;
+    pub const CRACKED_STONE_BRICKS: u16 = 467;
+    pub const CHISELED_STONE_BRICKS: u16 = 468;
+    pub const PACKED_MUD: u16 = 469;
+    pub const MUD_BRICKS: u16 = 470;
+    pub const DEEPSLATE_BRICKS: u16 = 471;
+    pub const CRACKED_DEEPSLATE_BRICKS: u16 = 472;
+    pub const DEEPSLATE_TILES: u16 = 473;
+    pub const CRACKED_DEEPSLATE_TILES: u16 = 474;
+    pub const CHISELED_DEEPSLATE: u16 = 475;
+    pub const REINFORCED_DEEPSLATE: u16 = 476;
+    pub const BROWN_MUSHROOM_BLOCK: u16 = 477;
+    pub const RED_MUSHROOM_BLOCK: u16 = 478;
+    pub const MUSHROOM_STEM: u16 = 479;
+    pub const IRON_BARS: u16 = 480;
+    pub const COPPER_BARS: u16 = 481;
+    pub const EXPOSED_COPPER_BARS: u16 = 482;
+    pub const WEATHERED_COPPER_BARS: u16 = 483;
+    pub const OXIDIZED_COPPER_BARS: u16 = 484;
+    pub const WAXED_COPPER_BARS: u16 = 485;
+    pub const WAXED_EXPOSED_COPPER_BARS: u16 = 486;
+    pub const WAXED_WEATHERED_COPPER_BARS: u16 = 487;
+    pub const WAXED_OXIDIZED_COPPER_BARS: u16 = 488;
+    pub const IRON_CHAIN: u16 = 489;
+    pub const COPPER_CHAIN: u16 = 490;
+    pub const EXPOSED_COPPER_CHAIN: u16 = 491;
+    pub const WEATHERED_COPPER_CHAIN: u16 = 492;
+    pub const OXIDIZED_COPPER_CHAIN: u16 = 493;
+    pub const WAXED_COPPER_CHAIN: u16 = 494;
+    pub const WAXED_EXPOSED_COPPER_CHAIN: u16 = 495;
+    pub const WAXED_WEATHERED_COPPER_CHAIN: u16 = 496;
+    pub const WAXED_OXIDIZED_COPPER_CHAIN: u16 = 497;
+    pub const GLASS_PANE: u16 = 498;
+    pub const MELON: u16 = 499;
+    pub const VINE: u16 = 500;
+    pub const GLOW_LICHEN: u16 = 501;
+    pub const RESIN_CLUMP: u16 = 502;
+    pub const RESIN_BLOCK: u16 = 503;
+    pub const RESIN_BRICKS: u16 = 504;
+    pub const RESIN_BRICK_STAIRS: u16 = 505;
+    pub const RESIN_BRICK_SLAB: u16 = 506;
+    pub const RESIN_BRICK_WALL: u16 = 507;
+    pub const CHISELED_RESIN_BRICKS: u16 = 508;
+    pub const BRICK_STAIRS: u16 = 509;
+    pub const STONE_BRICK_STAIRS: u16 = 510;
+    pub const MUD_BRICK_STAIRS: u16 = 511;
+    pub const MYCELIUM: u16 = 512;
+    pub const LILY_PAD: u16 = 513;
+    pub const NETHER_BRICKS: u16 = 514;
+    pub const CRACKED_NETHER_BRICKS: u16 = 515;
+    pub const CHISELED_NETHER_BRICKS: u16 = 516;
+    pub const NETHER_BRICK_FENCE: u16 = 517;
+    pub const NETHER_BRICK_STAIRS: u16 = 518;
+    pub const SCULK: u16 = 519;
+    pub const SCULK_VEIN: u16 = 520;
+    pub const SCULK_CATALYST: u16 = 521;
+    pub const SCULK_SHRIEKER: u16 = 522;
+    pub const CHISELED_SOULSHALE: u16 = 523;
+    pub const ENCHANTING_TABLE: u16 = 524;
+    pub const END_PORTAL_FRAME: u16 = 525;
+    pub const END_STONE: u16 = 526;
+    pub const END_STONE_BRICKS: u16 = 527;
+    pub const DRAGON_EGG: u16 = 528;
+    pub const SANDSTONE_STAIRS: u16 = 529;
+    pub const ENDER_CHEST: u16 = 530;
+    pub const EMERALD_BLOCK: u16 = 531;
+    pub const OAK_STAIRS: u16 = 532;
+    pub const SPRUCE_STAIRS: u16 = 533;
+    pub const BIRCH_STAIRS: u16 = 534;
+    pub const JUNGLE_STAIRS: u16 = 535;
+    pub const ACACIA_STAIRS: u16 = 536;
+    pub const CHERRY_STAIRS: u16 = 537;
+    pub const DARK_OAK_STAIRS: u16 = 538;
+    pub const PALE_OAK_STAIRS: u16 = 539;
+    pub const MANGROVE_STAIRS: u16 = 540;
+    pub const POPLAR_STAIRS: u16 = 541;
+    pub const BAMBOO_STAIRS: u16 = 542;
+    pub const BAMBOO_MOSAIC_STAIRS: u16 = 543;
+    pub const CRIMSON_STAIRS: u16 = 544;
+    pub const WARPED_STAIRS: u16 = 545;
+    pub const COMMAND_BLOCK: u16 = 546;
+    pub const BEACON: u16 = 547;
+    pub const COBBLESTONE_WALL: u16 = 548;
+    pub const MOSSY_COBBLESTONE_WALL: u16 = 549;
+    pub const BRICK_WALL: u16 = 550;
+    pub const PRISMARINE_WALL: u16 = 551;
+    pub const RED_SANDSTONE_WALL: u16 = 552;
+    pub const MOSSY_STONE_BRICK_WALL: u16 = 553;
+    pub const GRANITE_WALL: u16 = 554;
+    pub const STONE_BRICK_WALL: u16 = 555;
+    pub const MUD_BRICK_WALL: u16 = 556;
+    pub const NETHER_BRICK_WALL: u16 = 557;
+    pub const ANDESITE_WALL: u16 = 558;
+    pub const RED_NETHER_BRICK_WALL: u16 = 559;
+    pub const SANDSTONE_WALL: u16 = 560;
+    pub const END_STONE_BRICK_WALL: u16 = 561;
+    pub const DIORITE_WALL: u16 = 562;
+    pub const BLACKSTONE_WALL: u16 = 563;
+    pub const POLISHED_BLACKSTONE_WALL: u16 = 564;
+    pub const POLISHED_BLACKSTONE_BRICK_WALL: u16 = 565;
+    pub const COBBLED_DEEPSLATE_WALL: u16 = 566;
+    pub const POLISHED_DEEPSLATE_WALL: u16 = 567;
+    pub const DEEPSLATE_BRICK_WALL: u16 = 568;
+    pub const DEEPSLATE_TILE_WALL: u16 = 569;
+    pub const ANVIL: u16 = 570;
+    pub const CHIPPED_ANVIL: u16 = 571;
+    pub const DAMAGED_ANVIL: u16 = 572;
+    pub const CHISELED_QUARTZ_BLOCK: u16 = 573;
+    pub const QUARTZ_BLOCK: u16 = 574;
+    pub const QUARTZ_BRICKS: u16 = 575;
+    pub const QUARTZ_PILLAR: u16 = 576;
+    pub const QUARTZ_STAIRS: u16 = 577;
+    pub const WHITE_TERRACOTTA: u16 = 578;
+    pub const ORANGE_TERRACOTTA: u16 = 579;
+    pub const MAGENTA_TERRACOTTA: u16 = 580;
+    pub const LIGHT_BLUE_TERRACOTTA: u16 = 581;
+    pub const YELLOW_TERRACOTTA: u16 = 582;
+    pub const LIME_TERRACOTTA: u16 = 583;
+    pub const PINK_TERRACOTTA: u16 = 584;
+    pub const GRAY_TERRACOTTA: u16 = 585;
+    pub const LIGHT_GRAY_TERRACOTTA: u16 = 586;
+    pub const CYAN_TERRACOTTA: u16 = 587;
+    pub const PURPLE_TERRACOTTA: u16 = 588;
+    pub const BLUE_TERRACOTTA: u16 = 589;
+    pub const BROWN_TERRACOTTA: u16 = 590;
+    pub const GREEN_TERRACOTTA: u16 = 591;
+    pub const RED_TERRACOTTA: u16 = 592;
+    pub const BLACK_TERRACOTTA: u16 = 593;
+    pub const BARRIER: u16 = 594;
+    pub const LIGHT: u16 = 595;
+    pub const HAY_BLOCK: u16 = 596;
+    pub const WHITE_CARPET: u16 = 597;
+    pub const ORANGE_CARPET: u16 = 598;
+    pub const MAGENTA_CARPET: u16 = 599;
+    pub const LIGHT_BLUE_CARPET: u16 = 600;
+    pub const YELLOW_CARPET: u16 = 601;
+    pub const LIME_CARPET: u16 = 602;
+    pub const PINK_CARPET: u16 = 603;
+    pub const GRAY_CARPET: u16 = 604;
+    pub const LIGHT_GRAY_CARPET: u16 = 605;
+    pub const CYAN_CARPET: u16 = 606;
+    pub const PURPLE_CARPET: u16 = 607;
+    pub const BLUE_CARPET: u16 = 608;
+    pub const BROWN_CARPET: u16 = 609;
+    pub const GREEN_CARPET: u16 = 610;
+    pub const RED_CARPET: u16 = 611;
+    pub const BLACK_CARPET: u16 = 612;
+    pub const TERRACOTTA: u16 = 613;
+    pub const PACKED_ICE: u16 = 614;
+    pub const PACKED_ICE_BRICKS: u16 = 615;
+    pub const PACKED_ICE_BRICK_SLAB: u16 = 616;
+    pub const PACKED_ICE_BRICK_STAIRS: u16 = 617;
+    pub const PACKED_ICE_BRICK_WALL: u16 = 618;
+    pub const CHISELED_PACKED_ICE: u16 = 619;
+    pub const DIRT_PATH: u16 = 620;
+    pub const SUNFLOWER: u16 = 621;
+    pub const LILAC: u16 = 622;
+    pub const ROSE_BUSH: u16 = 623;
+    pub const PEONY: u16 = 624;
+    pub const TALL_GRASS: u16 = 625;
+    pub const LARGE_FERN: u16 = 626;
+    pub const WHITE_STAINED_GLASS: u16 = 627;
+    pub const ORANGE_STAINED_GLASS: u16 = 628;
+    pub const MAGENTA_STAINED_GLASS: u16 = 629;
+    pub const LIGHT_BLUE_STAINED_GLASS: u16 = 630;
+    pub const YELLOW_STAINED_GLASS: u16 = 631;
+    pub const LIME_STAINED_GLASS: u16 = 632;
+    pub const PINK_STAINED_GLASS: u16 = 633;
+    pub const GRAY_STAINED_GLASS: u16 = 634;
+    pub const LIGHT_GRAY_STAINED_GLASS: u16 = 635;
+    pub const CYAN_STAINED_GLASS: u16 = 636;
+    pub const PURPLE_STAINED_GLASS: u16 = 637;
+    pub const BLUE_STAINED_GLASS: u16 = 638;
+    pub const BROWN_STAINED_GLASS: u16 = 639;
+    pub const GREEN_STAINED_GLASS: u16 = 640;
+    pub const RED_STAINED_GLASS: u16 = 641;
+    pub const BLACK_STAINED_GLASS: u16 = 642;
+    pub const WHITE_STAINED_GLASS_PANE: u16 = 643;
+    pub const ORANGE_STAINED_GLASS_PANE: u16 = 644;
+    pub const MAGENTA_STAINED_GLASS_PANE: u16 = 645;
+    pub const LIGHT_BLUE_STAINED_GLASS_PANE: u16 = 646;
+    pub const YELLOW_STAINED_GLASS_PANE: u16 = 647;
+    pub const LIME_STAINED_GLASS_PANE: u16 = 648;
+    pub const PINK_STAINED_GLASS_PANE: u16 = 649;
+    pub const GRAY_STAINED_GLASS_PANE: u16 = 650;
+    pub const LIGHT_GRAY_STAINED_GLASS_PANE: u16 = 651;
+    pub const CYAN_STAINED_GLASS_PANE: u16 = 652;
+    pub const PURPLE_STAINED_GLASS_PANE: u16 = 653;
+    pub const BLUE_STAINED_GLASS_PANE: u16 = 654;
+    pub const BROWN_STAINED_GLASS_PANE: u16 = 655;
+    pub const GREEN_STAINED_GLASS_PANE: u16 = 656;
+    pub const RED_STAINED_GLASS_PANE: u16 = 657;
+    pub const BLACK_STAINED_GLASS_PANE: u16 = 658;
+    pub const PRISMARINE: u16 = 659;
+    pub const PRISMARINE_BRICKS: u16 = 660;
+    pub const DARK_PRISMARINE: u16 = 661;
+    pub const PRISMARINE_STAIRS: u16 = 662;
+    pub const PRISMARINE_BRICK_STAIRS: u16 = 663;
+    pub const DARK_PRISMARINE_STAIRS: u16 = 664;
+    pub const SEA_LANTERN: u16 = 665;
+    pub const RED_SANDSTONE: u16 = 666;
+    pub const CHISELED_RED_SANDSTONE: u16 = 667;
+    pub const CUT_RED_SANDSTONE: u16 = 668;
+    pub const RED_SANDSTONE_STAIRS: u16 = 669;
+    pub const REPEATING_COMMAND_BLOCK: u16 = 670;
+    pub const CHAIN_COMMAND_BLOCK: u16 = 671;
+    pub const MAGMA_BLOCK: u16 = 672;
+    pub const NETHER_WART_BLOCK: u16 = 673;
+    pub const WARPED_WART_BLOCK: u16 = 674;
+    pub const RED_NETHER_BRICKS: u16 = 675;
+    pub const BONE_BLOCK: u16 = 676;
+    pub const STRUCTURE_VOID: u16 = 677;
+    pub const SHULKER_BOX: u16 = 678;
+    pub const WHITE_SHULKER_BOX: u16 = 679;
+    pub const ORANGE_SHULKER_BOX: u16 = 680;
+    pub const MAGENTA_SHULKER_BOX: u16 = 681;
+    pub const LIGHT_BLUE_SHULKER_BOX: u16 = 682;
+    pub const YELLOW_SHULKER_BOX: u16 = 683;
+    pub const LIME_SHULKER_BOX: u16 = 684;
+    pub const PINK_SHULKER_BOX: u16 = 685;
+    pub const GRAY_SHULKER_BOX: u16 = 686;
+    pub const LIGHT_GRAY_SHULKER_BOX: u16 = 687;
+    pub const CYAN_SHULKER_BOX: u16 = 688;
+    pub const PURPLE_SHULKER_BOX: u16 = 689;
+    pub const BLUE_SHULKER_BOX: u16 = 690;
+    pub const BROWN_SHULKER_BOX: u16 = 691;
+    pub const GREEN_SHULKER_BOX: u16 = 692;
+    pub const RED_SHULKER_BOX: u16 = 693;
+    pub const BLACK_SHULKER_BOX: u16 = 694;
+    pub const WHITE_GLAZED_TERRACOTTA: u16 = 695;
+    pub const ORANGE_GLAZED_TERRACOTTA: u16 = 696;
+    pub const MAGENTA_GLAZED_TERRACOTTA: u16 = 697;
+    pub const LIGHT_BLUE_GLAZED_TERRACOTTA: u16 = 698;
+    pub const YELLOW_GLAZED_TERRACOTTA: u16 = 699;
+    pub const LIME_GLAZED_TERRACOTTA: u16 = 700;
+    pub const PINK_GLAZED_TERRACOTTA: u16 = 701;
+    pub const GRAY_GLAZED_TERRACOTTA: u16 = 702;
+    pub const LIGHT_GRAY_GLAZED_TERRACOTTA: u16 = 703;
+    pub const CYAN_GLAZED_TERRACOTTA: u16 = 704;
+    pub const PURPLE_GLAZED_TERRACOTTA: u16 = 705;
+    pub const BLUE_GLAZED_TERRACOTTA: u16 = 706;
+    pub const BROWN_GLAZED_TERRACOTTA: u16 = 707;
+    pub const GREEN_GLAZED_TERRACOTTA: u16 = 708;
+    pub const RED_GLAZED_TERRACOTTA: u16 = 709;
+    pub const BLACK_GLAZED_TERRACOTTA: u16 = 710;
+    pub const WHITE_CONCRETE: u16 = 711;
+    pub const ORANGE_CONCRETE: u16 = 712;
+    pub const MAGENTA_CONCRETE: u16 = 713;
+    pub const LIGHT_BLUE_CONCRETE: u16 = 714;
+    pub const YELLOW_CONCRETE: u16 = 715;
+    pub const LIME_CONCRETE: u16 = 716;
+    pub const PINK_CONCRETE: u16 = 717;
+    pub const GRAY_CONCRETE: u16 = 718;
+    pub const LIGHT_GRAY_CONCRETE: u16 = 719;
+    pub const CYAN_CONCRETE: u16 = 720;
+    pub const PURPLE_CONCRETE: u16 = 721;
+    pub const BLUE_CONCRETE: u16 = 722;
+    pub const BROWN_CONCRETE: u16 = 723;
+    pub const GREEN_CONCRETE: u16 = 724;
+    pub const RED_CONCRETE: u16 = 725;
+    pub const BLACK_CONCRETE: u16 = 726;
+    pub const WHITE_CONCRETE_STAIRS: u16 = 727;
+    pub const ORANGE_CONCRETE_STAIRS: u16 = 728;
+    pub const MAGENTA_CONCRETE_STAIRS: u16 = 729;
+    pub const LIGHT_BLUE_CONCRETE_STAIRS: u16 = 730;
+    pub const YELLOW_CONCRETE_STAIRS: u16 = 731;
+    pub const LIME_CONCRETE_STAIRS: u16 = 732;
+    pub const PINK_CONCRETE_STAIRS: u16 = 733;
+    pub const GRAY_CONCRETE_STAIRS: u16 = 734;
+    pub const LIGHT_GRAY_CONCRETE_STAIRS: u16 = 735;
+    pub const CYAN_CONCRETE_STAIRS: u16 = 736;
+    pub const PURPLE_CONCRETE_STAIRS: u16 = 737;
+    pub const BLUE_CONCRETE_STAIRS: u16 = 738;
+    pub const BROWN_CONCRETE_STAIRS: u16 = 739;
+    pub const GREEN_CONCRETE_STAIRS: u16 = 740;
+    pub const RED_CONCRETE_STAIRS: u16 = 741;
+    pub const BLACK_CONCRETE_STAIRS: u16 = 742;
+    pub const WHITE_CONCRETE_SLAB: u16 = 743;
+    pub const ORANGE_CONCRETE_SLAB: u16 = 744;
+    pub const MAGENTA_CONCRETE_SLAB: u16 = 745;
+    pub const LIGHT_BLUE_CONCRETE_SLAB: u16 = 746;
+    pub const YELLOW_CONCRETE_SLAB: u16 = 747;
+    pub const LIME_CONCRETE_SLAB: u16 = 748;
+    pub const PINK_CONCRETE_SLAB: u16 = 749;
+    pub const GRAY_CONCRETE_SLAB: u16 = 750;
+    pub const LIGHT_GRAY_CONCRETE_SLAB: u16 = 751;
+    pub const CYAN_CONCRETE_SLAB: u16 = 752;
+    pub const PURPLE_CONCRETE_SLAB: u16 = 753;
+    pub const BLUE_CONCRETE_SLAB: u16 = 754;
+    pub const BROWN_CONCRETE_SLAB: u16 = 755;
+    pub const GREEN_CONCRETE_SLAB: u16 = 756;
+    pub const RED_CONCRETE_SLAB: u16 = 757;
+    pub const BLACK_CONCRETE_SLAB: u16 = 758;
+    pub const WHITE_CONCRETE_POWDER: u16 = 759;
+    pub const ORANGE_CONCRETE_POWDER: u16 = 760;
+    pub const MAGENTA_CONCRETE_POWDER: u16 = 761;
+    pub const LIGHT_BLUE_CONCRETE_POWDER: u16 = 762;
+    pub const YELLOW_CONCRETE_POWDER: u16 = 763;
+    pub const LIME_CONCRETE_POWDER: u16 = 764;
+    pub const PINK_CONCRETE_POWDER: u16 = 765;
+    pub const GRAY_CONCRETE_POWDER: u16 = 766;
+    pub const LIGHT_GRAY_CONCRETE_POWDER: u16 = 767;
+    pub const CYAN_CONCRETE_POWDER: u16 = 768;
+    pub const PURPLE_CONCRETE_POWDER: u16 = 769;
+    pub const BLUE_CONCRETE_POWDER: u16 = 770;
+    pub const BROWN_CONCRETE_POWDER: u16 = 771;
+    pub const GREEN_CONCRETE_POWDER: u16 = 772;
+    pub const RED_CONCRETE_POWDER: u16 = 773;
+    pub const BLACK_CONCRETE_POWDER: u16 = 774;
+    pub const TURTLE_EGG: u16 = 775;
+    pub const SNIFFER_EGG: u16 = 776;
+    pub const DRIED_GHAST: u16 = 777;
+    pub const DEAD_TUBE_CORAL_BLOCK: u16 = 778;
+    pub const DEAD_BRAIN_CORAL_BLOCK: u16 = 779;
+    pub const DEAD_BUBBLE_CORAL_BLOCK: u16 = 780;
+    pub const DEAD_FIRE_CORAL_BLOCK: u16 = 781;
+    pub const DEAD_HORN_CORAL_BLOCK: u16 = 782;
+    pub const TUBE_CORAL_BLOCK: u16 = 783;
+    pub const BRAIN_CORAL_BLOCK: u16 = 784;
+    pub const BUBBLE_CORAL_BLOCK: u16 = 785;
+    pub const FIRE_CORAL_BLOCK: u16 = 786;
+    pub const HORN_CORAL_BLOCK: u16 = 787;
+    pub const TUBE_CORAL: u16 = 788;
+    pub const BRAIN_CORAL: u16 = 789;
+    pub const BUBBLE_CORAL: u16 = 790;
+    pub const FIRE_CORAL: u16 = 791;
+    pub const HORN_CORAL: u16 = 792;
+    pub const DEAD_BRAIN_CORAL: u16 = 793;
+    pub const DEAD_BUBBLE_CORAL: u16 = 794;
+    pub const DEAD_FIRE_CORAL: u16 = 795;
+    pub const DEAD_HORN_CORAL: u16 = 796;
+    pub const DEAD_TUBE_CORAL: u16 = 797;
+    pub const TUBE_CORAL_FAN: u16 = 798;
+    pub const BRAIN_CORAL_FAN: u16 = 799;
+    pub const BUBBLE_CORAL_FAN: u16 = 800;
+    pub const FIRE_CORAL_FAN: u16 = 801;
+    pub const HORN_CORAL_FAN: u16 = 802;
+    pub const DEAD_TUBE_CORAL_FAN: u16 = 803;
+    pub const DEAD_BRAIN_CORAL_FAN: u16 = 804;
+    pub const DEAD_BUBBLE_CORAL_FAN: u16 = 805;
+    pub const DEAD_FIRE_CORAL_FAN: u16 = 806;
+    pub const DEAD_HORN_CORAL_FAN: u16 = 807;
+    pub const BLUE_ICE: u16 = 808;
+    pub const BRITTLE_ICE: u16 = 809;
+    pub const CONDUIT: u16 = 810;
+    pub const POLISHED_GRANITE_STAIRS: u16 = 811;
+    pub const SMOOTH_RED_SANDSTONE_STAIRS: u16 = 812;
+    pub const MOSSY_STONE_BRICK_STAIRS: u16 = 813;
+    pub const POLISHED_DIORITE_STAIRS: u16 = 814;
+    pub const MOSSY_COBBLESTONE_STAIRS: u16 = 815;
+    pub const END_STONE_BRICK_STAIRS: u16 = 816;
+    pub const STONE_STAIRS: u16 = 817;
+    pub const SMOOTH_SANDSTONE_STAIRS: u16 = 818;
+    pub const SMOOTH_QUARTZ_STAIRS: u16 = 819;
+    pub const GRANITE_STAIRS: u16 = 820;
+    pub const ANDESITE_STAIRS: u16 = 821;
+    pub const RED_NETHER_BRICK_STAIRS: u16 = 822;
+    pub const POLISHED_ANDESITE_STAIRS: u16 = 823;
+    pub const DIORITE_STAIRS: u16 = 824;
+    pub const COBBLED_DEEPSLATE_STAIRS: u16 = 825;
+    pub const POLISHED_DEEPSLATE_STAIRS: u16 = 826;
+    pub const DEEPSLATE_BRICK_STAIRS: u16 = 827;
+    pub const DEEPSLATE_TILE_STAIRS: u16 = 828;
+    pub const POLISHED_GRANITE_SLAB: u16 = 829;
+    pub const SMOOTH_RED_SANDSTONE_SLAB: u16 = 830;
+    pub const MOSSY_STONE_BRICK_SLAB: u16 = 831;
+    pub const POLISHED_DIORITE_SLAB: u16 = 832;
+    pub const MOSSY_COBBLESTONE_SLAB: u16 = 833;
+    pub const END_STONE_BRICK_SLAB: u16 = 834;
+    pub const SMOOTH_SANDSTONE_SLAB: u16 = 835;
+    pub const SMOOTH_QUARTZ_SLAB: u16 = 836;
+    pub const GRANITE_SLAB: u16 = 837;
+    pub const ANDESITE_SLAB: u16 = 838;
+    pub const RED_NETHER_BRICK_SLAB: u16 = 839;
+    pub const POLISHED_ANDESITE_SLAB: u16 = 840;
+    pub const DIORITE_SLAB: u16 = 841;
+    pub const COBBLED_DEEPSLATE_SLAB: u16 = 842;
+    pub const POLISHED_DEEPSLATE_SLAB: u16 = 843;
+    pub const DEEPSLATE_BRICK_SLAB: u16 = 844;
+    pub const DEEPSLATE_TILE_SLAB: u16 = 845;
+    pub const SCAFFOLDING: u16 = 846;
+    pub const REDSTONE: u16 = 847;
+    pub const REDSTONE_TORCH: u16 = 848;
+    pub const REDSTONE_BLOCK: u16 = 849;
+    pub const REPEATER: u16 = 850;
+    pub const COMPARATOR: u16 = 851;
+    pub const PISTON: u16 = 852;
+    pub const STICKY_PISTON: u16 = 853;
+    pub const SLIME_BLOCK: u16 = 854;
+    pub const HONEY_BLOCK: u16 = 855;
+    pub const OBSERVER: u16 = 856;
+    pub const HOPPER: u16 = 857;
+    pub const DISPENSER: u16 = 858;
+    pub const DROPPER: u16 = 859;
+    pub const LECTERN: u16 = 860;
+    pub const TARGET: u16 = 861;
+    pub const LEVER: u16 = 862;
+    pub const LIGHTNING_ROD: u16 = 863;
+    pub const EXPOSED_LIGHTNING_ROD: u16 = 864;
+    pub const WEATHERED_LIGHTNING_ROD: u16 = 865;
+    pub const OXIDIZED_LIGHTNING_ROD: u16 = 866;
+    pub const WAXED_LIGHTNING_ROD: u16 = 867;
+    pub const WAXED_EXPOSED_LIGHTNING_ROD: u16 = 868;
+    pub const WAXED_WEATHERED_LIGHTNING_ROD: u16 = 869;
+    pub const WAXED_OXIDIZED_LIGHTNING_ROD: u16 = 870;
+    pub const DAYLIGHT_DETECTOR: u16 = 871;
+    pub const SCULK_SENSOR: u16 = 872;
+    pub const CALIBRATED_SCULK_SENSOR: u16 = 873;
+    pub const TRIPWIRE_HOOK: u16 = 874;
+    pub const TRAPPED_CHEST: u16 = 875;
+    pub const TNT: u16 = 876;
+    pub const REDSTONE_LAMP: u16 = 877;
+    pub const NOTE_BLOCK: u16 = 878;
+    pub const STONE_BUTTON: u16 = 879;
+    pub const POLISHED_BLACKSTONE_BUTTON: u16 = 880;
+    pub const OAK_BUTTON: u16 = 881;
+    pub const SPRUCE_BUTTON: u16 = 882;
+    pub const BIRCH_BUTTON: u16 = 883;
+    pub const JUNGLE_BUTTON: u16 = 884;
+    pub const ACACIA_BUTTON: u16 = 885;
+    pub const CHERRY_BUTTON: u16 = 886;
+    pub const DARK_OAK_BUTTON: u16 = 887;
+    pub const PALE_OAK_BUTTON: u16 = 888;
+    pub const MANGROVE_BUTTON: u16 = 889;
+    pub const POPLAR_BUTTON: u16 = 890;
+    pub const BAMBOO_BUTTON: u16 = 891;
+    pub const CRIMSON_BUTTON: u16 = 892;
+    pub const WARPED_BUTTON: u16 = 893;
+    pub const STONE_PRESSURE_PLATE: u16 = 894;
+    pub const POLISHED_BLACKSTONE_PRESSURE_PLATE: u16 = 895;
+    pub const LIGHT_WEIGHTED_PRESSURE_PLATE: u16 = 896;
+    pub const HEAVY_WEIGHTED_PRESSURE_PLATE: u16 = 897;
+    pub const OAK_PRESSURE_PLATE: u16 = 898;
+    pub const SPRUCE_PRESSURE_PLATE: u16 = 899;
+    pub const BIRCH_PRESSURE_PLATE: u16 = 900;
+    pub const JUNGLE_PRESSURE_PLATE: u16 = 901;
+    pub const ACACIA_PRESSURE_PLATE: u16 = 902;
+    pub const CHERRY_PRESSURE_PLATE: u16 = 903;
+    pub const DARK_OAK_PRESSURE_PLATE: u16 = 904;
+    pub const PALE_OAK_PRESSURE_PLATE: u16 = 905;
+    pub const MANGROVE_PRESSURE_PLATE: u16 = 906;
+    pub const POPLAR_PRESSURE_PLATE: u16 = 907;
+    pub const BAMBOO_PRESSURE_PLATE: u16 = 908;
+    pub const CRIMSON_PRESSURE_PLATE: u16 = 909;
+    pub const WARPED_PRESSURE_PLATE: u16 = 910;
+    pub const IRON_DOOR: u16 = 911;
+    pub const OAK_DOOR: u16 = 912;
+    pub const SPRUCE_DOOR: u16 = 913;
+    pub const BIRCH_DOOR: u16 = 914;
+    pub const JUNGLE_DOOR: u16 = 915;
+    pub const ACACIA_DOOR: u16 = 916;
+    pub const CHERRY_DOOR: u16 = 917;
+    pub const DARK_OAK_DOOR: u16 = 918;
+    pub const PALE_OAK_DOOR: u16 = 919;
+    pub const MANGROVE_DOOR: u16 = 920;
+    pub const POPLAR_DOOR: u16 = 921;
+    pub const BAMBOO_DOOR: u16 = 922;
+    pub const CRIMSON_DOOR: u16 = 923;
+    pub const WARPED_DOOR: u16 = 924;
+    pub const COPPER_DOOR: u16 = 925;
+    pub const EXPOSED_COPPER_DOOR: u16 = 926;
+    pub const WEATHERED_COPPER_DOOR: u16 = 927;
+    pub const OXIDIZED_COPPER_DOOR: u16 = 928;
+    pub const WAXED_COPPER_DOOR: u16 = 929;
+    pub const WAXED_EXPOSED_COPPER_DOOR: u16 = 930;
+    pub const WAXED_WEATHERED_COPPER_DOOR: u16 = 931;
+    pub const WAXED_OXIDIZED_COPPER_DOOR: u16 = 932;
+    pub const IRON_TRAPDOOR: u16 = 933;
+    pub const OAK_TRAPDOOR: u16 = 934;
+    pub const SPRUCE_TRAPDOOR: u16 = 935;
+    pub const BIRCH_TRAPDOOR: u16 = 936;
+    pub const JUNGLE_TRAPDOOR: u16 = 937;
+    pub const ACACIA_TRAPDOOR: u16 = 938;
+    pub const CHERRY_TRAPDOOR: u16 = 939;
+    pub const DARK_OAK_TRAPDOOR: u16 = 940;
+    pub const PALE_OAK_TRAPDOOR: u16 = 941;
+    pub const MANGROVE_TRAPDOOR: u16 = 942;
+    pub const POPLAR_TRAPDOOR: u16 = 943;
+    pub const BAMBOO_TRAPDOOR: u16 = 944;
+    pub const CRIMSON_TRAPDOOR: u16 = 945;
+    pub const WARPED_TRAPDOOR: u16 = 946;
+    pub const COPPER_TRAPDOOR: u16 = 947;
+    pub const EXPOSED_COPPER_TRAPDOOR: u16 = 948;
+    pub const WEATHERED_COPPER_TRAPDOOR: u16 = 949;
+    pub const OXIDIZED_COPPER_TRAPDOOR: u16 = 950;
+    pub const WAXED_COPPER_TRAPDOOR: u16 = 951;
+    pub const WAXED_EXPOSED_COPPER_TRAPDOOR: u16 = 952;
+    pub const WAXED_WEATHERED_COPPER_TRAPDOOR: u16 = 953;
+    pub const WAXED_OXIDIZED_COPPER_TRAPDOOR: u16 = 954;
+    pub const OAK_FENCE_GATE: u16 = 955;
+    pub const SPRUCE_FENCE_GATE: u16 = 956;
+    pub const BIRCH_FENCE_GATE: u16 = 957;
+    pub const JUNGLE_FENCE_GATE: u16 = 958;
+    pub const ACACIA_FENCE_GATE: u16 = 959;
+    pub const CHERRY_FENCE_GATE: u16 = 960;
+    pub const DARK_OAK_FENCE_GATE: u16 = 961;
+    pub const PALE_OAK_FENCE_GATE: u16 = 962;
+    pub const MANGROVE_FENCE_GATE: u16 = 963;
+    pub const POPLAR_FENCE_GATE: u16 = 964;
+    pub const BAMBOO_FENCE_GATE: u16 = 965;
+    pub const CRIMSON_FENCE_GATE: u16 = 966;
+    pub const WARPED_FENCE_GATE: u16 = 967;
+    pub const POWERED_RAIL: u16 = 968;
+    pub const DETECTOR_RAIL: u16 = 969;
+    pub const RAIL: u16 = 970;
+    pub const ACTIVATOR_RAIL: u16 = 971;
+    pub const SADDLE: u16 = 972;
+    pub const WHITE_HARNESS: u16 = 973;
+    pub const ORANGE_HARNESS: u16 = 974;
+    pub const MAGENTA_HARNESS: u16 = 975;
+    pub const LIGHT_BLUE_HARNESS: u16 = 976;
+    pub const YELLOW_HARNESS: u16 = 977;
+    pub const LIME_HARNESS: u16 = 978;
+    pub const PINK_HARNESS: u16 = 979;
+    pub const GRAY_HARNESS: u16 = 980;
+    pub const LIGHT_GRAY_HARNESS: u16 = 981;
+    pub const CYAN_HARNESS: u16 = 982;
+    pub const PURPLE_HARNESS: u16 = 983;
+    pub const BLUE_HARNESS: u16 = 984;
+    pub const BROWN_HARNESS: u16 = 985;
+    pub const GREEN_HARNESS: u16 = 986;
+    pub const RED_HARNESS: u16 = 987;
+    pub const BLACK_HARNESS: u16 = 988;
+    pub const MINECART: u16 = 989;
+    pub const CHEST_MINECART: u16 = 990;
+    pub const FURNACE_MINECART: u16 = 991;
+    pub const TNT_MINECART: u16 = 992;
+    pub const HOPPER_MINECART: u16 = 993;
+    pub const CARROT_ON_A_STICK: u16 = 994;
+    pub const WARPED_FUNGUS_ON_A_STICK: u16 = 995;
+    pub const PHANTOM_MEMBRANE: u16 = 996;
+    pub const ELYTRA: u16 = 997;
+    pub const OAK_BOAT: u16 = 998;
+    pub const OAK_CHEST_BOAT: u16 = 999;
+    pub const SPRUCE_BOAT: u16 = 1000;
+    pub const SPRUCE_CHEST_BOAT: u16 = 1001;
+    pub const BIRCH_BOAT: u16 = 1002;
+    pub const BIRCH_CHEST_BOAT: u16 = 1003;
+    pub const JUNGLE_BOAT: u16 = 1004;
+    pub const JUNGLE_CHEST_BOAT: u16 = 1005;
+    pub const ACACIA_BOAT: u16 = 1006;
+    pub const ACACIA_CHEST_BOAT: u16 = 1007;
+    pub const CHERRY_BOAT: u16 = 1008;
+    pub const CHERRY_CHEST_BOAT: u16 = 1009;
+    pub const DARK_OAK_BOAT: u16 = 1010;
+    pub const DARK_OAK_CHEST_BOAT: u16 = 1011;
+    pub const PALE_OAK_BOAT: u16 = 1012;
+    pub const PALE_OAK_CHEST_BOAT: u16 = 1013;
+    pub const MANGROVE_BOAT: u16 = 1014;
+    pub const MANGROVE_CHEST_BOAT: u16 = 1015;
+    pub const POPLAR_BOAT: u16 = 1016;
+    pub const POPLAR_CHEST_BOAT: u16 = 1017;
+    pub const BAMBOO_RAFT: u16 = 1018;
+    pub const BAMBOO_CHEST_RAFT: u16 = 1019;
+    pub const STRUCTURE_BLOCK: u16 = 1020;
+    pub const JIGSAW: u16 = 1021;
+    pub const TEST_BLOCK: u16 = 1022;
+    pub const TEST_INSTANCE_BLOCK: u16 = 1023;
+    pub const TURTLE_HELMET: u16 = 1024;
+    pub const TURTLE_SCUTE: u16 = 1025;
+    pub const ARMADILLO_SCUTE: u16 = 1026;
+    pub const WOLF_ARMOR: u16 = 1027;
+    pub const FLINT_AND_STEEL: u16 = 1028;
+    pub const BOWL: u16 = 1029;
+    pub const APPLE: u16 = 1030;
+    pub const BOW: u16 = 1031;
+    pub const ARROW: u16 = 1032;
+    pub const COAL: u16 = 1033;
+    pub const CHARCOAL: u16 = 1034;
+    pub const DIAMOND: u16 = 1035;
+    pub const EMERALD: u16 = 1036;
+    pub const LAPIS_LAZULI: u16 = 1037;
+    pub const QUARTZ: u16 = 1038;
+    pub const AMETHYST_SHARD: u16 = 1039;
+    pub const RAW_IRON: u16 = 1040;
+    pub const IRON_INGOT: u16 = 1041;
+    pub const RAW_COPPER: u16 = 1042;
+    pub const COPPER_INGOT: u16 = 1043;
+    pub const RAW_GOLD: u16 = 1044;
+    pub const GOLD_INGOT: u16 = 1045;
+    pub const NETHERITE_INGOT: u16 = 1046;
+    pub const NETHERITE_SCRAP: u16 = 1047;
+    pub const WOODEN_SWORD: u16 = 1048;
+    pub const WOODEN_SHOVEL: u16 = 1049;
+    pub const WOODEN_PICKAXE: u16 = 1050;
+    pub const WOODEN_AXE: u16 = 1051;
+    pub const WOODEN_HOE: u16 = 1052;
+    pub const COPPER_SWORD: u16 = 1053;
+    pub const COPPER_SHOVEL: u16 = 1054;
+    pub const COPPER_PICKAXE: u16 = 1055;
+    pub const COPPER_AXE: u16 = 1056;
+    pub const COPPER_HOE: u16 = 1057;
+    pub const STONE_SWORD: u16 = 1058;
+    pub const STONE_SHOVEL: u16 = 1059;
+    pub const STONE_PICKAXE: u16 = 1060;
+    pub const STONE_AXE: u16 = 1061;
+    pub const STONE_HOE: u16 = 1062;
+    pub const GOLDEN_SWORD: u16 = 1063;
+    pub const GOLDEN_SHOVEL: u16 = 1064;
+    pub const GOLDEN_PICKAXE: u16 = 1065;
+    pub const GOLDEN_AXE: u16 = 1066;
+    pub const GOLDEN_HOE: u16 = 1067;
+    pub const IRON_SWORD: u16 = 1068;
+    pub const IRON_SHOVEL: u16 = 1069;
+    pub const IRON_PICKAXE: u16 = 1070;
+    pub const IRON_AXE: u16 = 1071;
+    pub const IRON_HOE: u16 = 1072;
+    pub const DIAMOND_SWORD: u16 = 1073;
+    pub const DIAMOND_SHOVEL: u16 = 1074;
+    pub const DIAMOND_PICKAXE: u16 = 1075;
+    pub const DIAMOND_AXE: u16 = 1076;
+    pub const DIAMOND_HOE: u16 = 1077;
+    pub const NETHERITE_SWORD: u16 = 1078;
+    pub const NETHERITE_SHOVEL: u16 = 1079;
+    pub const NETHERITE_PICKAXE: u16 = 1080;
+    pub const NETHERITE_AXE: u16 = 1081;
+    pub const NETHERITE_HOE: u16 = 1082;
+    pub const STICK: u16 = 1083;
+    pub const MUSHROOM_STEW: u16 = 1084;
+    pub const STRING: u16 = 1085;
+    pub const FEATHER: u16 = 1086;
+    pub const GUNPOWDER: u16 = 1087;
+    pub const WHEAT_SEEDS: u16 = 1088;
+    pub const WHEAT: u16 = 1089;
+    pub const BREAD: u16 = 1090;
+    pub const LEATHER_HELMET: u16 = 1091;
+    pub const LEATHER_CHESTPLATE: u16 = 1092;
+    pub const LEATHER_LEGGINGS: u16 = 1093;
+    pub const LEATHER_BOOTS: u16 = 1094;
+    pub const COPPER_HELMET: u16 = 1095;
+    pub const COPPER_CHESTPLATE: u16 = 1096;
+    pub const COPPER_LEGGINGS: u16 = 1097;
+    pub const COPPER_BOOTS: u16 = 1098;
+    pub const CHAINMAIL_HELMET: u16 = 1099;
+    pub const CHAINMAIL_CHESTPLATE: u16 = 1100;
+    pub const CHAINMAIL_LEGGINGS: u16 = 1101;
+    pub const CHAINMAIL_BOOTS: u16 = 1102;
+    pub const IRON_HELMET: u16 = 1103;
+    pub const IRON_CHESTPLATE: u16 = 1104;
+    pub const IRON_LEGGINGS: u16 = 1105;
+    pub const IRON_BOOTS: u16 = 1106;
+    pub const DIAMOND_HELMET: u16 = 1107;
+    pub const DIAMOND_CHESTPLATE: u16 = 1108;
+    pub const DIAMOND_LEGGINGS: u16 = 1109;
+    pub const DIAMOND_BOOTS: u16 = 1110;
+    pub const GOLDEN_HELMET: u16 = 1111;
+    pub const GOLDEN_CHESTPLATE: u16 = 1112;
+    pub const GOLDEN_LEGGINGS: u16 = 1113;
+    pub const GOLDEN_BOOTS: u16 = 1114;
+    pub const NETHERITE_HELMET: u16 = 1115;
+    pub const NETHERITE_CHESTPLATE: u16 = 1116;
+    pub const NETHERITE_LEGGINGS: u16 = 1117;
+    pub const NETHERITE_BOOTS: u16 = 1118;
+    pub const FLINT: u16 = 1119;
+    pub const PORKCHOP: u16 = 1120;
+    pub const COOKED_PORKCHOP: u16 = 1121;
+    pub const PAINTING: u16 = 1122;
+    pub const GOLDEN_APPLE: u16 = 1123;
+    pub const ENCHANTED_GOLDEN_APPLE: u16 = 1124;
+    pub const OAK_SIGN: u16 = 1125;
+    pub const SPRUCE_SIGN: u16 = 1126;
+    pub const BIRCH_SIGN: u16 = 1127;
+    pub const JUNGLE_SIGN: u16 = 1128;
+    pub const ACACIA_SIGN: u16 = 1129;
+    pub const CHERRY_SIGN: u16 = 1130;
+    pub const DARK_OAK_SIGN: u16 = 1131;
+    pub const PALE_OAK_SIGN: u16 = 1132;
+    pub const MANGROVE_SIGN: u16 = 1133;
+    pub const POPLAR_SIGN: u16 = 1134;
+    pub const BAMBOO_SIGN: u16 = 1135;
+    pub const CRIMSON_SIGN: u16 = 1136;
+    pub const WARPED_SIGN: u16 = 1137;
+    pub const OAK_HANGING_SIGN: u16 = 1138;
+    pub const SPRUCE_HANGING_SIGN: u16 = 1139;
+    pub const BIRCH_HANGING_SIGN: u16 = 1140;
+    pub const JUNGLE_HANGING_SIGN: u16 = 1141;
+    pub const ACACIA_HANGING_SIGN: u16 = 1142;
+    pub const CHERRY_HANGING_SIGN: u16 = 1143;
+    pub const DARK_OAK_HANGING_SIGN: u16 = 1144;
+    pub const PALE_OAK_HANGING_SIGN: u16 = 1145;
+    pub const MANGROVE_HANGING_SIGN: u16 = 1146;
+    pub const POPLAR_HANGING_SIGN: u16 = 1147;
+    pub const BAMBOO_HANGING_SIGN: u16 = 1148;
+    pub const CRIMSON_HANGING_SIGN: u16 = 1149;
+    pub const WARPED_HANGING_SIGN: u16 = 1150;
+    pub const BUCKET: u16 = 1151;
+    pub const WATER_BUCKET: u16 = 1152;
+    pub const LAVA_BUCKET: u16 = 1153;
+    pub const POWDER_SNOW_BUCKET: u16 = 1154;
+    pub const SNOWBALL: u16 = 1155;
+    pub const ICE_BALL: u16 = 1156;
+    pub const LEATHER: u16 = 1157;
+    pub const MILK_BUCKET: u16 = 1158;
+    pub const PUFFERFISH_BUCKET: u16 = 1159;
+    pub const SALMON_BUCKET: u16 = 1160;
+    pub const COD_BUCKET: u16 = 1161;
+    pub const TROPICAL_FISH_BUCKET: u16 = 1162;
+    pub const AXOLOTL_BUCKET: u16 = 1163;
+    pub const SULFUR_CUBE_BUCKET: u16 = 1164;
+    pub const TADPOLE_BUCKET: u16 = 1165;
+    pub const BRICK: u16 = 1166;
+    pub const CLAY_BALL: u16 = 1167;
+    pub const DRIED_KELP_BLOCK: u16 = 1168;
+    pub const PAPER: u16 = 1169;
+    pub const BOOK: u16 = 1170;
+    pub const SLIME_BALL: u16 = 1171;
+    pub const EGG: u16 = 1172;
+    pub const BLUE_EGG: u16 = 1173;
+    pub const BROWN_EGG: u16 = 1174;
+    pub const COMPASS: u16 = 1175;
+    pub const RECOVERY_COMPASS: u16 = 1176;
+    pub const BUNDLE: u16 = 1177;
+    pub const WHITE_BUNDLE: u16 = 1178;
+    pub const ORANGE_BUNDLE: u16 = 1179;
+    pub const MAGENTA_BUNDLE: u16 = 1180;
+    pub const LIGHT_BLUE_BUNDLE: u16 = 1181;
+    pub const YELLOW_BUNDLE: u16 = 1182;
+    pub const LIME_BUNDLE: u16 = 1183;
+    pub const PINK_BUNDLE: u16 = 1184;
+    pub const GRAY_BUNDLE: u16 = 1185;
+    pub const LIGHT_GRAY_BUNDLE: u16 = 1186;
+    pub const CYAN_BUNDLE: u16 = 1187;
+    pub const PURPLE_BUNDLE: u16 = 1188;
+    pub const BLUE_BUNDLE: u16 = 1189;
+    pub const BROWN_BUNDLE: u16 = 1190;
+    pub const GREEN_BUNDLE: u16 = 1191;
+    pub const RED_BUNDLE: u16 = 1192;
+    pub const BLACK_BUNDLE: u16 = 1193;
+    pub const WHITE_CUSHION: u16 = 1194;
+    pub const ORANGE_CUSHION: u16 = 1195;
+    pub const MAGENTA_CUSHION: u16 = 1196;
+    pub const LIGHT_BLUE_CUSHION: u16 = 1197;
+    pub const YELLOW_CUSHION: u16 = 1198;
+    pub const LIME_CUSHION: u16 = 1199;
+    pub const PINK_CUSHION: u16 = 1200;
+    pub const GRAY_CUSHION: u16 = 1201;
+    pub const LIGHT_GRAY_CUSHION: u16 = 1202;
+    pub const CYAN_CUSHION: u16 = 1203;
+    pub const PURPLE_CUSHION: u16 = 1204;
+    pub const BLUE_CUSHION: u16 = 1205;
+    pub const BROWN_CUSHION: u16 = 1206;
+    pub const GREEN_CUSHION: u16 = 1207;
+    pub const RED_CUSHION: u16 = 1208;
+    pub const BLACK_CUSHION: u16 = 1209;
+    pub const FISHING_ROD: u16 = 1210;
+    pub const CLOCK: u16 = 1211;
+    pub const SPYGLASS: u16 = 1212;
+    pub const GLOWSTONE_DUST: u16 = 1213;
+    pub const COD: u16 = 1214;
+    pub const SALMON: u16 = 1215;
+    pub const TROPICAL_FISH: u16 = 1216;
+    pub const PUFFERFISH: u16 = 1217;
+    pub const COOKED_COD: u16 = 1218;
+    pub const COOKED_SALMON: u16 = 1219;
+    pub const INK_SAC: u16 = 1220;
+    pub const GLOW_INK_SAC: u16 = 1221;
+    pub const COCOA_BEANS: u16 = 1222;
+    pub const WHITE_DYE: u16 = 1223;
+    pub const ORANGE_DYE: u16 = 1224;
+    pub const MAGENTA_DYE: u16 = 1225;
+    pub const LIGHT_BLUE_DYE: u16 = 1226;
+    pub const YELLOW_DYE: u16 = 1227;
+    pub const LIME_DYE: u16 = 1228;
+    pub const PINK_DYE: u16 = 1229;
+    pub const GRAY_DYE: u16 = 1230;
+    pub const LIGHT_GRAY_DYE: u16 = 1231;
+    pub const CYAN_DYE: u16 = 1232;
+    pub const PURPLE_DYE: u16 = 1233;
+    pub const BLUE_DYE: u16 = 1234;
+    pub const BROWN_DYE: u16 = 1235;
+    pub const GREEN_DYE: u16 = 1236;
+    pub const RED_DYE: u16 = 1237;
+    pub const BLACK_DYE: u16 = 1238;
+    pub const BONE_MEAL: u16 = 1239;
+    pub const BONE: u16 = 1240;
+    pub const SUGAR: u16 = 1241;
+    pub const CAKE: u16 = 1242;
+    pub const WHITE_BED: u16 = 1243;
+    pub const ORANGE_BED: u16 = 1244;
+    pub const MAGENTA_BED: u16 = 1245;
+    pub const LIGHT_BLUE_BED: u16 = 1246;
+    pub const YELLOW_BED: u16 = 1247;
+    pub const LIME_BED: u16 = 1248;
+    pub const PINK_BED: u16 = 1249;
+    pub const GRAY_BED: u16 = 1250;
+    pub const LIGHT_GRAY_BED: u16 = 1251;
+    pub const CYAN_BED: u16 = 1252;
+    pub const PURPLE_BED: u16 = 1253;
+    pub const BLUE_BED: u16 = 1254;
+    pub const BROWN_BED: u16 = 1255;
+    pub const GREEN_BED: u16 = 1256;
+    pub const RED_BED: u16 = 1257;
+    pub const BLACK_BED: u16 = 1258;
+    pub const STRAW_BED: u16 = 1259;
+    pub const COOKIE: u16 = 1260;
+    pub const CRAFTER: u16 = 1261;
+    pub const FILLED_MAP: u16 = 1262;
+    pub const OCEAN_MONUMENT_MAP: u16 = 1263;
+    pub const WOODLAND_MANSION_MAP: u16 = 1264;
+    pub const BURIED_TRIAL_CHAMBERS_MAP: u16 = 1265;
+    pub const JUNGLE_PYRAMID_MAP: u16 = 1266;
+    pub const SWAMP_HUT_MAP: u16 = 1267;
+    pub const DESERT_VILLAGE_MAP: u16 = 1268;
+    pub const PLAINS_VILLAGE_MAP: u16 = 1269;
+    pub const SAVANNA_VILLAGE_MAP: u16 = 1270;
+    pub const SNOWY_VILLAGE_MAP: u16 = 1271;
+    pub const TAIGA_VILLAGE_MAP: u16 = 1272;
+    pub const BURIED_TREASURE_MAP: u16 = 1273;
+    pub const BURIED_ANCIENT_CITY_MAP: u16 = 1274;
+    pub const BURIED_MINESHAFT_MAP: u16 = 1275;
+    pub const DESERT_PYRAMID_MAP: u16 = 1276;
+    pub const ABANDONED_CAMP_MAP: u16 = 1277;
+    pub const WARM_OCEAN_RUINS_MAP: u16 = 1278;
+    pub const SHEARS: u16 = 1279;
+    pub const MELON_SLICE: u16 = 1280;
+    pub const DRIED_KELP: u16 = 1281;
+    pub const PUMPKIN_SEEDS: u16 = 1282;
+    pub const MELON_SEEDS: u16 = 1283;
+    pub const BEEF: u16 = 1284;
+    pub const COOKED_BEEF: u16 = 1285;
+    pub const CHICKEN: u16 = 1286;
+    pub const COOKED_CHICKEN: u16 = 1287;
+    pub const ROTTEN_FLESH: u16 = 1288;
+    pub const ENDER_PEARL: u16 = 1289;
+    pub const BLAZE_ROD: u16 = 1290;
+    pub const GHAST_TEAR: u16 = 1291;
+    pub const GOLD_NUGGET: u16 = 1292;
+    pub const NETHER_WART: u16 = 1293;
+    pub const GLASS_BOTTLE: u16 = 1294;
+    pub const POTION: u16 = 1295;
+    pub const SPIDER_EYE: u16 = 1296;
+    pub const FERMENTED_SPIDER_EYE: u16 = 1297;
+    pub const BLAZE_POWDER: u16 = 1298;
+    pub const MAGMA_CREAM: u16 = 1299;
+    pub const BREWING_STAND: u16 = 1300;
+    pub const CAULDRON: u16 = 1301;
+    pub const ENDER_EYE: u16 = 1302;
+    pub const GLISTERING_MELON_SLICE: u16 = 1303;
+    pub const CHICKEN_SPAWN_EGG: u16 = 1304;
+    pub const COW_SPAWN_EGG: u16 = 1305;
+    pub const PIG_SPAWN_EGG: u16 = 1306;
+    pub const SHEEP_SPAWN_EGG: u16 = 1307;
+    pub const CAMEL_SPAWN_EGG: u16 = 1308;
+    pub const DONKEY_SPAWN_EGG: u16 = 1309;
+    pub const HORSE_SPAWN_EGG: u16 = 1310;
+    pub const MULE_SPAWN_EGG: u16 = 1311;
+    pub const CAT_SPAWN_EGG: u16 = 1312;
+    pub const PARROT_SPAWN_EGG: u16 = 1313;
+    pub const WOLF_SPAWN_EGG: u16 = 1314;
+    pub const ARMADILLO_SPAWN_EGG: u16 = 1315;
+    pub const BAT_SPAWN_EGG: u16 = 1316;
+    pub const BEE_SPAWN_EGG: u16 = 1317;
+    pub const FOX_SPAWN_EGG: u16 = 1318;
+    pub const GOAT_SPAWN_EGG: u16 = 1319;
+    pub const LLAMA_SPAWN_EGG: u16 = 1320;
+    pub const OCELOT_SPAWN_EGG: u16 = 1321;
+    pub const PANDA_SPAWN_EGG: u16 = 1322;
+    pub const POLAR_BEAR_SPAWN_EGG: u16 = 1323;
+    pub const RABBIT_SPAWN_EGG: u16 = 1324;
+    pub const AXOLOTL_SPAWN_EGG: u16 = 1325;
+    pub const COD_SPAWN_EGG: u16 = 1326;
+    pub const DOLPHIN_SPAWN_EGG: u16 = 1327;
+    pub const FROG_SPAWN_EGG: u16 = 1328;
+    pub const GLOW_SQUID_SPAWN_EGG: u16 = 1329;
+    pub const NAUTILUS_SPAWN_EGG: u16 = 1330;
+    pub const PUFFERFISH_SPAWN_EGG: u16 = 1331;
+    pub const SALMON_SPAWN_EGG: u16 = 1332;
+    pub const SQUID_SPAWN_EGG: u16 = 1333;
+    pub const TADPOLE_SPAWN_EGG: u16 = 1334;
+    pub const TROPICAL_FISH_SPAWN_EGG: u16 = 1335;
+    pub const TURTLE_SPAWN_EGG: u16 = 1336;
+    pub const ALLAY_SPAWN_EGG: u16 = 1337;
+    pub const MOOSHROOM_SPAWN_EGG: u16 = 1338;
+    pub const SNIFFER_SPAWN_EGG: u16 = 1339;
+    pub const SULFUR_CUBE_SPAWN_EGG: u16 = 1340;
+    pub const COPPER_GOLEM_SPAWN_EGG: u16 = 1341;
+    pub const IRON_GOLEM_SPAWN_EGG: u16 = 1342;
+    pub const SNOW_GOLEM_SPAWN_EGG: u16 = 1343;
+    pub const TRADER_LLAMA_SPAWN_EGG: u16 = 1344;
+    pub const VILLAGER_SPAWN_EGG: u16 = 1345;
+    pub const WANDERING_TRADER_SPAWN_EGG: u16 = 1346;
+    pub const BOGGED_SPAWN_EGG: u16 = 1347;
+    pub const CAMEL_HUSK_SPAWN_EGG: u16 = 1348;
+    pub const DROWNED_SPAWN_EGG: u16 = 1349;
+    pub const FROSTBITE_SPAWN_EGG: u16 = 1350;
+    pub const HUSK_SPAWN_EGG: u16 = 1351;
+    pub const PARCHED_SPAWN_EGG: u16 = 1352;
+    pub const SKELETON_SPAWN_EGG: u16 = 1353;
+    pub const SKELETON_HORSE_SPAWN_EGG: u16 = 1354;
+    pub const STRAY_SPAWN_EGG: u16 = 1355;
+    pub const WITHER_SPAWN_EGG: u16 = 1356;
+    pub const WITHER_SKELETON_SPAWN_EGG: u16 = 1357;
+    pub const ZOMBIE_SPAWN_EGG: u16 = 1358;
+    pub const ZOMBIE_HORSE_SPAWN_EGG: u16 = 1359;
+    pub const ZOMBIE_NAUTILUS_SPAWN_EGG: u16 = 1360;
+    pub const ZOMBIE_VILLAGER_SPAWN_EGG: u16 = 1361;
+    pub const CAVE_SPIDER_SPAWN_EGG: u16 = 1362;
+    pub const SPIDER_SPAWN_EGG: u16 = 1363;
+    pub const BREEZE_SPAWN_EGG: u16 = 1364;
+    pub const CREAKING_SPAWN_EGG: u16 = 1365;
+    pub const CREEPER_SPAWN_EGG: u16 = 1366;
+    pub const ELDER_GUARDIAN_SPAWN_EGG: u16 = 1367;
+    pub const GUARDIAN_SPAWN_EGG: u16 = 1368;
+    pub const PHANTOM_SPAWN_EGG: u16 = 1369;
+    pub const SILVERFISH_SPAWN_EGG: u16 = 1370;
+    pub const SLIME_SPAWN_EGG: u16 = 1371;
+    pub const WARDEN_SPAWN_EGG: u16 = 1372;
+    pub const WITCH_SPAWN_EGG: u16 = 1373;
+    pub const EVOKER_SPAWN_EGG: u16 = 1374;
+    pub const PILLAGER_SPAWN_EGG: u16 = 1375;
+    pub const RAVAGER_SPAWN_EGG: u16 = 1376;
+    pub const VINDICATOR_SPAWN_EGG: u16 = 1377;
+    pub const VEX_SPAWN_EGG: u16 = 1378;
+    pub const BLAZE_SPAWN_EGG: u16 = 1379;
+    pub const GHAST_SPAWN_EGG: u16 = 1380;
+    pub const HAPPY_GHAST_SPAWN_EGG: u16 = 1381;
+    pub const HOGLIN_SPAWN_EGG: u16 = 1382;
+    pub const MAGMA_CUBE_SPAWN_EGG: u16 = 1383;
+    pub const PIGLIN_SPAWN_EGG: u16 = 1384;
+    pub const PIGLIN_BRUTE_SPAWN_EGG: u16 = 1385;
+    pub const STRIDER_SPAWN_EGG: u16 = 1386;
+    pub const ZOGLIN_SPAWN_EGG: u16 = 1387;
+    pub const ZOMBIFIED_PIGLIN_SPAWN_EGG: u16 = 1388;
+    pub const ENDER_DRAGON_SPAWN_EGG: u16 = 1389;
+    pub const ENDERMAN_SPAWN_EGG: u16 = 1390;
+    pub const ENDERMITE_SPAWN_EGG: u16 = 1391;
+    pub const SHULKER_SPAWN_EGG: u16 = 1392;
+    pub const EXPERIENCE_BOTTLE: u16 = 1393;
+    pub const FIRE_CHARGE: u16 = 1394;
+    pub const WIND_CHARGE: u16 = 1395;
+    pub const WRITABLE_BOOK: u16 = 1396;
+    pub const WRITTEN_BOOK: u16 = 1397;
+    pub const BREEZE_ROD: u16 = 1398;
+    pub const MACE: u16 = 1399;
+    pub const ITEM_FRAME: u16 = 1400;
+    pub const GLOW_ITEM_FRAME: u16 = 1401;
+    pub const FLOWER_POT: u16 = 1402;
+    pub const CARROT: u16 = 1403;
+    pub const POTATO: u16 = 1404;
+    pub const BAKED_POTATO: u16 = 1405;
+    pub const POISONOUS_POTATO: u16 = 1406;
+    pub const MAP: u16 = 1407;
+    pub const GOLDEN_CARROT: u16 = 1408;
+    pub const SKELETON_SKULL: u16 = 1409;
+    pub const WITHER_SKELETON_SKULL: u16 = 1410;
+    pub const PLAYER_HEAD: u16 = 1411;
+    pub const ZOMBIE_HEAD: u16 = 1412;
+    pub const CREEPER_HEAD: u16 = 1413;
+    pub const DRAGON_HEAD: u16 = 1414;
+    pub const PIGLIN_HEAD: u16 = 1415;
+    pub const NETHER_STAR: u16 = 1416;
+    pub const PUMPKIN_PIE: u16 = 1417;
+    pub const FIREWORK_ROCKET: u16 = 1418;
+    pub const FIREWORK_STAR: u16 = 1419;
+    pub const ENCHANTED_BOOK: u16 = 1420;
+    pub const NETHER_BRICK: u16 = 1421;
+    pub const RESIN_BRICK: u16 = 1422;
+    pub const PRISMARINE_SHARD: u16 = 1423;
+    pub const PRISMARINE_CRYSTALS: u16 = 1424;
+    pub const RABBIT: u16 = 1425;
+    pub const COOKED_RABBIT: u16 = 1426;
+    pub const RABBIT_STEW: u16 = 1427;
+    pub const RABBIT_FOOT: u16 = 1428;
+    pub const RABBIT_HIDE: u16 = 1429;
+    pub const ARMOR_STAND: u16 = 1430;
+    pub const COPPER_HORSE_ARMOR: u16 = 1431;
+    pub const IRON_HORSE_ARMOR: u16 = 1432;
+    pub const GOLDEN_HORSE_ARMOR: u16 = 1433;
+    pub const DIAMOND_HORSE_ARMOR: u16 = 1434;
+    pub const NETHERITE_HORSE_ARMOR: u16 = 1435;
+    pub const LEATHER_HORSE_ARMOR: u16 = 1436;
+    pub const LEAD: u16 = 1437;
+    pub const NAME_TAG: u16 = 1438;
+    pub const COMMAND_BLOCK_MINECART: u16 = 1439;
+    pub const MUTTON: u16 = 1440;
+    pub const COOKED_MUTTON: u16 = 1441;
+    pub const WHITE_BANNER: u16 = 1442;
+    pub const ORANGE_BANNER: u16 = 1443;
+    pub const MAGENTA_BANNER: u16 = 1444;
+    pub const LIGHT_BLUE_BANNER: u16 = 1445;
+    pub const YELLOW_BANNER: u16 = 1446;
+    pub const LIME_BANNER: u16 = 1447;
+    pub const PINK_BANNER: u16 = 1448;
+    pub const GRAY_BANNER: u16 = 1449;
+    pub const LIGHT_GRAY_BANNER: u16 = 1450;
+    pub const CYAN_BANNER: u16 = 1451;
+    pub const PURPLE_BANNER: u16 = 1452;
+    pub const BLUE_BANNER: u16 = 1453;
+    pub const BROWN_BANNER: u16 = 1454;
+    pub const GREEN_BANNER: u16 = 1455;
+    pub const RED_BANNER: u16 = 1456;
+    pub const BLACK_BANNER: u16 = 1457;
+    pub const END_CRYSTAL: u16 = 1458;
+    pub const CHORUS_FRUIT: u16 = 1459;
+    pub const POPPED_CHORUS_FRUIT: u16 = 1460;
+    pub const TORCHFLOWER_SEEDS: u16 = 1461;
+    pub const PITCHER_POD: u16 = 1462;
+    pub const BEETROOT: u16 = 1463;
+    pub const BEETROOT_SEEDS: u16 = 1464;
+    pub const BEETROOT_SOUP: u16 = 1465;
+    pub const DRAGON_BREATH: u16 = 1466;
+    pub const SPLASH_POTION: u16 = 1467;
+    pub const SPECTRAL_ARROW: u16 = 1468;
+    pub const TIPPED_ARROW: u16 = 1469;
+    pub const LINGERING_POTION: u16 = 1470;
+    pub const SHIELD: u16 = 1471;
+    pub const WOODEN_SPEAR: u16 = 1472;
+    pub const STONE_SPEAR: u16 = 1473;
+    pub const COPPER_SPEAR: u16 = 1474;
+    pub const IRON_SPEAR: u16 = 1475;
+    pub const GOLDEN_SPEAR: u16 = 1476;
+    pub const DIAMOND_SPEAR: u16 = 1477;
+    pub const NETHERITE_SPEAR: u16 = 1478;
+    pub const TOTEM_OF_UNDYING: u16 = 1479;
+    pub const SHULKER_SHELL: u16 = 1480;
+    pub const IRON_NUGGET: u16 = 1481;
+    pub const COPPER_NUGGET: u16 = 1482;
+    pub const KNOWLEDGE_BOOK: u16 = 1483;
+    pub const DEBUG_STICK: u16 = 1484;
+    pub const MUSIC_DISC_13: u16 = 1485;
+    pub const MUSIC_DISC_CAT: u16 = 1486;
+    pub const MUSIC_DISC_BLOCKS: u16 = 1487;
+    pub const MUSIC_DISC_BOUNCE: u16 = 1488;
+    pub const MUSIC_DISC_CHIRP: u16 = 1489;
+    pub const MUSIC_DISC_CREATOR: u16 = 1490;
+    pub const MUSIC_DISC_CREATOR_MUSIC_BOX: u16 = 1491;
+    pub const MUSIC_DISC_FAR: u16 = 1492;
+    pub const MUSIC_DISC_FLURRY: u16 = 1493;
+    pub const MUSIC_DISC_LAVA_CHICKEN: u16 = 1494;
+    pub const MUSIC_DISC_MALL: u16 = 1495;
+    pub const MUSIC_DISC_MELLOHI: u16 = 1496;
+    pub const MUSIC_DISC_STAL: u16 = 1497;
+    pub const MUSIC_DISC_STRAD: u16 = 1498;
+    pub const MUSIC_DISC_WARD: u16 = 1499;
+    pub const MUSIC_DISC_11: u16 = 1500;
+    pub const MUSIC_DISC_WAIT: u16 = 1501;
+    pub const MUSIC_DISC_OTHERSIDE: u16 = 1502;
+    pub const MUSIC_DISC_RELIC: u16 = 1503;
+    pub const MUSIC_DISC_5: u16 = 1504;
+    pub const MUSIC_DISC_PIGSTEP: u16 = 1505;
+    pub const MUSIC_DISC_PRECIPICE: u16 = 1506;
+    pub const MUSIC_DISC_TEARS: u16 = 1507;
+    pub const DISC_FRAGMENT_5: u16 = 1508;
+    pub const TRIDENT: u16 = 1509;
+    pub const NAUTILUS_SHELL: u16 = 1510;
+    pub const IRON_NAUTILUS_ARMOR: u16 = 1511;
+    pub const GOLDEN_NAUTILUS_ARMOR: u16 = 1512;
+    pub const DIAMOND_NAUTILUS_ARMOR: u16 = 1513;
+    pub const NETHERITE_NAUTILUS_ARMOR: u16 = 1514;
+    pub const COPPER_NAUTILUS_ARMOR: u16 = 1515;
+    pub const HEART_OF_THE_SEA: u16 = 1516;
+    pub const CROSSBOW: u16 = 1517;
+    pub const SUSPICIOUS_STEW: u16 = 1518;
+    pub const LOOM: u16 = 1519;
+    pub const FLOWER_BANNER_PATTERN: u16 = 1520;
+    pub const CREEPER_BANNER_PATTERN: u16 = 1521;
+    pub const SKULL_BANNER_PATTERN: u16 = 1522;
+    pub const MOJANG_BANNER_PATTERN: u16 = 1523;
+    pub const GLOBE_BANNER_PATTERN: u16 = 1524;
+    pub const PIGLIN_BANNER_PATTERN: u16 = 1525;
+    pub const FLOW_BANNER_PATTERN: u16 = 1526;
+    pub const GUSTER_BANNER_PATTERN: u16 = 1527;
+    pub const FIELD_MASONED_BANNER_PATTERN: u16 = 1528;
+    pub const BORDURE_INDENTED_BANNER_PATTERN: u16 = 1529;
+    pub const GOAT_HORN: u16 = 1530;
+    pub const COMPOSTER: u16 = 1531;
+    pub const BARREL: u16 = 1532;
+    pub const SMOKER: u16 = 1533;
+    pub const BLAST_FURNACE: u16 = 1534;
+    pub const CARTOGRAPHY_TABLE: u16 = 1535;
+    pub const FLETCHING_TABLE: u16 = 1536;
+    pub const GRINDSTONE: u16 = 1537;
+    pub const SMITHING_TABLE: u16 = 1538;
+    pub const STONECUTTER: u16 = 1539;
+    pub const BELL: u16 = 1540;
+    pub const LANTERN: u16 = 1541;
+    pub const SOUL_LANTERN: u16 = 1542;
+    pub const COPPER_LANTERN: u16 = 1543;
+    pub const EXPOSED_COPPER_LANTERN: u16 = 1544;
+    pub const WEATHERED_COPPER_LANTERN: u16 = 1545;
+    pub const OXIDIZED_COPPER_LANTERN: u16 = 1546;
+    pub const WAXED_COPPER_LANTERN: u16 = 1547;
+    pub const WAXED_EXPOSED_COPPER_LANTERN: u16 = 1548;
+    pub const WAXED_WEATHERED_COPPER_LANTERN: u16 = 1549;
+    pub const WAXED_OXIDIZED_COPPER_LANTERN: u16 = 1550;
+    pub const SWEET_BERRIES: u16 = 1551;
+    pub const GLOW_BERRIES: u16 = 1552;
+    pub const CAMPFIRE: u16 = 1553;
+    pub const SOUL_CAMPFIRE: u16 = 1554;
+    pub const SHROOMLIGHT: u16 = 1555;
+    pub const HONEYCOMB: u16 = 1556;
+    pub const BEE_NEST: u16 = 1557;
+    pub const BEEHIVE: u16 = 1558;
+    pub const HONEY_BOTTLE: u16 = 1559;
+    pub const HONEYCOMB_BLOCK: u16 = 1560;
+    pub const LODESTONE: u16 = 1561;
+    pub const CRYING_OBSIDIAN: u16 = 1562;
+    pub const BLACKSTONE: u16 = 1563;
+    pub const BLACKSTONE_SLAB: u16 = 1564;
+    pub const BLACKSTONE_STAIRS: u16 = 1565;
+    pub const GILDED_BLACKSTONE: u16 = 1566;
+    pub const POLISHED_BLACKSTONE: u16 = 1567;
+    pub const POLISHED_BLACKSTONE_SLAB: u16 = 1568;
+    pub const POLISHED_BLACKSTONE_STAIRS: u16 = 1569;
+    pub const CHISELED_POLISHED_BLACKSTONE: u16 = 1570;
+    pub const POLISHED_BLACKSTONE_BRICKS: u16 = 1571;
+    pub const POLISHED_BLACKSTONE_BRICK_SLAB: u16 = 1572;
+    pub const POLISHED_BLACKSTONE_BRICK_STAIRS: u16 = 1573;
+    pub const CRACKED_POLISHED_BLACKSTONE_BRICKS: u16 = 1574;
+    pub const RESPAWN_ANCHOR: u16 = 1575;
+    pub const CANDLE: u16 = 1576;
+    pub const WHITE_CANDLE: u16 = 1577;
+    pub const ORANGE_CANDLE: u16 = 1578;
+    pub const MAGENTA_CANDLE: u16 = 1579;
+    pub const LIGHT_BLUE_CANDLE: u16 = 1580;
+    pub const YELLOW_CANDLE: u16 = 1581;
+    pub const LIME_CANDLE: u16 = 1582;
+    pub const PINK_CANDLE: u16 = 1583;
+    pub const GRAY_CANDLE: u16 = 1584;
+    pub const LIGHT_GRAY_CANDLE: u16 = 1585;
+    pub const CYAN_CANDLE: u16 = 1586;
+    pub const PURPLE_CANDLE: u16 = 1587;
+    pub const BLUE_CANDLE: u16 = 1588;
+    pub const BROWN_CANDLE: u16 = 1589;
+    pub const GREEN_CANDLE: u16 = 1590;
+    pub const RED_CANDLE: u16 = 1591;
+    pub const BLACK_CANDLE: u16 = 1592;
+    pub const SMALL_AMETHYST_BUD: u16 = 1593;
+    pub const MEDIUM_AMETHYST_BUD: u16 = 1594;
+    pub const LARGE_AMETHYST_BUD: u16 = 1595;
+    pub const AMETHYST_CLUSTER: u16 = 1596;
+    pub const ICE_CRYSTAL: u16 = 1597;
+    pub const ICICLE: u16 = 1598;
+    pub const POINTED_DRIPSTONE: u16 = 1599;
+    pub const SULFUR_SPIKE: u16 = 1600;
+    pub const OCHRE_FROGLIGHT: u16 = 1601;
+    pub const VERDANT_FROGLIGHT: u16 = 1602;
+    pub const PEARLESCENT_FROGLIGHT: u16 = 1603;
+    pub const FROGSPAWN: u16 = 1604;
+    pub const ECHO_SHARD: u16 = 1605;
+    pub const BRUSH: u16 = 1606;
+    pub const NETHERITE_UPGRADE_SMITHING_TEMPLATE: u16 = 1607;
+    pub const SENTRY_ARMOR_TRIM_SMITHING_TEMPLATE: u16 = 1608;
+    pub const DUNE_ARMOR_TRIM_SMITHING_TEMPLATE: u16 = 1609;
+    pub const COAST_ARMOR_TRIM_SMITHING_TEMPLATE: u16 = 1610;
+    pub const WILD_ARMOR_TRIM_SMITHING_TEMPLATE: u16 = 1611;
+    pub const WARD_ARMOR_TRIM_SMITHING_TEMPLATE: u16 = 1612;
+    pub const EYE_ARMOR_TRIM_SMITHING_TEMPLATE: u16 = 1613;
+    pub const VEX_ARMOR_TRIM_SMITHING_TEMPLATE: u16 = 1614;
+    pub const TIDE_ARMOR_TRIM_SMITHING_TEMPLATE: u16 = 1615;
+    pub const SNOUT_ARMOR_TRIM_SMITHING_TEMPLATE: u16 = 1616;
+    pub const RIB_ARMOR_TRIM_SMITHING_TEMPLATE: u16 = 1617;
+    pub const SPIRE_ARMOR_TRIM_SMITHING_TEMPLATE: u16 = 1618;
+    pub const WAYFINDER_ARMOR_TRIM_SMITHING_TEMPLATE: u16 = 1619;
+    pub const SHAPER_ARMOR_TRIM_SMITHING_TEMPLATE: u16 = 1620;
+    pub const SILENCE_ARMOR_TRIM_SMITHING_TEMPLATE: u16 = 1621;
+    pub const RAISER_ARMOR_TRIM_SMITHING_TEMPLATE: u16 = 1622;
+    pub const HOST_ARMOR_TRIM_SMITHING_TEMPLATE: u16 = 1623;
+    pub const FLOW_ARMOR_TRIM_SMITHING_TEMPLATE: u16 = 1624;
+    pub const BOLT_ARMOR_TRIM_SMITHING_TEMPLATE: u16 = 1625;
+    pub const ANGLER_POTTERY_SHERD: u16 = 1626;
+    pub const ARCHER_POTTERY_SHERD: u16 = 1627;
+    pub const ARMS_UP_POTTERY_SHERD: u16 = 1628;
+    pub const BLADE_POTTERY_SHERD: u16 = 1629;
+    pub const BREWER_POTTERY_SHERD: u16 = 1630;
+    pub const BURN_POTTERY_SHERD: u16 = 1631;
+    pub const DANGER_POTTERY_SHERD: u16 = 1632;
+    pub const EXPLORER_POTTERY_SHERD: u16 = 1633;
+    pub const FLOW_POTTERY_SHERD: u16 = 1634;
+    pub const FRIEND_POTTERY_SHERD: u16 = 1635;
+    pub const GUSTER_POTTERY_SHERD: u16 = 1636;
+    pub const HEART_POTTERY_SHERD: u16 = 1637;
+    pub const HEARTBREAK_POTTERY_SHERD: u16 = 1638;
+    pub const HOWL_POTTERY_SHERD: u16 = 1639;
+    pub const MINER_POTTERY_SHERD: u16 = 1640;
+    pub const MOURNER_POTTERY_SHERD: u16 = 1641;
+    pub const PLENTY_POTTERY_SHERD: u16 = 1642;
+    pub const PRIZE_POTTERY_SHERD: u16 = 1643;
+    pub const SCRAPE_POTTERY_SHERD: u16 = 1644;
+    pub const SHEAF_POTTERY_SHERD: u16 = 1645;
+    pub const SHELTER_POTTERY_SHERD: u16 = 1646;
+    pub const SKULL_POTTERY_SHERD: u16 = 1647;
+    pub const SNORT_POTTERY_SHERD: u16 = 1648;
+    pub const COPPER_GRATE: u16 = 1649;
+    pub const EXPOSED_COPPER_GRATE: u16 = 1650;
+    pub const WEATHERED_COPPER_GRATE: u16 = 1651;
+    pub const OXIDIZED_COPPER_GRATE: u16 = 1652;
+    pub const WAXED_COPPER_GRATE: u16 = 1653;
+    pub const WAXED_EXPOSED_COPPER_GRATE: u16 = 1654;
+    pub const WAXED_WEATHERED_COPPER_GRATE: u16 = 1655;
+    pub const WAXED_OXIDIZED_COPPER_GRATE: u16 = 1656;
+    pub const COPPER_BULB: u16 = 1657;
+    pub const EXPOSED_COPPER_BULB: u16 = 1658;
+    pub const WEATHERED_COPPER_BULB: u16 = 1659;
+    pub const OXIDIZED_COPPER_BULB: u16 = 1660;
+    pub const WAXED_COPPER_BULB: u16 = 1661;
+    pub const WAXED_EXPOSED_COPPER_BULB: u16 = 1662;
+    pub const WAXED_WEATHERED_COPPER_BULB: u16 = 1663;
+    pub const WAXED_OXIDIZED_COPPER_BULB: u16 = 1664;
+    pub const COPPER_CHEST: u16 = 1665;
+    pub const EXPOSED_COPPER_CHEST: u16 = 1666;
+    pub const WEATHERED_COPPER_CHEST: u16 = 1667;
+    pub const OXIDIZED_COPPER_CHEST: u16 = 1668;
+    pub const WAXED_COPPER_CHEST: u16 = 1669;
+    pub const WAXED_EXPOSED_COPPER_CHEST: u16 = 1670;
+    pub const WAXED_WEATHERED_COPPER_CHEST: u16 = 1671;
+    pub const WAXED_OXIDIZED_COPPER_CHEST: u16 = 1672;
+    pub const COPPER_GOLEM_STATUE: u16 = 1673;
+    pub const EXPOSED_COPPER_GOLEM_STATUE: u16 = 1674;
+    pub const WEATHERED_COPPER_GOLEM_STATUE: u16 = 1675;
+    pub const OXIDIZED_COPPER_GOLEM_STATUE: u16 = 1676;
+    pub const WAXED_COPPER_GOLEM_STATUE: u16 = 1677;
+    pub const WAXED_EXPOSED_COPPER_GOLEM_STATUE: u16 = 1678;
+    pub const WAXED_WEATHERED_COPPER_GOLEM_STATUE: u16 = 1679;
+    pub const WAXED_OXIDIZED_COPPER_GOLEM_STATUE: u16 = 1680;
+    pub const TRIAL_SPAWNER: u16 = 1681;
+    pub const TRIAL_KEY: u16 = 1682;
+    pub const OMINOUS_TRIAL_KEY: u16 = 1683;
+    pub const VAULT: u16 = 1684;
+    pub const OMINOUS_BOTTLE: u16 = 1685;
 }
 
 pub mod entity {
@@ -3009,110 +3062,112 @@ pub mod entity {
     pub const FIREWORK_ROCKET: u16 = 54;
     pub const FOX: u16 = 55;
     pub const FROG: u16 = 56;
-    pub const FURNACE_MINECART: u16 = 57;
-    pub const GHAST: u16 = 58;
-    pub const HAPPY_GHAST: u16 = 59;
-    pub const GIANT: u16 = 60;
-    pub const GLOW_ITEM_FRAME: u16 = 61;
-    pub const GLOW_SQUID: u16 = 62;
-    pub const GOAT: u16 = 63;
-    pub const GUARDIAN: u16 = 64;
-    pub const HOGLIN: u16 = 65;
-    pub const HOPPER_MINECART: u16 = 66;
-    pub const HORSE: u16 = 67;
-    pub const HUSK: u16 = 68;
-    pub const ILLUSIONER: u16 = 69;
-    pub const INTERACTION: u16 = 70;
-    pub const IRON_GOLEM: u16 = 71;
-    pub const ITEM: u16 = 72;
-    pub const ITEM_DISPLAY: u16 = 73;
-    pub const ITEM_FRAME: u16 = 74;
-    pub const JUNGLE_BOAT: u16 = 75;
-    pub const JUNGLE_CHEST_BOAT: u16 = 76;
-    pub const LEASH_KNOT: u16 = 77;
-    pub const LIGHTNING_BOLT: u16 = 78;
-    pub const LLAMA: u16 = 79;
-    pub const LLAMA_SPIT: u16 = 80;
-    pub const MAGMA_CUBE: u16 = 81;
-    pub const MANGROVE_BOAT: u16 = 82;
-    pub const MANGROVE_CHEST_BOAT: u16 = 83;
-    pub const MANNEQUIN: u16 = 84;
-    pub const MARKER: u16 = 85;
-    pub const MINECART: u16 = 86;
-    pub const MOOSHROOM: u16 = 87;
-    pub const MULE: u16 = 88;
-    pub const NAUTILUS: u16 = 89;
-    pub const OAK_BOAT: u16 = 90;
-    pub const OAK_CHEST_BOAT: u16 = 91;
-    pub const OCELOT: u16 = 92;
-    pub const OMINOUS_ITEM_SPAWNER: u16 = 93;
-    pub const PAINTING: u16 = 94;
-    pub const PALE_OAK_BOAT: u16 = 95;
-    pub const PALE_OAK_CHEST_BOAT: u16 = 96;
-    pub const PANDA: u16 = 97;
-    pub const PARCHED: u16 = 98;
-    pub const PARROT: u16 = 99;
-    pub const PHANTOM: u16 = 100;
-    pub const PIG: u16 = 101;
-    pub const PIGLIN: u16 = 102;
-    pub const PIGLIN_BRUTE: u16 = 103;
-    pub const PILLAGER: u16 = 104;
-    pub const POLAR_BEAR: u16 = 105;
-    pub const POPLAR_BOAT: u16 = 106;
-    pub const POPLAR_CHEST_BOAT: u16 = 107;
-    pub const SPLASH_POTION: u16 = 108;
-    pub const LINGERING_POTION: u16 = 109;
-    pub const PUFFERFISH: u16 = 110;
-    pub const RABBIT: u16 = 111;
-    pub const RAVAGER: u16 = 112;
-    pub const SALMON: u16 = 113;
-    pub const SHEEP: u16 = 114;
-    pub const SHULKER: u16 = 115;
-    pub const SHULKER_BULLET: u16 = 116;
-    pub const SILVERFISH: u16 = 117;
-    pub const SKELETON: u16 = 118;
-    pub const SKELETON_HORSE: u16 = 119;
-    pub const SLIME: u16 = 120;
-    pub const SMALL_FIREBALL: u16 = 121;
-    pub const SNIFFER: u16 = 122;
-    pub const SNOWBALL: u16 = 123;
-    pub const SNOW_GOLEM: u16 = 124;
-    pub const SPAWNER_MINECART: u16 = 125;
-    pub const SPECTRAL_ARROW: u16 = 126;
-    pub const SPIDER: u16 = 127;
-    pub const SPRUCE_BOAT: u16 = 128;
-    pub const SPRUCE_CHEST_BOAT: u16 = 129;
-    pub const SQUID: u16 = 130;
-    pub const STRAY: u16 = 131;
-    pub const STRIDER: u16 = 132;
-    pub const SULFUR_CUBE: u16 = 133;
-    pub const TADPOLE: u16 = 134;
-    pub const TEXT_DISPLAY: u16 = 135;
-    pub const TNT: u16 = 136;
-    pub const TNT_MINECART: u16 = 137;
-    pub const TRADER_LLAMA: u16 = 138;
-    pub const TRIDENT: u16 = 139;
-    pub const TROPICAL_FISH: u16 = 140;
-    pub const TURTLE: u16 = 141;
-    pub const VEX: u16 = 142;
-    pub const VILLAGER: u16 = 143;
-    pub const VINDICATOR: u16 = 144;
-    pub const WANDERING_TRADER: u16 = 145;
-    pub const WARDEN: u16 = 146;
-    pub const WIND_CHARGE: u16 = 147;
-    pub const WITCH: u16 = 148;
-    pub const WITHER: u16 = 149;
-    pub const WITHER_SKELETON: u16 = 150;
-    pub const WITHER_SKULL: u16 = 151;
-    pub const WOLF: u16 = 152;
-    pub const ZOGLIN: u16 = 153;
-    pub const ZOMBIE: u16 = 154;
-    pub const ZOMBIE_HORSE: u16 = 155;
-    pub const ZOMBIE_NAUTILUS: u16 = 156;
-    pub const ZOMBIE_VILLAGER: u16 = 157;
-    pub const ZOMBIFIED_PIGLIN: u16 = 158;
-    pub const PLAYER: u16 = 159;
-    pub const FISHING_BOBBER: u16 = 160;
+    pub const FROSTBITE: u16 = 57;
+    pub const FURNACE_MINECART: u16 = 58;
+    pub const GHAST: u16 = 59;
+    pub const HAPPY_GHAST: u16 = 60;
+    pub const GIANT: u16 = 61;
+    pub const GLOW_ITEM_FRAME: u16 = 62;
+    pub const GLOW_SQUID: u16 = 63;
+    pub const GOAT: u16 = 64;
+    pub const GUARDIAN: u16 = 65;
+    pub const HOGLIN: u16 = 66;
+    pub const HOPPER_MINECART: u16 = 67;
+    pub const HORSE: u16 = 68;
+    pub const HUSK: u16 = 69;
+    pub const ICE_BALL: u16 = 70;
+    pub const ILLUSIONER: u16 = 71;
+    pub const INTERACTION: u16 = 72;
+    pub const IRON_GOLEM: u16 = 73;
+    pub const ITEM: u16 = 74;
+    pub const ITEM_DISPLAY: u16 = 75;
+    pub const ITEM_FRAME: u16 = 76;
+    pub const JUNGLE_BOAT: u16 = 77;
+    pub const JUNGLE_CHEST_BOAT: u16 = 78;
+    pub const LEASH_KNOT: u16 = 79;
+    pub const LIGHTNING_BOLT: u16 = 80;
+    pub const LLAMA: u16 = 81;
+    pub const LLAMA_SPIT: u16 = 82;
+    pub const MAGMA_CUBE: u16 = 83;
+    pub const MANGROVE_BOAT: u16 = 84;
+    pub const MANGROVE_CHEST_BOAT: u16 = 85;
+    pub const MANNEQUIN: u16 = 86;
+    pub const MARKER: u16 = 87;
+    pub const MINECART: u16 = 88;
+    pub const MOOSHROOM: u16 = 89;
+    pub const MULE: u16 = 90;
+    pub const NAUTILUS: u16 = 91;
+    pub const OAK_BOAT: u16 = 92;
+    pub const OAK_CHEST_BOAT: u16 = 93;
+    pub const OCELOT: u16 = 94;
+    pub const OMINOUS_ITEM_SPAWNER: u16 = 95;
+    pub const PAINTING: u16 = 96;
+    pub const PALE_OAK_BOAT: u16 = 97;
+    pub const PALE_OAK_CHEST_BOAT: u16 = 98;
+    pub const PANDA: u16 = 99;
+    pub const PARCHED: u16 = 100;
+    pub const PARROT: u16 = 101;
+    pub const PHANTOM: u16 = 102;
+    pub const PIG: u16 = 103;
+    pub const PIGLIN: u16 = 104;
+    pub const PIGLIN_BRUTE: u16 = 105;
+    pub const PILLAGER: u16 = 106;
+    pub const POLAR_BEAR: u16 = 107;
+    pub const POPLAR_BOAT: u16 = 108;
+    pub const POPLAR_CHEST_BOAT: u16 = 109;
+    pub const SPLASH_POTION: u16 = 110;
+    pub const LINGERING_POTION: u16 = 111;
+    pub const PUFFERFISH: u16 = 112;
+    pub const RABBIT: u16 = 113;
+    pub const RAVAGER: u16 = 114;
+    pub const SALMON: u16 = 115;
+    pub const SHEEP: u16 = 116;
+    pub const SHULKER: u16 = 117;
+    pub const SHULKER_BULLET: u16 = 118;
+    pub const SILVERFISH: u16 = 119;
+    pub const SKELETON: u16 = 120;
+    pub const SKELETON_HORSE: u16 = 121;
+    pub const SLIME: u16 = 122;
+    pub const SMALL_FIREBALL: u16 = 123;
+    pub const SNIFFER: u16 = 124;
+    pub const SNOWBALL: u16 = 125;
+    pub const SNOW_GOLEM: u16 = 126;
+    pub const SPAWNER_MINECART: u16 = 127;
+    pub const SPECTRAL_ARROW: u16 = 128;
+    pub const SPIDER: u16 = 129;
+    pub const SPRUCE_BOAT: u16 = 130;
+    pub const SPRUCE_CHEST_BOAT: u16 = 131;
+    pub const SQUID: u16 = 132;
+    pub const STRAY: u16 = 133;
+    pub const STRIDER: u16 = 134;
+    pub const SULFUR_CUBE: u16 = 135;
+    pub const TADPOLE: u16 = 136;
+    pub const TEXT_DISPLAY: u16 = 137;
+    pub const TNT: u16 = 138;
+    pub const TNT_MINECART: u16 = 139;
+    pub const TRADER_LLAMA: u16 = 140;
+    pub const TRIDENT: u16 = 141;
+    pub const TROPICAL_FISH: u16 = 142;
+    pub const TURTLE: u16 = 143;
+    pub const VEX: u16 = 144;
+    pub const VILLAGER: u16 = 145;
+    pub const VINDICATOR: u16 = 146;
+    pub const WANDERING_TRADER: u16 = 147;
+    pub const WARDEN: u16 = 148;
+    pub const WIND_CHARGE: u16 = 149;
+    pub const WITCH: u16 = 150;
+    pub const WITHER: u16 = 151;
+    pub const WITHER_SKELETON: u16 = 152;
+    pub const WITHER_SKULL: u16 = 153;
+    pub const WOLF: u16 = 154;
+    pub const ZOGLIN: u16 = 155;
+    pub const ZOMBIE: u16 = 156;
+    pub const ZOMBIE_HORSE: u16 = 157;
+    pub const ZOMBIE_NAUTILUS: u16 = 158;
+    pub const ZOMBIE_VILLAGER: u16 = 159;
+    pub const ZOMBIFIED_PIGLIN: u16 = 160;
+    pub const PLAYER: u16 = 161;
+    pub const FISHING_BOBBER: u16 = 162;
 }
 
 pub mod sound {
@@ -3145,1968 +3200,2026 @@ pub mod sound {
     pub const AMBIENT_UNDERWATER_LOOP_ADDITIONS: u16 = 26;
     pub const AMBIENT_UNDERWATER_LOOP_ADDITIONS_RARE: u16 = 27;
     pub const AMBIENT_UNDERWATER_LOOP_ADDITIONS_ULTRA_RARE: u16 = 28;
-    pub const BLOCK_AMETHYST_BLOCK_BREAK: u16 = 29;
-    pub const BLOCK_AMETHYST_BLOCK_CHIME: u16 = 30;
-    pub const BLOCK_AMETHYST_BLOCK_FALL: u16 = 31;
-    pub const BLOCK_AMETHYST_BLOCK_HIT: u16 = 32;
-    pub const BLOCK_AMETHYST_BLOCK_PLACE: u16 = 33;
-    pub const BLOCK_AMETHYST_BLOCK_RESONATE: u16 = 34;
-    pub const BLOCK_AMETHYST_BLOCK_STEP: u16 = 35;
-    pub const BLOCK_AMETHYST_CLUSTER_BREAK: u16 = 36;
-    pub const BLOCK_AMETHYST_CLUSTER_FALL: u16 = 37;
-    pub const BLOCK_AMETHYST_CLUSTER_HIT: u16 = 38;
-    pub const BLOCK_AMETHYST_CLUSTER_PLACE: u16 = 39;
-    pub const BLOCK_AMETHYST_CLUSTER_STEP: u16 = 40;
-    pub const BLOCK_ANCIENT_DEBRIS_BREAK: u16 = 41;
-    pub const BLOCK_ANCIENT_DEBRIS_STEP: u16 = 42;
-    pub const BLOCK_ANCIENT_DEBRIS_PLACE: u16 = 43;
-    pub const BLOCK_ANCIENT_DEBRIS_HIT: u16 = 44;
-    pub const BLOCK_ANCIENT_DEBRIS_FALL: u16 = 45;
-    pub const BLOCK_ANVIL_BREAK: u16 = 46;
-    pub const BLOCK_ANVIL_DESTROY: u16 = 47;
-    pub const BLOCK_ANVIL_FALL: u16 = 48;
-    pub const BLOCK_ANVIL_HIT: u16 = 49;
-    pub const BLOCK_ANVIL_LAND: u16 = 50;
-    pub const BLOCK_ANVIL_PLACE: u16 = 51;
-    pub const BLOCK_ANVIL_STEP: u16 = 52;
-    pub const BLOCK_ANVIL_USE: u16 = 53;
-    pub const ENTITY_ARMADILLO_EAT: u16 = 54;
-    pub const ENTITY_ARMADILLO_HURT: u16 = 55;
-    pub const ENTITY_ARMADILLO_HURT_REDUCED: u16 = 56;
-    pub const ENTITY_ARMADILLO_AMBIENT: u16 = 57;
-    pub const ENTITY_ARMADILLO_STEP: u16 = 58;
-    pub const ENTITY_ARMADILLO_DEATH: u16 = 59;
-    pub const ENTITY_ARMADILLO_ROLL: u16 = 60;
-    pub const ENTITY_ARMADILLO_LAND: u16 = 61;
-    pub const ENTITY_ARMADILLO_SCUTE_DROP: u16 = 62;
-    pub const ENTITY_ARMADILLO_UNROLL_FINISH: u16 = 63;
-    pub const ENTITY_ARMADILLO_PEEK: u16 = 64;
-    pub const ENTITY_ARMADILLO_UNROLL_START: u16 = 65;
-    pub const ENTITY_ARMADILLO_BRUSH: u16 = 66;
-    pub const ITEM_ARMOR_EQUIP_CHAIN: u16 = 67;
-    pub const ITEM_ARMOR_EQUIP_DIAMOND: u16 = 68;
-    pub const ITEM_ARMOR_EQUIP_ELYTRA: u16 = 69;
-    pub const ITEM_ARMOR_EQUIP_GENERIC: u16 = 70;
-    pub const ITEM_ARMOR_EQUIP_GOLD: u16 = 71;
-    pub const ITEM_ARMOR_EQUIP_IRON: u16 = 72;
-    pub const ITEM_ARMOR_EQUIP_LEATHER: u16 = 73;
-    pub const ITEM_ARMOR_EQUIP_COPPER: u16 = 74;
-    pub const ITEM_ARMOR_EQUIP_NETHERITE: u16 = 75;
-    pub const ITEM_ARMOR_EQUIP_TURTLE: u16 = 76;
-    pub const ITEM_ARMOR_EQUIP_WOLF: u16 = 77;
-    pub const ITEM_ARMOR_UNEQUIP_WOLF: u16 = 78;
-    pub const ITEM_ARMOR_EQUIP_NAUTILUS: u16 = 79;
-    pub const ITEM_ARMOR_UNEQUIP_NAUTILUS: u16 = 80;
-    pub const ENTITY_ARMOR_STAND_BREAK: u16 = 81;
-    pub const ENTITY_ARMOR_STAND_FALL: u16 = 82;
-    pub const ENTITY_ARMOR_STAND_HIT: u16 = 83;
-    pub const ENTITY_ARMOR_STAND_PLACE: u16 = 84;
-    pub const ENTITY_ARROW_HIT: u16 = 85;
-    pub const ENTITY_ARROW_HIT_PLAYER: u16 = 86;
-    pub const ENTITY_ARROW_SHOOT: u16 = 87;
-    pub const ITEM_AXE_STRIP: u16 = 88;
-    pub const ITEM_AXE_SCRAPE: u16 = 89;
-    pub const ITEM_AXE_WAX_OFF: u16 = 90;
-    pub const ENTITY_AXOLOTL_ATTACK: u16 = 91;
-    pub const ENTITY_AXOLOTL_DEATH: u16 = 92;
-    pub const ENTITY_AXOLOTL_HURT: u16 = 93;
-    pub const ENTITY_AXOLOTL_IDLE_AIR: u16 = 94;
-    pub const ENTITY_AXOLOTL_IDLE_WATER: u16 = 95;
-    pub const ENTITY_AXOLOTL_SPLASH: u16 = 96;
-    pub const ENTITY_AXOLOTL_SWIM: u16 = 97;
-    pub const BLOCK_AZALEA_BREAK: u16 = 98;
-    pub const BLOCK_AZALEA_FALL: u16 = 99;
-    pub const BLOCK_AZALEA_HIT: u16 = 100;
-    pub const BLOCK_AZALEA_PLACE: u16 = 101;
-    pub const BLOCK_AZALEA_STEP: u16 = 102;
-    pub const BLOCK_AZALEA_LEAVES_BREAK: u16 = 103;
-    pub const BLOCK_AZALEA_LEAVES_FALL: u16 = 104;
-    pub const BLOCK_AZALEA_LEAVES_HIT: u16 = 105;
-    pub const BLOCK_AZALEA_LEAVES_PLACE: u16 = 106;
-    pub const BLOCK_AZALEA_LEAVES_STEP: u16 = 107;
-    pub const ENTITY_BABY_NAUTILUS_AMBIENT: u16 = 108;
-    pub const ENTITY_BABY_NAUTILUS_AMBIENT_LAND: u16 = 109;
-    pub const ENTITY_BABY_NAUTILUS_DEATH: u16 = 110;
-    pub const ENTITY_BABY_NAUTILUS_DEATH_LAND: u16 = 111;
-    pub const ENTITY_BABY_NAUTILUS_EAT: u16 = 112;
-    pub const ENTITY_BABY_NAUTILUS_HURT: u16 = 113;
-    pub const ENTITY_BABY_NAUTILUS_HURT_LAND: u16 = 114;
-    pub const ENTITY_NAUTILUS_RIDING: u16 = 115;
-    pub const ENTITY_BABY_NAUTILUS_SWIM: u16 = 116;
-    pub const BLOCK_BAMBOO_BREAK: u16 = 117;
-    pub const BLOCK_BAMBOO_FALL: u16 = 118;
-    pub const BLOCK_BAMBOO_HIT: u16 = 119;
-    pub const BLOCK_BAMBOO_PLACE: u16 = 120;
-    pub const BLOCK_BAMBOO_STEP: u16 = 121;
-    pub const BLOCK_BAMBOO_SAPLING_BREAK: u16 = 122;
-    pub const BLOCK_BAMBOO_SAPLING_HIT: u16 = 123;
-    pub const BLOCK_BAMBOO_SAPLING_PLACE: u16 = 124;
-    pub const BLOCK_BAMBOO_WOOD_BREAK: u16 = 125;
-    pub const BLOCK_BAMBOO_WOOD_FALL: u16 = 126;
-    pub const BLOCK_BAMBOO_WOOD_HIT: u16 = 127;
-    pub const BLOCK_BAMBOO_WOOD_PLACE: u16 = 128;
-    pub const BLOCK_BAMBOO_WOOD_STEP: u16 = 129;
-    pub const BLOCK_BAMBOO_WOOD_DOOR_CLOSE: u16 = 130;
-    pub const BLOCK_BAMBOO_WOOD_DOOR_OPEN: u16 = 131;
-    pub const BLOCK_BAMBOO_WOOD_TRAPDOOR_CLOSE: u16 = 132;
-    pub const BLOCK_BAMBOO_WOOD_TRAPDOOR_OPEN: u16 = 133;
-    pub const BLOCK_BAMBOO_WOOD_BUTTON_CLICK_OFF: u16 = 134;
-    pub const BLOCK_BAMBOO_WOOD_BUTTON_CLICK_ON: u16 = 135;
-    pub const BLOCK_BAMBOO_WOOD_PRESSURE_PLATE_CLICK_OFF: u16 = 136;
-    pub const BLOCK_BAMBOO_WOOD_PRESSURE_PLATE_CLICK_ON: u16 = 137;
-    pub const BLOCK_BAMBOO_WOOD_FENCE_GATE_CLOSE: u16 = 138;
-    pub const BLOCK_BAMBOO_WOOD_FENCE_GATE_OPEN: u16 = 139;
-    pub const BLOCK_BARREL_CLOSE: u16 = 140;
-    pub const BLOCK_BARREL_OPEN: u16 = 141;
-    pub const BLOCK_BASALT_BREAK: u16 = 142;
-    pub const BLOCK_BASALT_STEP: u16 = 143;
-    pub const BLOCK_BASALT_PLACE: u16 = 144;
-    pub const BLOCK_BASALT_HIT: u16 = 145;
-    pub const BLOCK_BASALT_FALL: u16 = 146;
-    pub const ENTITY_BAT_AMBIENT: u16 = 147;
-    pub const ENTITY_BAT_DEATH: u16 = 148;
-    pub const ENTITY_BAT_HURT: u16 = 149;
-    pub const ENTITY_BAT_LOOP: u16 = 150;
-    pub const ENTITY_BAT_TAKEOFF: u16 = 151;
-    pub const BLOCK_BEACON_ACTIVATE: u16 = 152;
-    pub const BLOCK_BEACON_AMBIENT: u16 = 153;
-    pub const BLOCK_BEACON_DEACTIVATE: u16 = 154;
-    pub const BLOCK_BEACON_POWER_SELECT: u16 = 155;
-    pub const ENTITY_BEE_DEATH: u16 = 156;
-    pub const ENTITY_BEE_HURT: u16 = 157;
-    pub const ENTITY_BEE_LOOP_AGGRESSIVE: u16 = 158;
-    pub const ENTITY_BEE_LOOP: u16 = 159;
-    pub const ENTITY_BEE_STING: u16 = 160;
-    pub const ENTITY_BEE_POLLINATE: u16 = 161;
-    pub const BLOCK_BEEHIVE_DRIP: u16 = 162;
-    pub const BLOCK_BEEHIVE_ENTER: u16 = 163;
-    pub const BLOCK_BEEHIVE_EXIT: u16 = 164;
-    pub const BLOCK_BEEHIVE_SHEAR: u16 = 165;
-    pub const BLOCK_BEEHIVE_WORK: u16 = 166;
-    pub const BLOCK_BELL_USE: u16 = 167;
-    pub const BLOCK_BELL_RESONATE: u16 = 168;
-    pub const BLOCK_BIG_DRIPLEAF_BREAK: u16 = 169;
-    pub const BLOCK_BIG_DRIPLEAF_FALL: u16 = 170;
-    pub const BLOCK_BIG_DRIPLEAF_HIT: u16 = 171;
-    pub const BLOCK_BIG_DRIPLEAF_PLACE: u16 = 172;
-    pub const BLOCK_BIG_DRIPLEAF_STEP: u16 = 173;
-    pub const ENTITY_BLAZE_AMBIENT: u16 = 174;
-    pub const ENTITY_BLAZE_BURN: u16 = 175;
-    pub const ENTITY_BLAZE_DEATH: u16 = 176;
-    pub const ENTITY_BLAZE_HURT: u16 = 177;
-    pub const ENTITY_BLAZE_SHOOT: u16 = 178;
-    pub const ENTITY_BOAT_PADDLE_LAND: u16 = 179;
-    pub const ENTITY_BOAT_PADDLE_WATER: u16 = 180;
-    pub const ENTITY_BOGGED_AMBIENT: u16 = 181;
-    pub const ENTITY_BOGGED_DEATH: u16 = 182;
-    pub const ENTITY_BOGGED_HURT: u16 = 183;
-    pub const ENTITY_BOGGED_SHEAR: u16 = 184;
-    pub const ENTITY_BOGGED_STEP: u16 = 185;
-    pub const BLOCK_BONE_BLOCK_BREAK: u16 = 186;
-    pub const BLOCK_BONE_BLOCK_FALL: u16 = 187;
-    pub const BLOCK_BONE_BLOCK_HIT: u16 = 188;
-    pub const BLOCK_BONE_BLOCK_PLACE: u16 = 189;
-    pub const BLOCK_BONE_BLOCK_STEP: u16 = 190;
-    pub const ITEM_BONE_MEAL_USE: u16 = 191;
-    pub const ITEM_BOOK_PAGE_TURN: u16 = 192;
-    pub const ITEM_BOOK_PUT: u16 = 193;
-    pub const BLOCK_BLASTFURNACE_FIRE_CRACKLE: u16 = 194;
-    pub const ITEM_BOTTLE_EMPTY: u16 = 195;
-    pub const ITEM_BOTTLE_FILL: u16 = 196;
-    pub const ITEM_BOTTLE_FILL_DRAGONBREATH: u16 = 197;
-    pub const ENTITY_BREEZE_CHARGE: u16 = 198;
-    pub const ENTITY_BREEZE_DEFLECT: u16 = 199;
-    pub const ENTITY_BREEZE_INHALE: u16 = 200;
-    pub const ENTITY_BREEZE_IDLE_GROUND: u16 = 201;
-    pub const ENTITY_BREEZE_IDLE_AIR: u16 = 202;
-    pub const ENTITY_BREEZE_SHOOT: u16 = 203;
-    pub const ENTITY_BREEZE_JUMP: u16 = 204;
-    pub const ENTITY_BREEZE_LAND: u16 = 205;
-    pub const ENTITY_BREEZE_SLIDE: u16 = 206;
-    pub const ENTITY_BREEZE_DEATH: u16 = 207;
-    pub const ENTITY_BREEZE_HURT: u16 = 208;
-    pub const ENTITY_BREEZE_WHIRL: u16 = 209;
-    pub const ENTITY_BREEZE_WIND_BURST: u16 = 210;
-    pub const BLOCK_BREWING_STAND_BREW: u16 = 211;
-    pub const ITEM_BRUSH_BRUSHING_GENERIC: u16 = 212;
-    pub const ITEM_BRUSH_BRUSHING_SAND: u16 = 213;
-    pub const ITEM_BRUSH_BRUSHING_GRAVEL: u16 = 214;
-    pub const ITEM_BRUSH_BRUSHING_SAND_COMPLETE: u16 = 215;
-    pub const ITEM_BRUSH_BRUSHING_GRAVEL_COMPLETE: u16 = 216;
-    pub const BLOCK_BUBBLE_COLUMN_BUBBLE_POP: u16 = 217;
-    pub const BLOCK_BUBBLE_COLUMN_UPWARDS_AMBIENT: u16 = 218;
-    pub const BLOCK_BUBBLE_COLUMN_UPWARDS_INSIDE: u16 = 219;
-    pub const BLOCK_BUBBLE_COLUMN_WHIRLPOOL_AMBIENT: u16 = 220;
-    pub const BLOCK_BUBBLE_COLUMN_WHIRLPOOL_INSIDE: u16 = 221;
-    pub const UI_HUD_BUBBLE_POP: u16 = 222;
-    pub const ITEM_BUCKET_EMPTY: u16 = 223;
-    pub const ITEM_BUCKET_EMPTY_AXOLOTL: u16 = 224;
-    pub const ITEM_BUCKET_EMPTY_FISH: u16 = 225;
-    pub const ITEM_BUCKET_EMPTY_LAVA: u16 = 226;
-    pub const ITEM_BUCKET_EMPTY_POWDER_SNOW: u16 = 227;
-    pub const ITEM_BUCKET_EMPTY_SULFUR_CUBE: u16 = 228;
-    pub const ITEM_BUCKET_EMPTY_TADPOLE: u16 = 229;
-    pub const ITEM_BUCKET_FILL: u16 = 230;
-    pub const ITEM_BUCKET_FILL_AXOLOTL: u16 = 231;
-    pub const ITEM_BUCKET_FILL_FISH: u16 = 232;
-    pub const ITEM_BUCKET_FILL_LAVA: u16 = 233;
-    pub const ITEM_BUCKET_FILL_POWDER_SNOW: u16 = 234;
-    pub const ITEM_BUCKET_FILL_SULFUR_CUBE: u16 = 235;
-    pub const ITEM_BUCKET_FILL_TADPOLE: u16 = 236;
-    pub const ITEM_BUNDLE_DROP_CONTENTS: u16 = 237;
-    pub const ITEM_BUNDLE_INSERT: u16 = 238;
-    pub const ITEM_BUNDLE_INSERT_FAIL: u16 = 239;
-    pub const ITEM_BUNDLE_REMOVE_ONE: u16 = 240;
-    pub const BLOCK_CACTUS_FLOWER_BREAK: u16 = 241;
-    pub const BLOCK_CACTUS_FLOWER_PLACE: u16 = 242;
-    pub const BLOCK_CAKE_ADD_CANDLE: u16 = 243;
-    pub const BLOCK_CALCITE_BREAK: u16 = 244;
-    pub const BLOCK_CALCITE_STEP: u16 = 245;
-    pub const BLOCK_CALCITE_PLACE: u16 = 246;
-    pub const BLOCK_CALCITE_HIT: u16 = 247;
-    pub const BLOCK_CALCITE_FALL: u16 = 248;
-    pub const ENTITY_CAMEL_HUSK_AMBIENT: u16 = 249;
-    pub const ENTITY_CAMEL_HUSK_DASH: u16 = 250;
-    pub const ENTITY_CAMEL_HUSK_DASH_READY: u16 = 251;
-    pub const ENTITY_CAMEL_HUSK_DEATH: u16 = 252;
-    pub const ENTITY_CAMEL_HUSK_EAT: u16 = 253;
-    pub const ENTITY_CAMEL_HUSK_HURT: u16 = 254;
-    pub const ENTITY_CAMEL_HUSK_SADDLE: u16 = 255;
-    pub const ENTITY_CAMEL_HUSK_SIT: u16 = 256;
-    pub const ENTITY_CAMEL_HUSK_STAND: u16 = 257;
-    pub const ENTITY_CAMEL_HUSK_STEP: u16 = 258;
-    pub const ENTITY_CAMEL_HUSK_STEP_SAND: u16 = 259;
-    pub const ENTITY_CAMEL_AMBIENT: u16 = 260;
-    pub const ENTITY_CAMEL_DASH: u16 = 261;
-    pub const ENTITY_CAMEL_DASH_READY: u16 = 262;
-    pub const ENTITY_CAMEL_DEATH: u16 = 263;
-    pub const ENTITY_CAMEL_EAT: u16 = 264;
-    pub const ENTITY_CAMEL_HURT: u16 = 265;
-    pub const ENTITY_CAMEL_SADDLE: u16 = 266;
-    pub const ENTITY_CAMEL_SIT: u16 = 267;
-    pub const ENTITY_CAMEL_STAND: u16 = 268;
-    pub const ENTITY_CAMEL_STEP: u16 = 269;
-    pub const ENTITY_CAMEL_STEP_SAND: u16 = 270;
-    pub const BLOCK_CAMPFIRE_CRACKLE: u16 = 271;
-    pub const BLOCK_CANDLE_AMBIENT: u16 = 272;
-    pub const BLOCK_CANDLE_BREAK: u16 = 273;
-    pub const BLOCK_CANDLE_EXTINGUISH: u16 = 274;
-    pub const BLOCK_CANDLE_FALL: u16 = 275;
-    pub const BLOCK_CANDLE_HIT: u16 = 276;
-    pub const BLOCK_CANDLE_PLACE: u16 = 277;
-    pub const BLOCK_CANDLE_STEP: u16 = 278;
-    pub const ENTITY_BABY_CAT_AMBIENT: u16 = 279;
-    pub const ENTITY_BABY_CAT_STRAY_AMBIENT: u16 = 280;
-    pub const ENTITY_BABY_CAT_DEATH: u16 = 281;
-    pub const ENTITY_BABY_CAT_EAT: u16 = 282;
-    pub const ENTITY_BABY_CAT_HISS: u16 = 283;
-    pub const ENTITY_BABY_CAT_BEG_FOR_FOOD: u16 = 284;
-    pub const ENTITY_BABY_CAT_HURT: u16 = 285;
-    pub const ENTITY_BABY_CAT_PURR: u16 = 286;
-    pub const ENTITY_BABY_CAT_PURREOW: u16 = 287;
-    pub const ENTITY_CAT_AMBIENT: u16 = 288;
-    pub const ENTITY_CAT_STRAY_AMBIENT: u16 = 289;
-    pub const ENTITY_CAT_HISS: u16 = 290;
-    pub const ENTITY_CAT_HURT: u16 = 291;
-    pub const ENTITY_CAT_DEATH: u16 = 292;
-    pub const ENTITY_CAT_EAT: u16 = 293;
-    pub const ENTITY_CAT_BEG_FOR_FOOD: u16 = 294;
-    pub const ENTITY_CAT_PURR: u16 = 295;
-    pub const ENTITY_CAT_PURREOW: u16 = 296;
-    pub const ENTITY_CAT_ROYAL_AMBIENT: u16 = 297;
-    pub const ENTITY_CAT_ROYAL_STRAY_AMBIENT: u16 = 298;
-    pub const ENTITY_CAT_ROYAL_HISS: u16 = 299;
-    pub const ENTITY_CAT_ROYAL_HURT: u16 = 300;
-    pub const ENTITY_CAT_ROYAL_DEATH: u16 = 301;
-    pub const ENTITY_CAT_ROYAL_EAT: u16 = 302;
-    pub const ENTITY_CAT_ROYAL_BEG_FOR_FOOD: u16 = 303;
-    pub const ENTITY_CAT_ROYAL_PURR: u16 = 304;
-    pub const ENTITY_CAT_ROYAL_PURREOW: u16 = 305;
-    pub const BLOCK_CAVE_VINES_BREAK: u16 = 306;
-    pub const BLOCK_CAVE_VINES_FALL: u16 = 307;
-    pub const BLOCK_CAVE_VINES_HIT: u16 = 308;
-    pub const BLOCK_CAVE_VINES_PLACE: u16 = 309;
-    pub const BLOCK_CAVE_VINES_STEP: u16 = 310;
-    pub const BLOCK_CAVE_VINES_PICK_BERRIES: u16 = 311;
-    pub const BLOCK_CHAIN_BREAK: u16 = 312;
-    pub const BLOCK_CHAIN_FALL: u16 = 313;
-    pub const BLOCK_CHAIN_HIT: u16 = 314;
-    pub const BLOCK_CHAIN_PLACE: u16 = 315;
-    pub const BLOCK_CHAIN_STEP: u16 = 316;
-    pub const BLOCK_CHERRY_WOOD_BREAK: u16 = 317;
-    pub const BLOCK_CHERRY_WOOD_FALL: u16 = 318;
-    pub const BLOCK_CHERRY_WOOD_HIT: u16 = 319;
-    pub const BLOCK_CHERRY_WOOD_PLACE: u16 = 320;
-    pub const BLOCK_CHERRY_WOOD_STEP: u16 = 321;
-    pub const BLOCK_CHERRY_SAPLING_BREAK: u16 = 322;
-    pub const BLOCK_CHERRY_SAPLING_FALL: u16 = 323;
-    pub const BLOCK_CHERRY_SAPLING_HIT: u16 = 324;
-    pub const BLOCK_CHERRY_SAPLING_PLACE: u16 = 325;
-    pub const BLOCK_CHERRY_SAPLING_STEP: u16 = 326;
-    pub const BLOCK_CHERRY_LEAVES_BREAK: u16 = 327;
-    pub const BLOCK_CHERRY_LEAVES_FALL: u16 = 328;
-    pub const BLOCK_CHERRY_LEAVES_HIT: u16 = 329;
-    pub const BLOCK_CHERRY_LEAVES_PLACE: u16 = 330;
-    pub const BLOCK_CHERRY_LEAVES_STEP: u16 = 331;
-    pub const BLOCK_CHERRY_WOOD_HANGING_SIGN_STEP: u16 = 332;
-    pub const BLOCK_CHERRY_WOOD_HANGING_SIGN_BREAK: u16 = 333;
-    pub const BLOCK_CHERRY_WOOD_HANGING_SIGN_FALL: u16 = 334;
-    pub const BLOCK_CHERRY_WOOD_HANGING_SIGN_HIT: u16 = 335;
-    pub const BLOCK_CHERRY_WOOD_HANGING_SIGN_PLACE: u16 = 336;
-    pub const BLOCK_CHERRY_WOOD_DOOR_CLOSE: u16 = 337;
-    pub const BLOCK_CHERRY_WOOD_DOOR_OPEN: u16 = 338;
-    pub const BLOCK_CHERRY_WOOD_TRAPDOOR_CLOSE: u16 = 339;
-    pub const BLOCK_CHERRY_WOOD_TRAPDOOR_OPEN: u16 = 340;
-    pub const BLOCK_CHERRY_WOOD_BUTTON_CLICK_OFF: u16 = 341;
-    pub const BLOCK_CHERRY_WOOD_BUTTON_CLICK_ON: u16 = 342;
-    pub const BLOCK_CHERRY_WOOD_PRESSURE_PLATE_CLICK_OFF: u16 = 343;
-    pub const BLOCK_CHERRY_WOOD_PRESSURE_PLATE_CLICK_ON: u16 = 344;
-    pub const BLOCK_CHERRY_WOOD_FENCE_GATE_CLOSE: u16 = 345;
-    pub const BLOCK_CHERRY_WOOD_FENCE_GATE_OPEN: u16 = 346;
-    pub const BLOCK_CHEST_CLOSE: u16 = 347;
-    pub const BLOCK_CHEST_LOCKED: u16 = 348;
-    pub const BLOCK_CHEST_OPEN: u16 = 349;
-    pub const ENTITY_BABY_CHICKEN_AMBIENT: u16 = 350;
-    pub const ENTITY_BABY_CHICKEN_DEATH: u16 = 351;
-    pub const ENTITY_CHICKEN_EGG: u16 = 352;
-    pub const ENTITY_BABY_CHICKEN_HURT: u16 = 353;
-    pub const ENTITY_CHICKEN_STEP: u16 = 354;
-    pub const ENTITY_BABY_CHICKEN_STEP: u16 = 355;
-    pub const ENTITY_CHICKEN_AMBIENT: u16 = 356;
-    pub const ENTITY_CHICKEN_HURT: u16 = 357;
-    pub const ENTITY_CHICKEN_DEATH: u16 = 358;
-    pub const ENTITY_CHICKEN_PICKY_AMBIENT: u16 = 359;
-    pub const ENTITY_CHICKEN_PICKY_HURT: u16 = 360;
-    pub const ENTITY_CHICKEN_PICKY_DEATH: u16 = 361;
-    pub const BLOCK_CHISELED_BOOKSHELF_BREAK: u16 = 362;
-    pub const BLOCK_CHISELED_BOOKSHELF_FALL: u16 = 363;
-    pub const BLOCK_CHISELED_BOOKSHELF_HIT: u16 = 364;
-    pub const BLOCK_CHISELED_BOOKSHELF_INSERT: u16 = 365;
-    pub const BLOCK_CHISELED_BOOKSHELF_INSERT_ENCHANTED: u16 = 366;
-    pub const BLOCK_CHISELED_BOOKSHELF_STEP: u16 = 367;
-    pub const BLOCK_CHISELED_BOOKSHELF_PICKUP: u16 = 368;
-    pub const BLOCK_CHISELED_BOOKSHELF_PICKUP_ENCHANTED: u16 = 369;
-    pub const BLOCK_CHISELED_BOOKSHELF_PLACE: u16 = 370;
-    pub const BLOCK_CHORUS_FLOWER_DEATH: u16 = 371;
-    pub const BLOCK_CHORUS_FLOWER_GROW: u16 = 372;
-    pub const ITEM_CHORUS_FRUIT_TELEPORT: u16 = 373;
-    pub const BLOCK_COBWEB_BREAK: u16 = 374;
-    pub const BLOCK_COBWEB_STEP: u16 = 375;
-    pub const BLOCK_COBWEB_PLACE: u16 = 376;
-    pub const BLOCK_COBWEB_HIT: u16 = 377;
-    pub const BLOCK_COBWEB_FALL: u16 = 378;
-    pub const ENTITY_COD_AMBIENT: u16 = 379;
-    pub const ENTITY_COD_DEATH: u16 = 380;
-    pub const ENTITY_COD_FLOP: u16 = 381;
-    pub const ENTITY_COD_HURT: u16 = 382;
-    pub const BLOCK_COMPARATOR_CLICK: u16 = 383;
-    pub const BLOCK_COMPOSTER_EMPTY: u16 = 384;
-    pub const BLOCK_COMPOSTER_FILL: u16 = 385;
-    pub const BLOCK_COMPOSTER_FILL_SUCCESS: u16 = 386;
-    pub const BLOCK_COMPOSTER_READY: u16 = 387;
-    pub const BLOCK_CONDUIT_ACTIVATE: u16 = 388;
-    pub const BLOCK_CONDUIT_AMBIENT: u16 = 389;
-    pub const BLOCK_CONDUIT_AMBIENT_SHORT: u16 = 390;
-    pub const BLOCK_CONDUIT_ATTACK_TARGET: u16 = 391;
-    pub const BLOCK_CONDUIT_DEACTIVATE: u16 = 392;
-    pub const BLOCK_COPPER_BULB_BREAK: u16 = 393;
-    pub const BLOCK_COPPER_BULB_STEP: u16 = 394;
-    pub const BLOCK_COPPER_BULB_PLACE: u16 = 395;
-    pub const BLOCK_COPPER_BULB_HIT: u16 = 396;
-    pub const BLOCK_COPPER_BULB_FALL: u16 = 397;
-    pub const BLOCK_COPPER_BULB_TURN_ON: u16 = 398;
-    pub const BLOCK_COPPER_BULB_TURN_OFF: u16 = 399;
-    pub const BLOCK_COPPER_BREAK: u16 = 400;
-    pub const BLOCK_COPPER_STEP: u16 = 401;
-    pub const BLOCK_COPPER_PLACE: u16 = 402;
-    pub const BLOCK_COPPER_HIT: u16 = 403;
-    pub const BLOCK_COPPER_FALL: u16 = 404;
-    pub const BLOCK_COPPER_CHEST_CLOSE: u16 = 405;
-    pub const BLOCK_COPPER_CHEST_OPEN: u16 = 406;
-    pub const BLOCK_COPPER_CHEST_WEATHERED_CLOSE: u16 = 407;
-    pub const BLOCK_COPPER_CHEST_WEATHERED_OPEN: u16 = 408;
-    pub const BLOCK_COPPER_CHEST_OXIDIZED_CLOSE: u16 = 409;
-    pub const BLOCK_COPPER_CHEST_OXIDIZED_OPEN: u16 = 410;
-    pub const BLOCK_COPPER_DOOR_CLOSE: u16 = 411;
-    pub const BLOCK_COPPER_DOOR_OPEN: u16 = 412;
-    pub const ENTITY_COPPER_GOLEM_STEP: u16 = 413;
-    pub const ENTITY_COPPER_GOLEM_HURT: u16 = 414;
-    pub const ENTITY_COPPER_GOLEM_DEATH: u16 = 415;
-    pub const ENTITY_COPPER_GOLEM_WEATHERED_STEP: u16 = 416;
-    pub const ENTITY_COPPER_GOLEM_WEATHERED_HURT: u16 = 417;
-    pub const ENTITY_COPPER_GOLEM_WEATHERED_DEATH: u16 = 418;
-    pub const ENTITY_COPPER_GOLEM_OXIDIZED_STEP: u16 = 419;
-    pub const ENTITY_COPPER_GOLEM_OXIDIZED_HURT: u16 = 420;
-    pub const ENTITY_COPPER_GOLEM_OXIDIZED_DEATH: u16 = 421;
-    pub const ENTITY_COPPER_GOLEM_SPIN: u16 = 422;
-    pub const ENTITY_COPPER_GOLEM_WEATHERED_SPIN: u16 = 423;
-    pub const ENTITY_COPPER_GOLEM_OXIDIZED_SPIN: u16 = 424;
-    pub const ENTITY_COPPER_GOLEM_NO_ITEM_GET: u16 = 425;
-    pub const ENTITY_COPPER_GOLEM_NO_ITEM_NO_GET: u16 = 426;
-    pub const ENTITY_COPPER_GOLEM_ITEM_DROP: u16 = 427;
-    pub const ENTITY_COPPER_GOLEM_ITEM_NO_DROP: u16 = 428;
-    pub const ENTITY_COPPER_GOLEM_BECOME_STATUE: u16 = 429;
-    pub const BLOCK_COPPER_GOLEM_STATUE_BREAK: u16 = 430;
-    pub const BLOCK_COPPER_GOLEM_STATUE_PLACE: u16 = 431;
-    pub const BLOCK_COPPER_GOLEM_STATUE_HIT: u16 = 432;
-    pub const BLOCK_COPPER_GOLEM_STATUE_STEP: u16 = 433;
-    pub const BLOCK_COPPER_GOLEM_STATUE_FALL: u16 = 434;
-    pub const ENTITY_COPPER_GOLEM_SPAWN: u16 = 435;
-    pub const ENTITY_COPPER_GOLEM_SHEAR: u16 = 436;
-    pub const BLOCK_COPPER_GRATE_BREAK: u16 = 437;
-    pub const BLOCK_COPPER_GRATE_STEP: u16 = 438;
-    pub const BLOCK_COPPER_GRATE_PLACE: u16 = 439;
-    pub const BLOCK_COPPER_GRATE_HIT: u16 = 440;
-    pub const BLOCK_COPPER_GRATE_FALL: u16 = 441;
-    pub const BLOCK_COPPER_TRAPDOOR_CLOSE: u16 = 442;
-    pub const BLOCK_COPPER_TRAPDOOR_OPEN: u16 = 443;
-    pub const BLOCK_CORAL_BLOCK_BREAK: u16 = 444;
-    pub const BLOCK_CORAL_BLOCK_FALL: u16 = 445;
-    pub const BLOCK_CORAL_BLOCK_HIT: u16 = 446;
-    pub const BLOCK_CORAL_BLOCK_PLACE: u16 = 447;
-    pub const BLOCK_CORAL_BLOCK_STEP: u16 = 448;
-    pub const ENTITY_COW_MILK: u16 = 449;
-    pub const ENTITY_COW_AMBIENT: u16 = 450;
-    pub const ENTITY_COW_HURT: u16 = 451;
-    pub const ENTITY_COW_DEATH: u16 = 452;
-    pub const ENTITY_COW_STEP: u16 = 453;
-    pub const ENTITY_COW_MOODY_AMBIENT: u16 = 454;
-    pub const ENTITY_COW_MOODY_HURT: u16 = 455;
-    pub const ENTITY_COW_MOODY_DEATH: u16 = 456;
-    pub const ENTITY_COW_MOODY_STEP: u16 = 457;
-    pub const BLOCK_CRAFTER_CRAFT: u16 = 458;
-    pub const BLOCK_CRAFTER_FAIL: u16 = 459;
-    pub const ENTITY_CREAKING_AMBIENT: u16 = 460;
-    pub const ENTITY_CREAKING_ACTIVATE: u16 = 461;
-    pub const ENTITY_CREAKING_DEACTIVATE: u16 = 462;
-    pub const ENTITY_CREAKING_ATTACK: u16 = 463;
-    pub const ENTITY_CREAKING_DEATH: u16 = 464;
-    pub const ENTITY_CREAKING_STEP: u16 = 465;
-    pub const ENTITY_CREAKING_FREEZE: u16 = 466;
-    pub const ENTITY_CREAKING_UNFREEZE: u16 = 467;
-    pub const ENTITY_CREAKING_SPAWN: u16 = 468;
-    pub const ENTITY_CREAKING_SWAY: u16 = 469;
-    pub const ENTITY_CREAKING_TWITCH: u16 = 470;
-    pub const BLOCK_CREAKING_HEART_BREAK: u16 = 471;
-    pub const BLOCK_CREAKING_HEART_FALL: u16 = 472;
-    pub const BLOCK_CREAKING_HEART_HIT: u16 = 473;
-    pub const BLOCK_CREAKING_HEART_HURT: u16 = 474;
-    pub const BLOCK_CREAKING_HEART_PLACE: u16 = 475;
-    pub const BLOCK_CREAKING_HEART_STEP: u16 = 476;
-    pub const BLOCK_CREAKING_HEART_IDLE: u16 = 477;
-    pub const BLOCK_CREAKING_HEART_SPAWN: u16 = 478;
-    pub const ENTITY_CREEPER_DEATH: u16 = 479;
-    pub const ENTITY_CREEPER_HURT: u16 = 480;
-    pub const ENTITY_CREEPER_PRIMED: u16 = 481;
-    pub const BLOCK_CROP_BREAK: u16 = 482;
-    pub const ITEM_CROP_PLANT: u16 = 483;
-    pub const ITEM_CROSSBOW_HIT: u16 = 484;
-    pub const ITEM_CROSSBOW_LOADING_END: u16 = 485;
-    pub const ITEM_CROSSBOW_LOADING_MIDDLE: u16 = 486;
-    pub const ITEM_CROSSBOW_LOADING_START: u16 = 487;
-    pub const ITEM_CROSSBOW_QUICK_CHARGE_1: u16 = 488;
-    pub const ITEM_CROSSBOW_QUICK_CHARGE_2: u16 = 489;
-    pub const ITEM_CROSSBOW_QUICK_CHARGE_3: u16 = 490;
-    pub const ITEM_CROSSBOW_SHOOT: u16 = 491;
-    pub const ENTITY_CUSHION_BREAK: u16 = 492;
-    pub const ENTITY_CUSHION_PLACE: u16 = 493;
-    pub const ENTITY_CUSHION_SIT: u16 = 494;
-    pub const ENTITY_CUSHION_GET_UP: u16 = 495;
-    pub const BLOCK_DEADBUSH_IDLE: u16 = 496;
-    pub const BLOCK_DECORATED_POT_BREAK: u16 = 497;
-    pub const BLOCK_DECORATED_POT_FALL: u16 = 498;
-    pub const BLOCK_DECORATED_POT_HIT: u16 = 499;
-    pub const BLOCK_DECORATED_POT_INSERT: u16 = 500;
-    pub const BLOCK_DECORATED_POT_INSERT_FAIL: u16 = 501;
-    pub const BLOCK_DECORATED_POT_STEP: u16 = 502;
-    pub const BLOCK_DECORATED_POT_PLACE: u16 = 503;
-    pub const BLOCK_DECORATED_POT_SHATTER: u16 = 504;
-    pub const BLOCK_DEEPSLATE_BRICKS_BREAK: u16 = 505;
-    pub const BLOCK_DEEPSLATE_BRICKS_FALL: u16 = 506;
-    pub const BLOCK_DEEPSLATE_BRICKS_HIT: u16 = 507;
-    pub const BLOCK_DEEPSLATE_BRICKS_PLACE: u16 = 508;
-    pub const BLOCK_DEEPSLATE_BRICKS_STEP: u16 = 509;
-    pub const BLOCK_DEEPSLATE_BREAK: u16 = 510;
-    pub const BLOCK_DEEPSLATE_FALL: u16 = 511;
-    pub const BLOCK_DEEPSLATE_HIT: u16 = 512;
-    pub const BLOCK_DEEPSLATE_PLACE: u16 = 513;
-    pub const BLOCK_DEEPSLATE_STEP: u16 = 514;
-    pub const BLOCK_DEEPSLATE_TILES_BREAK: u16 = 515;
-    pub const BLOCK_DEEPSLATE_TILES_FALL: u16 = 516;
-    pub const BLOCK_DEEPSLATE_TILES_HIT: u16 = 517;
-    pub const BLOCK_DEEPSLATE_TILES_PLACE: u16 = 518;
-    pub const BLOCK_DEEPSLATE_TILES_STEP: u16 = 519;
-    pub const BLOCK_DISPENSER_DISPENSE: u16 = 520;
-    pub const BLOCK_DISPENSER_FAIL: u16 = 521;
-    pub const BLOCK_DISPENSER_LAUNCH: u16 = 522;
-    pub const ENTITY_DOLPHIN_AMBIENT: u16 = 523;
-    pub const ENTITY_DOLPHIN_AMBIENT_WATER: u16 = 524;
-    pub const ENTITY_DOLPHIN_ATTACK: u16 = 525;
-    pub const ENTITY_DOLPHIN_DEATH: u16 = 526;
-    pub const ENTITY_DOLPHIN_EAT: u16 = 527;
-    pub const ENTITY_DOLPHIN_HURT: u16 = 528;
-    pub const ENTITY_DOLPHIN_JUMP: u16 = 529;
-    pub const ENTITY_DOLPHIN_PLAY: u16 = 530;
-    pub const ENTITY_DOLPHIN_SPLASH: u16 = 531;
-    pub const ENTITY_DOLPHIN_SWIM: u16 = 532;
-    pub const ENTITY_DONKEY_AMBIENT: u16 = 533;
-    pub const ENTITY_DONKEY_ANGRY: u16 = 534;
-    pub const ENTITY_DONKEY_CHEST: u16 = 535;
-    pub const ENTITY_DONKEY_DEATH: u16 = 536;
-    pub const ENTITY_DONKEY_EAT: u16 = 537;
-    pub const ENTITY_DONKEY_HURT: u16 = 538;
-    pub const ENTITY_DONKEY_JUMP: u16 = 539;
-    pub const BLOCK_DRIED_GHAST_BREAK: u16 = 540;
-    pub const BLOCK_DRIED_GHAST_STEP: u16 = 541;
-    pub const BLOCK_DRIED_GHAST_FALL: u16 = 542;
-    pub const BLOCK_DRIED_GHAST_AMBIENT: u16 = 543;
-    pub const BLOCK_DRIED_GHAST_AMBIENT_WATER: u16 = 544;
-    pub const BLOCK_DRIED_GHAST_PLACE: u16 = 545;
-    pub const BLOCK_DRIED_GHAST_PLACE_IN_WATER: u16 = 546;
-    pub const BLOCK_DRIED_GHAST_TRANSITION: u16 = 547;
-    pub const BLOCK_DRIPSTONE_BLOCK_BREAK: u16 = 548;
-    pub const BLOCK_DRIPSTONE_BLOCK_STEP: u16 = 549;
-    pub const BLOCK_DRIPSTONE_BLOCK_PLACE: u16 = 550;
-    pub const BLOCK_DRIPSTONE_BLOCK_HIT: u16 = 551;
-    pub const BLOCK_DRIPSTONE_BLOCK_FALL: u16 = 552;
-    pub const BLOCK_DRY_GRASS_AMBIENT: u16 = 553;
-    pub const BLOCK_POINTED_DRIPSTONE_BREAK: u16 = 554;
-    pub const BLOCK_POINTED_DRIPSTONE_STEP: u16 = 555;
-    pub const BLOCK_POINTED_DRIPSTONE_PLACE: u16 = 556;
-    pub const BLOCK_POINTED_DRIPSTONE_HIT: u16 = 557;
-    pub const BLOCK_POINTED_DRIPSTONE_FALL: u16 = 558;
-    pub const BLOCK_POINTED_DRIPSTONE_LAND: u16 = 559;
-    pub const BLOCK_POINTED_DRIPSTONE_DRIP_LAVA: u16 = 560;
-    pub const BLOCK_POINTED_DRIPSTONE_DRIP_WATER: u16 = 561;
-    pub const BLOCK_POINTED_DRIPSTONE_DRIP_LAVA_INTO_CAULDRON: u16 = 562;
-    pub const BLOCK_POINTED_DRIPSTONE_DRIP_WATER_INTO_CAULDRON: u16 = 563;
-    pub const BLOCK_BIG_DRIPLEAF_TILT_DOWN: u16 = 564;
-    pub const BLOCK_BIG_DRIPLEAF_TILT_UP: u16 = 565;
-    pub const ENTITY_DROWNED_AMBIENT: u16 = 566;
-    pub const ENTITY_DROWNED_AMBIENT_WATER: u16 = 567;
-    pub const ENTITY_DROWNED_DEATH: u16 = 568;
-    pub const ENTITY_DROWNED_DEATH_WATER: u16 = 569;
-    pub const ENTITY_DROWNED_HURT: u16 = 570;
-    pub const ENTITY_DROWNED_HURT_WATER: u16 = 571;
-    pub const ENTITY_DROWNED_SHOOT: u16 = 572;
-    pub const ENTITY_DROWNED_STEP: u16 = 573;
-    pub const ENTITY_DROWNED_SWIM: u16 = 574;
-    pub const ITEM_DYE_USE: u16 = 575;
-    pub const ENTITY_EGG_THROW: u16 = 576;
-    pub const ENTITY_ELDER_GUARDIAN_AMBIENT: u16 = 577;
-    pub const ENTITY_ELDER_GUARDIAN_AMBIENT_LAND: u16 = 578;
-    pub const ENTITY_ELDER_GUARDIAN_CURSE: u16 = 579;
-    pub const ENTITY_ELDER_GUARDIAN_DEATH: u16 = 580;
-    pub const ENTITY_ELDER_GUARDIAN_DEATH_LAND: u16 = 581;
-    pub const ENTITY_ELDER_GUARDIAN_FLOP: u16 = 582;
-    pub const ENTITY_ELDER_GUARDIAN_HURT: u16 = 583;
-    pub const ENTITY_ELDER_GUARDIAN_HURT_LAND: u16 = 584;
-    pub const ITEM_ELYTRA_FLYING: u16 = 585;
-    pub const BLOCK_ENCHANTMENT_TABLE_USE: u16 = 586;
-    pub const BLOCK_ENDER_CHEST_CLOSE: u16 = 587;
-    pub const BLOCK_ENDER_CHEST_OPEN: u16 = 588;
-    pub const ENTITY_ENDER_DRAGON_AMBIENT: u16 = 589;
-    pub const ENTITY_ENDER_DRAGON_DEATH: u16 = 590;
-    pub const ENTITY_DRAGON_FIREBALL_EXPLODE: u16 = 591;
-    pub const ENTITY_ENDER_DRAGON_FLAP: u16 = 592;
-    pub const ENTITY_ENDER_DRAGON_GROWL: u16 = 593;
-    pub const ENTITY_ENDER_DRAGON_HURT: u16 = 594;
-    pub const ENTITY_ENDER_DRAGON_SHOOT: u16 = 595;
-    pub const ENTITY_ENDER_EYE_DEATH: u16 = 596;
-    pub const ENTITY_ENDER_EYE_LAUNCH: u16 = 597;
-    pub const ENTITY_ENDERMAN_AMBIENT: u16 = 598;
-    pub const ENTITY_ENDERMAN_DEATH: u16 = 599;
-    pub const ENTITY_ENDERMAN_HURT: u16 = 600;
-    pub const ENTITY_ENDERMAN_SCREAM: u16 = 601;
-    pub const ENTITY_ENDERMAN_STARE: u16 = 602;
-    pub const ENTITY_ENDERMAN_TELEPORT: u16 = 603;
-    pub const ENTITY_ENDERMITE_AMBIENT: u16 = 604;
-    pub const ENTITY_ENDERMITE_DEATH: u16 = 605;
-    pub const ENTITY_ENDERMITE_HURT: u16 = 606;
-    pub const ENTITY_ENDERMITE_STEP: u16 = 607;
-    pub const ENTITY_ENDER_PEARL_THROW: u16 = 608;
-    pub const BLOCK_END_GATEWAY_SPAWN: u16 = 609;
-    pub const BLOCK_END_PORTAL_FRAME_FILL: u16 = 610;
-    pub const BLOCK_END_PORTAL_SPAWN: u16 = 611;
-    pub const ENTITY_EVOKER_AMBIENT: u16 = 612;
-    pub const ENTITY_EVOKER_CAST_SPELL: u16 = 613;
-    pub const ENTITY_EVOKER_CELEBRATE: u16 = 614;
-    pub const ENTITY_EVOKER_DEATH: u16 = 615;
-    pub const ENTITY_EVOKER_FANGS_ATTACK: u16 = 616;
-    pub const ENTITY_EVOKER_HURT: u16 = 617;
-    pub const ENTITY_EVOKER_PREPARE_ATTACK: u16 = 618;
-    pub const ENTITY_EVOKER_PREPARE_SUMMON: u16 = 619;
-    pub const ENTITY_EVOKER_PREPARE_WOLOLO: u16 = 620;
-    pub const ENTITY_EXPERIENCE_BOTTLE_THROW: u16 = 621;
-    pub const ENTITY_EXPERIENCE_ORB_PICKUP: u16 = 622;
-    pub const BLOCK_EYEBLOSSOM_OPEN_LONG: u16 = 623;
-    pub const BLOCK_EYEBLOSSOM_OPEN: u16 = 624;
-    pub const BLOCK_EYEBLOSSOM_CLOSE_LONG: u16 = 625;
-    pub const BLOCK_EYEBLOSSOM_CLOSE: u16 = 626;
-    pub const BLOCK_EYEBLOSSOM_IDLE: u16 = 627;
-    pub const BLOCK_FENCE_GATE_CLOSE: u16 = 628;
-    pub const BLOCK_FENCE_GATE_OPEN: u16 = 629;
-    pub const ITEM_FIRECHARGE_USE: u16 = 630;
-    pub const BLOCK_FIREFLY_BUSH_IDLE: u16 = 631;
-    pub const ENTITY_FIREWORK_ROCKET_BLAST: u16 = 632;
-    pub const ENTITY_FIREWORK_ROCKET_BLAST_FAR: u16 = 633;
-    pub const ENTITY_FIREWORK_ROCKET_LARGE_BLAST: u16 = 634;
-    pub const ENTITY_FIREWORK_ROCKET_LARGE_BLAST_FAR: u16 = 635;
-    pub const ENTITY_FIREWORK_ROCKET_LAUNCH: u16 = 636;
-    pub const ENTITY_FIREWORK_ROCKET_SHOOT: u16 = 637;
-    pub const ENTITY_FIREWORK_ROCKET_TWINKLE: u16 = 638;
-    pub const ENTITY_FIREWORK_ROCKET_TWINKLE_FAR: u16 = 639;
-    pub const BLOCK_FIRE_AMBIENT: u16 = 640;
-    pub const BLOCK_FIRE_EXTINGUISH: u16 = 641;
-    pub const ENTITY_FISH_SWIM: u16 = 642;
-    pub const ENTITY_FISHING_BOBBER_RETRIEVE: u16 = 643;
-    pub const ENTITY_FISHING_BOBBER_SPLASH: u16 = 644;
-    pub const ENTITY_FISHING_BOBBER_THROW: u16 = 645;
-    pub const ITEM_FLINTANDSTEEL_USE: u16 = 646;
-    pub const BLOCK_FLOWERING_AZALEA_BREAK: u16 = 647;
-    pub const BLOCK_FLOWERING_AZALEA_FALL: u16 = 648;
-    pub const BLOCK_FLOWERING_AZALEA_HIT: u16 = 649;
-    pub const BLOCK_FLOWERING_AZALEA_PLACE: u16 = 650;
-    pub const BLOCK_FLOWERING_AZALEA_STEP: u16 = 651;
-    pub const ENTITY_FOX_AGGRO: u16 = 652;
-    pub const ENTITY_FOX_AMBIENT: u16 = 653;
-    pub const ENTITY_FOX_BITE: u16 = 654;
-    pub const ENTITY_FOX_DEATH: u16 = 655;
-    pub const ENTITY_FOX_EAT: u16 = 656;
-    pub const ENTITY_FOX_HURT: u16 = 657;
-    pub const ENTITY_FOX_SCREECH: u16 = 658;
-    pub const ENTITY_FOX_SLEEP: u16 = 659;
-    pub const ENTITY_FOX_SNIFF: u16 = 660;
-    pub const ENTITY_FOX_SPIT: u16 = 661;
-    pub const ENTITY_FOX_TELEPORT: u16 = 662;
-    pub const BLOCK_SUSPICIOUS_SAND_BREAK: u16 = 663;
-    pub const BLOCK_SUSPICIOUS_SAND_STEP: u16 = 664;
-    pub const BLOCK_SUSPICIOUS_SAND_PLACE: u16 = 665;
-    pub const BLOCK_SUSPICIOUS_SAND_HIT: u16 = 666;
-    pub const BLOCK_SUSPICIOUS_SAND_FALL: u16 = 667;
-    pub const BLOCK_SUSPICIOUS_GRAVEL_BREAK: u16 = 668;
-    pub const BLOCK_SUSPICIOUS_GRAVEL_STEP: u16 = 669;
-    pub const BLOCK_SUSPICIOUS_GRAVEL_PLACE: u16 = 670;
-    pub const BLOCK_SUSPICIOUS_GRAVEL_HIT: u16 = 671;
-    pub const BLOCK_SUSPICIOUS_GRAVEL_FALL: u16 = 672;
-    pub const BLOCK_FROGLIGHT_BREAK: u16 = 673;
-    pub const BLOCK_FROGLIGHT_FALL: u16 = 674;
-    pub const BLOCK_FROGLIGHT_HIT: u16 = 675;
-    pub const BLOCK_FROGLIGHT_PLACE: u16 = 676;
-    pub const BLOCK_FROGLIGHT_STEP: u16 = 677;
-    pub const BLOCK_FROGSPAWN_STEP: u16 = 678;
-    pub const BLOCK_FROGSPAWN_BREAK: u16 = 679;
-    pub const BLOCK_FROGSPAWN_FALL: u16 = 680;
-    pub const BLOCK_FROGSPAWN_HATCH: u16 = 681;
-    pub const BLOCK_FROGSPAWN_HIT: u16 = 682;
-    pub const BLOCK_FROGSPAWN_PLACE: u16 = 683;
-    pub const ENTITY_FROG_AMBIENT: u16 = 684;
-    pub const ENTITY_FROG_DEATH: u16 = 685;
-    pub const ENTITY_FROG_EAT: u16 = 686;
-    pub const ENTITY_FROG_HURT: u16 = 687;
-    pub const ENTITY_FROG_LAY_SPAWN: u16 = 688;
-    pub const ENTITY_FROG_LONG_JUMP: u16 = 689;
-    pub const ENTITY_FROG_STEP: u16 = 690;
-    pub const ENTITY_FROG_TONGUE: u16 = 691;
-    pub const BLOCK_ROOTS_BREAK: u16 = 692;
-    pub const BLOCK_ROOTS_STEP: u16 = 693;
-    pub const BLOCK_ROOTS_PLACE: u16 = 694;
-    pub const BLOCK_ROOTS_HIT: u16 = 695;
-    pub const BLOCK_ROOTS_FALL: u16 = 696;
-    pub const BLOCK_FURNACE_FIRE_CRACKLE: u16 = 697;
-    pub const ENTITY_GENERIC_BIG_FALL: u16 = 698;
-    pub const ENTITY_GENERIC_BURN: u16 = 699;
-    pub const ENTITY_GENERIC_DEATH: u16 = 700;
-    pub const ENTITY_GENERIC_DRINK: u16 = 701;
-    pub const ENTITY_GENERIC_EAT: u16 = 702;
-    pub const ENTITY_GENERIC_EXPLODE: u16 = 703;
-    pub const ENTITY_GENERIC_EXTINGUISH_FIRE: u16 = 704;
-    pub const ENTITY_GENERIC_HURT: u16 = 705;
-    pub const ENTITY_GENERIC_SMALL_FALL: u16 = 706;
-    pub const ENTITY_GENERIC_SPLASH: u16 = 707;
-    pub const ENTITY_GENERIC_SWIM: u16 = 708;
-    pub const ENTITY_GHAST_AMBIENT: u16 = 709;
-    pub const ENTITY_GHAST_DEATH: u16 = 710;
-    pub const ENTITY_GHAST_HURT: u16 = 711;
-    pub const ENTITY_GHAST_SCREAM: u16 = 712;
-    pub const ENTITY_GHAST_SHOOT: u16 = 713;
-    pub const ENTITY_GHAST_WARN: u16 = 714;
-    pub const ENTITY_GHASTLING_AMBIENT: u16 = 715;
-    pub const ENTITY_GHASTLING_DEATH: u16 = 716;
-    pub const ENTITY_GHASTLING_HURT: u16 = 717;
-    pub const ENTITY_GHASTLING_SPAWN: u16 = 718;
-    pub const BLOCK_GILDED_BLACKSTONE_BREAK: u16 = 719;
-    pub const BLOCK_GILDED_BLACKSTONE_FALL: u16 = 720;
-    pub const BLOCK_GILDED_BLACKSTONE_HIT: u16 = 721;
-    pub const BLOCK_GILDED_BLACKSTONE_PLACE: u16 = 722;
-    pub const BLOCK_GILDED_BLACKSTONE_STEP: u16 = 723;
-    pub const BLOCK_GLASS_BREAK: u16 = 724;
-    pub const BLOCK_GLASS_FALL: u16 = 725;
-    pub const BLOCK_GLASS_HIT: u16 = 726;
-    pub const BLOCK_GLASS_PLACE: u16 = 727;
-    pub const BLOCK_GLASS_STEP: u16 = 728;
-    pub const ITEM_GLOW_INK_SAC_USE: u16 = 729;
-    pub const ENTITY_GLOW_ITEM_FRAME_ADD_ITEM: u16 = 730;
-    pub const ENTITY_GLOW_ITEM_FRAME_BREAK: u16 = 731;
-    pub const ENTITY_GLOW_ITEM_FRAME_PLACE: u16 = 732;
-    pub const ENTITY_GLOW_ITEM_FRAME_REMOVE_ITEM: u16 = 733;
-    pub const ENTITY_GLOW_ITEM_FRAME_ROTATE_ITEM: u16 = 734;
-    pub const ENTITY_GLOW_SQUID_AMBIENT: u16 = 735;
-    pub const ENTITY_GLOW_SQUID_DEATH: u16 = 736;
-    pub const ENTITY_GLOW_SQUID_HURT: u16 = 737;
-    pub const ENTITY_GLOW_SQUID_SQUIRT: u16 = 738;
-    pub const ENTITY_GOAT_AMBIENT: u16 = 739;
-    pub const ENTITY_GOAT_DEATH: u16 = 740;
-    pub const ENTITY_GOAT_EAT: u16 = 741;
-    pub const ENTITY_GOAT_HURT: u16 = 742;
-    pub const ENTITY_GOAT_LONG_JUMP: u16 = 743;
-    pub const ENTITY_GOAT_MILK: u16 = 744;
-    pub const ENTITY_GOAT_PREPARE_RAM: u16 = 745;
-    pub const ENTITY_GOAT_RAM_IMPACT: u16 = 746;
-    pub const ENTITY_GOAT_HORN_BREAK: u16 = 747;
-    pub const ENTITY_GOAT_SCREAMING_AMBIENT: u16 = 748;
-    pub const ENTITY_GOAT_SCREAMING_DEATH: u16 = 749;
-    pub const ENTITY_GOAT_SCREAMING_EAT: u16 = 750;
-    pub const ENTITY_GOAT_SCREAMING_HURT: u16 = 751;
-    pub const ENTITY_GOAT_SCREAMING_LONG_JUMP: u16 = 752;
-    pub const ENTITY_GOAT_SCREAMING_MILK: u16 = 753;
-    pub const ENTITY_GOAT_SCREAMING_PREPARE_RAM: u16 = 754;
-    pub const ENTITY_GOAT_SCREAMING_RAM_IMPACT: u16 = 755;
-    pub const ENTITY_GOAT_STEP: u16 = 756;
-    pub const ITEM_GOLDEN_DANDELION_USE: u16 = 757;
-    pub const ITEM_GOLDEN_DANDELION_UNUSE: u16 = 758;
-    pub const BLOCK_GRASS_BREAK: u16 = 759;
-    pub const BLOCK_GRASS_FALL: u16 = 760;
-    pub const BLOCK_GRASS_HIT: u16 = 761;
-    pub const BLOCK_GRASS_PLACE: u16 = 762;
-    pub const BLOCK_GRASS_STEP: u16 = 763;
-    pub const BLOCK_GRAVEL_BREAK: u16 = 764;
-    pub const BLOCK_GRAVEL_FALL: u16 = 765;
-    pub const BLOCK_GRAVEL_HIT: u16 = 766;
-    pub const BLOCK_GRAVEL_PLACE: u16 = 767;
-    pub const BLOCK_GRAVEL_STEP: u16 = 768;
-    pub const BLOCK_GRINDSTONE_USE: u16 = 769;
-    pub const BLOCK_GROWING_PLANT_CROP: u16 = 770;
-    pub const ENTITY_GUARDIAN_AMBIENT: u16 = 771;
-    pub const ENTITY_GUARDIAN_AMBIENT_LAND: u16 = 772;
-    pub const ENTITY_GUARDIAN_ATTACK: u16 = 773;
-    pub const ENTITY_GUARDIAN_DEATH: u16 = 774;
-    pub const ENTITY_GUARDIAN_DEATH_LAND: u16 = 775;
-    pub const ENTITY_GUARDIAN_FLOP: u16 = 776;
-    pub const ENTITY_GUARDIAN_HURT: u16 = 777;
-    pub const ENTITY_GUARDIAN_HURT_LAND: u16 = 778;
-    pub const BLOCK_HANGING_ROOTS_BREAK: u16 = 779;
-    pub const BLOCK_HANGING_ROOTS_FALL: u16 = 780;
-    pub const BLOCK_HANGING_ROOTS_HIT: u16 = 781;
-    pub const BLOCK_HANGING_ROOTS_PLACE: u16 = 782;
-    pub const BLOCK_HANGING_ROOTS_STEP: u16 = 783;
-    pub const BLOCK_HANGING_SIGN_STEP: u16 = 784;
-    pub const BLOCK_HANGING_SIGN_BREAK: u16 = 785;
-    pub const BLOCK_HANGING_SIGN_FALL: u16 = 786;
-    pub const BLOCK_HANGING_SIGN_HIT: u16 = 787;
-    pub const BLOCK_HANGING_SIGN_PLACE: u16 = 788;
-    pub const ENTITY_HAPPY_GHAST_AMBIENT: u16 = 789;
-    pub const ENTITY_HAPPY_GHAST_DEATH: u16 = 790;
-    pub const ENTITY_HAPPY_GHAST_HURT: u16 = 791;
-    pub const ENTITY_HAPPY_GHAST_RIDING: u16 = 792;
-    pub const BLOCK_HEAVY_CORE_BREAK: u16 = 793;
-    pub const BLOCK_HEAVY_CORE_FALL: u16 = 794;
-    pub const BLOCK_HEAVY_CORE_HIT: u16 = 795;
-    pub const BLOCK_HEAVY_CORE_PLACE: u16 = 796;
-    pub const BLOCK_HEAVY_CORE_STEP: u16 = 797;
-    pub const BLOCK_NETHER_WOOD_HANGING_SIGN_STEP: u16 = 798;
-    pub const BLOCK_NETHER_WOOD_HANGING_SIGN_BREAK: u16 = 799;
-    pub const BLOCK_NETHER_WOOD_HANGING_SIGN_FALL: u16 = 800;
-    pub const BLOCK_NETHER_WOOD_HANGING_SIGN_HIT: u16 = 801;
-    pub const BLOCK_NETHER_WOOD_HANGING_SIGN_PLACE: u16 = 802;
-    pub const BLOCK_BAMBOO_WOOD_HANGING_SIGN_STEP: u16 = 803;
-    pub const BLOCK_BAMBOO_WOOD_HANGING_SIGN_BREAK: u16 = 804;
-    pub const BLOCK_BAMBOO_WOOD_HANGING_SIGN_FALL: u16 = 805;
-    pub const BLOCK_BAMBOO_WOOD_HANGING_SIGN_HIT: u16 = 806;
-    pub const BLOCK_BAMBOO_WOOD_HANGING_SIGN_PLACE: u16 = 807;
-    pub const BLOCK_TRIAL_SPAWNER_BREAK: u16 = 808;
-    pub const BLOCK_TRIAL_SPAWNER_STEP: u16 = 809;
-    pub const BLOCK_TRIAL_SPAWNER_PLACE: u16 = 810;
-    pub const BLOCK_TRIAL_SPAWNER_HIT: u16 = 811;
-    pub const BLOCK_TRIAL_SPAWNER_FALL: u16 = 812;
-    pub const BLOCK_TRIAL_SPAWNER_SPAWN_MOB: u16 = 813;
-    pub const BLOCK_TRIAL_SPAWNER_ABOUT_TO_SPAWN_ITEM: u16 = 814;
-    pub const BLOCK_TRIAL_SPAWNER_SPAWN_ITEM: u16 = 815;
-    pub const BLOCK_TRIAL_SPAWNER_SPAWN_ITEM_BEGIN: u16 = 816;
-    pub const BLOCK_TRIAL_SPAWNER_DETECT_PLAYER: u16 = 817;
-    pub const BLOCK_TRIAL_SPAWNER_OMINOUS_ACTIVATE: u16 = 818;
-    pub const BLOCK_TRIAL_SPAWNER_AMBIENT: u16 = 819;
-    pub const BLOCK_TRIAL_SPAWNER_AMBIENT_OMINOUS: u16 = 820;
-    pub const BLOCK_TRIAL_SPAWNER_OPEN_SHUTTER: u16 = 821;
-    pub const BLOCK_TRIAL_SPAWNER_CLOSE_SHUTTER: u16 = 822;
-    pub const BLOCK_TRIAL_SPAWNER_EJECT_ITEM: u16 = 823;
-    pub const ENTITY_HAPPY_GHAST_EQUIP: u16 = 824;
-    pub const ENTITY_HAPPY_GHAST_UNEQUIP: u16 = 825;
-    pub const ENTITY_HAPPY_GHAST_HARNESS_GOGGLES_UP: u16 = 826;
-    pub const ENTITY_HAPPY_GHAST_HARNESS_GOGGLES_DOWN: u16 = 827;
-    pub const ITEM_HOE_TILL: u16 = 828;
-    pub const ENTITY_HOGLIN_AMBIENT: u16 = 829;
-    pub const ENTITY_HOGLIN_ANGRY: u16 = 830;
-    pub const ENTITY_HOGLIN_ATTACK: u16 = 831;
-    pub const ENTITY_HOGLIN_CONVERTED_TO_ZOMBIFIED: u16 = 832;
-    pub const ENTITY_HOGLIN_DEATH: u16 = 833;
-    pub const ENTITY_HOGLIN_HURT: u16 = 834;
-    pub const ENTITY_HOGLIN_RETREAT: u16 = 835;
-    pub const ENTITY_HOGLIN_STEP: u16 = 836;
-    pub const BLOCK_HONEY_BLOCK_BREAK: u16 = 837;
-    pub const BLOCK_HONEY_BLOCK_FALL: u16 = 838;
-    pub const BLOCK_HONEY_BLOCK_HIT: u16 = 839;
-    pub const BLOCK_HONEY_BLOCK_PLACE: u16 = 840;
-    pub const BLOCK_HONEY_BLOCK_SLIDE: u16 = 841;
-    pub const BLOCK_HONEY_BLOCK_STEP: u16 = 842;
-    pub const ITEM_HONEYCOMB_WAX_ON: u16 = 843;
-    pub const ITEM_HONEY_BOTTLE_DRINK: u16 = 844;
-    pub const ITEM_GOAT_HORN_SOUND_0: u16 = 845;
-    pub const ITEM_GOAT_HORN_SOUND_1: u16 = 846;
-    pub const ITEM_GOAT_HORN_SOUND_2: u16 = 847;
-    pub const ITEM_GOAT_HORN_SOUND_3: u16 = 848;
-    pub const ITEM_GOAT_HORN_SOUND_4: u16 = 849;
-    pub const ITEM_GOAT_HORN_SOUND_5: u16 = 850;
-    pub const ITEM_GOAT_HORN_SOUND_6: u16 = 851;
-    pub const ITEM_GOAT_HORN_SOUND_7: u16 = 852;
-    pub const ENTITY_HORSE_AMBIENT: u16 = 853;
-    pub const ENTITY_BABY_HORSE_AMBIENT: u16 = 854;
-    pub const ENTITY_HORSE_ANGRY: u16 = 855;
-    pub const ENTITY_BABY_HORSE_ANGRY: u16 = 856;
-    pub const ENTITY_HORSE_ARMOR: u16 = 857;
-    pub const ITEM_HORSE_ARMOR_UNEQUIP: u16 = 858;
-    pub const ENTITY_HORSE_BREATHE: u16 = 859;
-    pub const ENTITY_BABY_HORSE_BREATHE: u16 = 860;
-    pub const ENTITY_HORSE_DEATH: u16 = 861;
-    pub const ENTITY_BABY_HORSE_DEATH: u16 = 862;
-    pub const ENTITY_HORSE_EAT: u16 = 863;
-    pub const ENTITY_BABY_HORSE_EAT: u16 = 864;
-    pub const ENTITY_HORSE_GALLOP: u16 = 865;
-    pub const ENTITY_HORSE_HURT: u16 = 866;
-    pub const ENTITY_BABY_HORSE_HURT: u16 = 867;
-    pub const ENTITY_HORSE_JUMP: u16 = 868;
-    pub const ENTITY_HORSE_LAND: u16 = 869;
-    pub const ENTITY_BABY_HORSE_LAND: u16 = 870;
-    pub const ENTITY_HORSE_SADDLE: u16 = 871;
-    pub const ENTITY_HORSE_STEP: u16 = 872;
-    pub const ENTITY_BABY_HORSE_STEP: u16 = 873;
-    pub const ENTITY_HORSE_STEP_WOOD: u16 = 874;
-    pub const ENTITY_HOSTILE_BIG_FALL: u16 = 875;
-    pub const ENTITY_HOSTILE_DEATH: u16 = 876;
-    pub const ENTITY_HOSTILE_HURT: u16 = 877;
-    pub const ENTITY_HOSTILE_SMALL_FALL: u16 = 878;
-    pub const ENTITY_HOSTILE_SPLASH: u16 = 879;
-    pub const ENTITY_HOSTILE_SWIM: u16 = 880;
-    pub const ENTITY_HUSK_AMBIENT: u16 = 881;
-    pub const ENTITY_HUSK_CONVERTED_TO_ZOMBIE: u16 = 882;
-    pub const ENTITY_HUSK_DEATH: u16 = 883;
-    pub const ENTITY_HUSK_HURT: u16 = 884;
-    pub const ENTITY_HUSK_STEP: u16 = 885;
-    pub const ENTITY_ILLUSIONER_AMBIENT: u16 = 886;
-    pub const ENTITY_ILLUSIONER_CAST_SPELL: u16 = 887;
-    pub const ENTITY_ILLUSIONER_DEATH: u16 = 888;
-    pub const ENTITY_ILLUSIONER_HURT: u16 = 889;
-    pub const ENTITY_ILLUSIONER_MIRROR_MOVE: u16 = 890;
-    pub const ENTITY_ILLUSIONER_PREPARE_BLINDNESS: u16 = 891;
-    pub const ENTITY_ILLUSIONER_PREPARE_MIRROR: u16 = 892;
-    pub const ITEM_INK_SAC_USE: u16 = 893;
-    pub const BLOCK_IRON_BREAK: u16 = 894;
-    pub const BLOCK_IRON_STEP: u16 = 895;
-    pub const BLOCK_IRON_PLACE: u16 = 896;
-    pub const BLOCK_IRON_HIT: u16 = 897;
-    pub const BLOCK_IRON_FALL: u16 = 898;
-    pub const BLOCK_IRON_DOOR_CLOSE: u16 = 899;
-    pub const BLOCK_IRON_DOOR_OPEN: u16 = 900;
-    pub const ENTITY_IRON_GOLEM_ATTACK: u16 = 901;
-    pub const ENTITY_IRON_GOLEM_DAMAGE: u16 = 902;
-    pub const ENTITY_IRON_GOLEM_DEATH: u16 = 903;
-    pub const ENTITY_IRON_GOLEM_HURT: u16 = 904;
-    pub const ENTITY_IRON_GOLEM_REPAIR: u16 = 905;
-    pub const ENTITY_IRON_GOLEM_STEP: u16 = 906;
-    pub const BLOCK_IRON_TRAPDOOR_CLOSE: u16 = 907;
-    pub const BLOCK_IRON_TRAPDOOR_OPEN: u16 = 908;
-    pub const ENTITY_ITEM_FRAME_ADD_ITEM: u16 = 909;
-    pub const ENTITY_ITEM_FRAME_BREAK: u16 = 910;
-    pub const ENTITY_ITEM_FRAME_PLACE: u16 = 911;
-    pub const ENTITY_ITEM_FRAME_REMOVE_ITEM: u16 = 912;
-    pub const ENTITY_ITEM_FRAME_ROTATE_ITEM: u16 = 913;
-    pub const ENTITY_ITEM_BREAK: u16 = 914;
-    pub const ENTITY_ITEM_PICKUP: u16 = 915;
-    pub const BLOCK_LADDER_BREAK: u16 = 916;
-    pub const BLOCK_LADDER_FALL: u16 = 917;
-    pub const BLOCK_LADDER_HIT: u16 = 918;
-    pub const BLOCK_LADDER_PLACE: u16 = 919;
-    pub const BLOCK_LADDER_STEP: u16 = 920;
-    pub const BLOCK_LANTERN_BREAK: u16 = 921;
-    pub const BLOCK_LANTERN_FALL: u16 = 922;
-    pub const BLOCK_LANTERN_HIT: u16 = 923;
-    pub const BLOCK_LANTERN_PLACE: u16 = 924;
-    pub const BLOCK_LANTERN_STEP: u16 = 925;
-    pub const BLOCK_LARGE_AMETHYST_BUD_BREAK: u16 = 926;
-    pub const BLOCK_LARGE_AMETHYST_BUD_PLACE: u16 = 927;
-    pub const BLOCK_LAVA_AMBIENT: u16 = 928;
-    pub const BLOCK_LAVA_EXTINGUISH: u16 = 929;
-    pub const BLOCK_LAVA_POP: u16 = 930;
-    pub const BLOCK_LEAF_LITTER_BREAK: u16 = 931;
-    pub const BLOCK_LEAF_LITTER_STEP: u16 = 932;
-    pub const BLOCK_LEAF_LITTER_PLACE: u16 = 933;
-    pub const BLOCK_LEAF_LITTER_HIT: u16 = 934;
-    pub const BLOCK_LEAF_LITTER_FALL: u16 = 935;
-    pub const ITEM_LEAD_UNTIED: u16 = 936;
-    pub const ITEM_LEAD_TIED: u16 = 937;
-    pub const ITEM_LEAD_BREAK: u16 = 938;
-    pub const BLOCK_LEVER_CLICK: u16 = 939;
-    pub const ENTITY_LIGHTNING_BOLT_IMPACT: u16 = 940;
-    pub const ENTITY_LIGHTNING_BOLT_THUNDER: u16 = 941;
-    pub const ENTITY_LINGERING_POTION_THROW: u16 = 942;
-    pub const ENTITY_LLAMA_AMBIENT: u16 = 943;
-    pub const ENTITY_LLAMA_ANGRY: u16 = 944;
-    pub const ENTITY_LLAMA_CHEST: u16 = 945;
-    pub const ENTITY_LLAMA_DEATH: u16 = 946;
-    pub const ENTITY_LLAMA_EAT: u16 = 947;
-    pub const ENTITY_LLAMA_HURT: u16 = 948;
-    pub const ENTITY_LLAMA_SPIT: u16 = 949;
-    pub const ENTITY_LLAMA_STEP: u16 = 950;
-    pub const ENTITY_LLAMA_SWAG: u16 = 951;
-    pub const ITEM_LLAMA_CARPET_UNEQUIP: u16 = 952;
-    pub const ENTITY_MAGMA_CUBE_DEATH_SMALL: u16 = 953;
-    pub const BLOCK_LODESTONE_BREAK: u16 = 954;
-    pub const BLOCK_LODESTONE_STEP: u16 = 955;
-    pub const BLOCK_LODESTONE_PLACE: u16 = 956;
-    pub const BLOCK_LODESTONE_HIT: u16 = 957;
-    pub const BLOCK_LODESTONE_FALL: u16 = 958;
-    pub const ITEM_LODESTONE_COMPASS_LOCK: u16 = 959;
-    pub const ITEM_SPEAR_LUNGE_1: u16 = 960;
-    pub const ITEM_SPEAR_LUNGE_2: u16 = 961;
-    pub const ITEM_SPEAR_LUNGE_3: u16 = 962;
-    pub const ITEM_MACE_SMASH_AIR: u16 = 963;
-    pub const ITEM_MACE_SMASH_GROUND: u16 = 964;
-    pub const ITEM_MACE_SMASH_GROUND_HEAVY: u16 = 965;
-    pub const ENTITY_MAGMA_CUBE_DEATH: u16 = 966;
-    pub const ENTITY_MAGMA_CUBE_HURT: u16 = 967;
-    pub const ENTITY_MAGMA_CUBE_HURT_SMALL: u16 = 968;
-    pub const ENTITY_MAGMA_CUBE_JUMP: u16 = 969;
-    pub const ENTITY_MAGMA_CUBE_SQUISH: u16 = 970;
-    pub const ENTITY_MAGMA_CUBE_SQUISH_SMALL: u16 = 971;
-    pub const BLOCK_MANGROVE_ROOTS_BREAK: u16 = 972;
-    pub const BLOCK_MANGROVE_ROOTS_FALL: u16 = 973;
-    pub const BLOCK_MANGROVE_ROOTS_HIT: u16 = 974;
-    pub const BLOCK_MANGROVE_ROOTS_PLACE: u16 = 975;
-    pub const BLOCK_MANGROVE_ROOTS_STEP: u16 = 976;
-    pub const BLOCK_MEDIUM_AMETHYST_BUD_BREAK: u16 = 977;
-    pub const BLOCK_MEDIUM_AMETHYST_BUD_PLACE: u16 = 978;
-    pub const BLOCK_METAL_BREAK: u16 = 979;
-    pub const BLOCK_METAL_FALL: u16 = 980;
-    pub const BLOCK_METAL_HIT: u16 = 981;
-    pub const BLOCK_METAL_PLACE: u16 = 982;
-    pub const BLOCK_METAL_PRESSURE_PLATE_CLICK_OFF: u16 = 983;
-    pub const BLOCK_METAL_PRESSURE_PLATE_CLICK_ON: u16 = 984;
-    pub const BLOCK_METAL_STEP: u16 = 985;
-    pub const ENTITY_MINECART_INSIDE_UNDERWATER: u16 = 986;
-    pub const ENTITY_MINECART_INSIDE: u16 = 987;
-    pub const ENTITY_MINECART_RIDING: u16 = 988;
-    pub const ENTITY_MOOSHROOM_CONVERT: u16 = 989;
-    pub const ENTITY_MOOSHROOM_EAT: u16 = 990;
-    pub const ENTITY_MOOSHROOM_MILK: u16 = 991;
-    pub const ENTITY_MOOSHROOM_SUSPICIOUS_MILK: u16 = 992;
-    pub const ENTITY_MOOSHROOM_SHEAR: u16 = 993;
-    pub const BLOCK_MOSS_CARPET_BREAK: u16 = 994;
-    pub const BLOCK_MOSS_CARPET_FALL: u16 = 995;
-    pub const BLOCK_MOSS_CARPET_HIT: u16 = 996;
-    pub const BLOCK_MOSS_CARPET_PLACE: u16 = 997;
-    pub const BLOCK_MOSS_CARPET_STEP: u16 = 998;
-    pub const BLOCK_PINK_PETALS_BREAK: u16 = 999;
-    pub const BLOCK_PINK_PETALS_FALL: u16 = 1000;
-    pub const BLOCK_PINK_PETALS_HIT: u16 = 1001;
-    pub const BLOCK_PINK_PETALS_PLACE: u16 = 1002;
-    pub const BLOCK_PINK_PETALS_STEP: u16 = 1003;
-    pub const BLOCK_MOSS_BREAK: u16 = 1004;
-    pub const BLOCK_MOSS_FALL: u16 = 1005;
-    pub const BLOCK_MOSS_HIT: u16 = 1006;
-    pub const BLOCK_MOSS_PLACE: u16 = 1007;
-    pub const BLOCK_MOSS_STEP: u16 = 1008;
-    pub const BLOCK_MUD_BREAK: u16 = 1009;
-    pub const BLOCK_MUD_FALL: u16 = 1010;
-    pub const BLOCK_MUD_HIT: u16 = 1011;
-    pub const BLOCK_MUD_PLACE: u16 = 1012;
-    pub const BLOCK_MUD_STEP: u16 = 1013;
-    pub const BLOCK_MUD_BRICKS_BREAK: u16 = 1014;
-    pub const BLOCK_MUD_BRICKS_FALL: u16 = 1015;
-    pub const BLOCK_MUD_BRICKS_HIT: u16 = 1016;
-    pub const BLOCK_MUD_BRICKS_PLACE: u16 = 1017;
-    pub const BLOCK_MUD_BRICKS_STEP: u16 = 1018;
-    pub const BLOCK_MUDDY_MANGROVE_ROOTS_BREAK: u16 = 1019;
-    pub const BLOCK_MUDDY_MANGROVE_ROOTS_FALL: u16 = 1020;
-    pub const BLOCK_MUDDY_MANGROVE_ROOTS_HIT: u16 = 1021;
-    pub const BLOCK_MUDDY_MANGROVE_ROOTS_PLACE: u16 = 1022;
-    pub const BLOCK_MUDDY_MANGROVE_ROOTS_STEP: u16 = 1023;
-    pub const ENTITY_MULE_AMBIENT: u16 = 1024;
-    pub const ENTITY_MULE_ANGRY: u16 = 1025;
-    pub const ENTITY_MULE_CHEST: u16 = 1026;
-    pub const ENTITY_MULE_DEATH: u16 = 1027;
-    pub const ENTITY_MULE_EAT: u16 = 1028;
-    pub const ENTITY_MULE_HURT: u16 = 1029;
-    pub const ENTITY_MULE_JUMP: u16 = 1030;
-    pub const MUSIC_CREATIVE: u16 = 1031;
-    pub const MUSIC_CREDITS: u16 = 1032;
-    pub const MUSIC_DISC_5: u16 = 1033;
-    pub const MUSIC_DISC_11: u16 = 1034;
-    pub const MUSIC_DISC_13: u16 = 1035;
-    pub const MUSIC_DISC_BLOCKS: u16 = 1036;
-    pub const MUSIC_DISC_BOUNCE: u16 = 1037;
-    pub const MUSIC_DISC_CAT: u16 = 1038;
-    pub const MUSIC_DISC_CHIRP: u16 = 1039;
-    pub const MUSIC_DISC_FAR: u16 = 1040;
-    pub const MUSIC_DISC_LAVA_CHICKEN: u16 = 1041;
-    pub const MUSIC_DISC_MALL: u16 = 1042;
-    pub const MUSIC_DISC_MELLOHI: u16 = 1043;
-    pub const MUSIC_DISC_PIGSTEP: u16 = 1044;
-    pub const MUSIC_DISC_STAL: u16 = 1045;
-    pub const MUSIC_DISC_STRAD: u16 = 1046;
-    pub const MUSIC_DISC_WAIT: u16 = 1047;
-    pub const MUSIC_DISC_WARD: u16 = 1048;
-    pub const MUSIC_DISC_OTHERSIDE: u16 = 1049;
-    pub const MUSIC_DISC_RELIC: u16 = 1050;
-    pub const MUSIC_DISC_CREATOR: u16 = 1051;
-    pub const MUSIC_DISC_CREATOR_MUSIC_BOX: u16 = 1052;
-    pub const MUSIC_DISC_PRECIPICE: u16 = 1053;
-    pub const MUSIC_DISC_TEARS: u16 = 1054;
-    pub const MUSIC_DRAGON: u16 = 1055;
-    pub const MUSIC_END: u16 = 1056;
-    pub const MUSIC_GAME: u16 = 1057;
-    pub const MUSIC_MENU: u16 = 1058;
-    pub const MUSIC_NETHER_BASALT_DELTAS: u16 = 1059;
-    pub const MUSIC_NETHER_CRIMSON_FOREST: u16 = 1060;
-    pub const MUSIC_OVERWORLD_DEEP_DARK: u16 = 1061;
-    pub const MUSIC_OVERWORLD_DRIPSTONE_CAVES: u16 = 1062;
-    pub const MUSIC_OVERWORLD_GROVE: u16 = 1063;
-    pub const MUSIC_OVERWORLD_JAGGED_PEAKS: u16 = 1064;
-    pub const MUSIC_OVERWORLD_LUSH_CAVES: u16 = 1065;
-    pub const MUSIC_OVERWORLD_SWAMP: u16 = 1066;
-    pub const MUSIC_OVERWORLD_FOREST: u16 = 1067;
-    pub const MUSIC_OVERWORLD_OLD_GROWTH_TAIGA: u16 = 1068;
-    pub const MUSIC_OVERWORLD_MEADOW: u16 = 1069;
-    pub const MUSIC_OVERWORLD_CHERRY_GROVE: u16 = 1070;
-    pub const MUSIC_NETHER_NETHER_WASTES: u16 = 1071;
-    pub const MUSIC_OVERWORLD_FROZEN_PEAKS: u16 = 1072;
-    pub const MUSIC_OVERWORLD_SNOWY_SLOPES: u16 = 1073;
-    pub const MUSIC_NETHER_SOUL_SAND_VALLEY: u16 = 1074;
-    pub const MUSIC_OVERWORLD_STONY_PEAKS: u16 = 1075;
-    pub const MUSIC_NETHER_WARPED_FOREST: u16 = 1076;
-    pub const MUSIC_OVERWORLD_FLOWER_FOREST: u16 = 1077;
-    pub const MUSIC_OVERWORLD_DESERT: u16 = 1078;
-    pub const MUSIC_OVERWORLD_BADLANDS: u16 = 1079;
-    pub const MUSIC_OVERWORLD_JUNGLE: u16 = 1080;
-    pub const MUSIC_OVERWORLD_SPARSE_JUNGLE: u16 = 1081;
-    pub const MUSIC_OVERWORLD_BAMBOO_JUNGLE: u16 = 1082;
-    pub const MUSIC_OVERWORLD_SULFUR_CAVES: u16 = 1083;
-    pub const MUSIC_UNDER_WATER: u16 = 1084;
-    pub const ENTITY_NAUTILUS_AMBIENT: u16 = 1085;
-    pub const ENTITY_NAUTILUS_AMBIENT_LAND: u16 = 1086;
-    pub const ENTITY_NAUTILUS_DASH: u16 = 1087;
-    pub const ENTITY_NAUTILUS_DASH_LAND: u16 = 1088;
-    pub const ENTITY_NAUTILUS_DASH_READY: u16 = 1089;
-    pub const ENTITY_NAUTILUS_DASH_READY_LAND: u16 = 1090;
-    pub const ENTITY_NAUTILUS_DEATH: u16 = 1091;
-    pub const ENTITY_NAUTILUS_DEATH_LAND: u16 = 1092;
-    pub const ENTITY_NAUTILUS_EAT: u16 = 1093;
-    pub const ENTITY_NAUTILUS_HURT: u16 = 1094;
-    pub const ENTITY_NAUTILUS_HURT_LAND: u16 = 1095;
-    pub const ENTITY_NAUTILUS_SWIM: u16 = 1096;
-    pub const BLOCK_NETHER_BRICKS_BREAK: u16 = 1097;
-    pub const BLOCK_NETHER_BRICKS_STEP: u16 = 1098;
-    pub const BLOCK_NETHER_BRICKS_PLACE: u16 = 1099;
-    pub const BLOCK_NETHER_BRICKS_HIT: u16 = 1100;
-    pub const BLOCK_NETHER_BRICKS_FALL: u16 = 1101;
-    pub const BLOCK_NETHER_WART_BREAK: u16 = 1102;
-    pub const ITEM_NETHER_WART_PLANT: u16 = 1103;
-    pub const BLOCK_NETHER_WOOD_BREAK: u16 = 1104;
-    pub const BLOCK_NETHER_WOOD_FALL: u16 = 1105;
-    pub const BLOCK_NETHER_WOOD_HIT: u16 = 1106;
-    pub const BLOCK_NETHER_WOOD_PLACE: u16 = 1107;
-    pub const BLOCK_NETHER_WOOD_STEP: u16 = 1108;
-    pub const BLOCK_NETHER_WOOD_DOOR_CLOSE: u16 = 1109;
-    pub const BLOCK_NETHER_WOOD_DOOR_OPEN: u16 = 1110;
-    pub const BLOCK_NETHER_WOOD_TRAPDOOR_CLOSE: u16 = 1111;
-    pub const BLOCK_NETHER_WOOD_TRAPDOOR_OPEN: u16 = 1112;
-    pub const BLOCK_NETHER_WOOD_BUTTON_CLICK_OFF: u16 = 1113;
-    pub const BLOCK_NETHER_WOOD_BUTTON_CLICK_ON: u16 = 1114;
-    pub const BLOCK_NETHER_WOOD_PRESSURE_PLATE_CLICK_OFF: u16 = 1115;
-    pub const BLOCK_NETHER_WOOD_PRESSURE_PLATE_CLICK_ON: u16 = 1116;
-    pub const BLOCK_NETHER_WOOD_FENCE_GATE_CLOSE: u16 = 1117;
-    pub const BLOCK_NETHER_WOOD_FENCE_GATE_OPEN: u16 = 1118;
-    pub const INTENTIONALLY_EMPTY: u16 = 1119;
-    pub const BLOCK_PACKED_MUD_BREAK: u16 = 1120;
-    pub const BLOCK_PACKED_MUD_FALL: u16 = 1121;
-    pub const BLOCK_PACKED_MUD_HIT: u16 = 1122;
-    pub const BLOCK_PACKED_MUD_PLACE: u16 = 1123;
-    pub const BLOCK_PACKED_MUD_STEP: u16 = 1124;
-    pub const BLOCK_STEM_BREAK: u16 = 1125;
-    pub const BLOCK_STEM_STEP: u16 = 1126;
-    pub const BLOCK_STEM_PLACE: u16 = 1127;
-    pub const BLOCK_STEM_HIT: u16 = 1128;
-    pub const BLOCK_STEM_FALL: u16 = 1129;
-    pub const BLOCK_NYLIUM_BREAK: u16 = 1130;
-    pub const BLOCK_NYLIUM_STEP: u16 = 1131;
-    pub const BLOCK_NYLIUM_PLACE: u16 = 1132;
-    pub const BLOCK_NYLIUM_HIT: u16 = 1133;
-    pub const BLOCK_NYLIUM_FALL: u16 = 1134;
-    pub const BLOCK_NETHER_SPROUTS_BREAK: u16 = 1135;
-    pub const BLOCK_NETHER_SPROUTS_STEP: u16 = 1136;
-    pub const BLOCK_NETHER_SPROUTS_PLACE: u16 = 1137;
-    pub const BLOCK_NETHER_SPROUTS_HIT: u16 = 1138;
-    pub const BLOCK_NETHER_SPROUTS_FALL: u16 = 1139;
-    pub const BLOCK_FUNGUS_BREAK: u16 = 1140;
-    pub const BLOCK_FUNGUS_STEP: u16 = 1141;
-    pub const BLOCK_FUNGUS_PLACE: u16 = 1142;
-    pub const BLOCK_FUNGUS_HIT: u16 = 1143;
-    pub const BLOCK_FUNGUS_FALL: u16 = 1144;
-    pub const BLOCK_WEEPING_VINES_BREAK: u16 = 1145;
-    pub const BLOCK_WEEPING_VINES_STEP: u16 = 1146;
-    pub const BLOCK_WEEPING_VINES_PLACE: u16 = 1147;
-    pub const BLOCK_WEEPING_VINES_HIT: u16 = 1148;
-    pub const BLOCK_WEEPING_VINES_FALL: u16 = 1149;
-    pub const BLOCK_WART_BLOCK_BREAK: u16 = 1150;
-    pub const BLOCK_WART_BLOCK_STEP: u16 = 1151;
-    pub const BLOCK_WART_BLOCK_PLACE: u16 = 1152;
-    pub const BLOCK_WART_BLOCK_HIT: u16 = 1153;
-    pub const BLOCK_WART_BLOCK_FALL: u16 = 1154;
-    pub const BLOCK_NETHERITE_BLOCK_BREAK: u16 = 1155;
-    pub const BLOCK_NETHERITE_BLOCK_STEP: u16 = 1156;
-    pub const BLOCK_NETHERITE_BLOCK_PLACE: u16 = 1157;
-    pub const BLOCK_NETHERITE_BLOCK_HIT: u16 = 1158;
-    pub const BLOCK_NETHERITE_BLOCK_FALL: u16 = 1159;
-    pub const BLOCK_NETHERRACK_BREAK: u16 = 1160;
-    pub const BLOCK_NETHERRACK_STEP: u16 = 1161;
-    pub const BLOCK_NETHERRACK_PLACE: u16 = 1162;
-    pub const BLOCK_NETHERRACK_HIT: u16 = 1163;
-    pub const BLOCK_NETHERRACK_FALL: u16 = 1164;
-    pub const BLOCK_NOTE_BLOCK_BASEDRUM: u16 = 1165;
-    pub const BLOCK_NOTE_BLOCK_BASS: u16 = 1166;
-    pub const BLOCK_NOTE_BLOCK_BELL: u16 = 1167;
-    pub const BLOCK_NOTE_BLOCK_CHIME: u16 = 1168;
-    pub const BLOCK_NOTE_BLOCK_FLUTE: u16 = 1169;
-    pub const BLOCK_NOTE_BLOCK_GUITAR: u16 = 1170;
-    pub const BLOCK_NOTE_BLOCK_HARP: u16 = 1171;
-    pub const BLOCK_NOTE_BLOCK_HAT: u16 = 1172;
-    pub const BLOCK_NOTE_BLOCK_PLING: u16 = 1173;
-    pub const BLOCK_NOTE_BLOCK_SNARE: u16 = 1174;
-    pub const BLOCK_NOTE_BLOCK_TRUMPET: u16 = 1175;
-    pub const BLOCK_NOTE_BLOCK_TRUMPET_EXPOSED: u16 = 1176;
-    pub const BLOCK_NOTE_BLOCK_TRUMPET_OXIDIZED: u16 = 1177;
-    pub const BLOCK_NOTE_BLOCK_TRUMPET_WEATHERED: u16 = 1178;
-    pub const BLOCK_NOTE_BLOCK_XYLOPHONE: u16 = 1179;
-    pub const BLOCK_NOTE_BLOCK_IRON_XYLOPHONE: u16 = 1180;
-    pub const BLOCK_NOTE_BLOCK_COW_BELL: u16 = 1181;
-    pub const BLOCK_NOTE_BLOCK_DIDGERIDOO: u16 = 1182;
-    pub const BLOCK_NOTE_BLOCK_BIT: u16 = 1183;
-    pub const BLOCK_NOTE_BLOCK_BANJO: u16 = 1184;
-    pub const BLOCK_NOTE_BLOCK_IMITATE_ZOMBIE: u16 = 1185;
-    pub const BLOCK_NOTE_BLOCK_IMITATE_SKELETON: u16 = 1186;
-    pub const BLOCK_NOTE_BLOCK_IMITATE_CREEPER: u16 = 1187;
-    pub const BLOCK_NOTE_BLOCK_IMITATE_ENDER_DRAGON: u16 = 1188;
-    pub const BLOCK_NOTE_BLOCK_IMITATE_WITHER_SKELETON: u16 = 1189;
-    pub const BLOCK_NOTE_BLOCK_IMITATE_PIGLIN: u16 = 1190;
-    pub const ENTITY_OCELOT_HURT: u16 = 1191;
-    pub const ENTITY_OCELOT_AMBIENT: u16 = 1192;
-    pub const ENTITY_OCELOT_DEATH: u16 = 1193;
-    pub const ITEM_OMINOUS_BOTTLE_DISPOSE: u16 = 1194;
-    pub const ENTITY_PAINTING_BREAK: u16 = 1195;
-    pub const ENTITY_PAINTING_PLACE: u16 = 1196;
-    pub const BLOCK_PALE_HANGING_MOSS_IDLE: u16 = 1197;
-    pub const ENTITY_PANDA_PRE_SNEEZE: u16 = 1198;
-    pub const ENTITY_PANDA_SNEEZE: u16 = 1199;
-    pub const ENTITY_PANDA_AMBIENT: u16 = 1200;
-    pub const ENTITY_PANDA_DEATH: u16 = 1201;
-    pub const ENTITY_PANDA_EAT: u16 = 1202;
-    pub const ENTITY_PANDA_STEP: u16 = 1203;
-    pub const ENTITY_PANDA_CANT_BREED: u16 = 1204;
-    pub const ENTITY_PANDA_AGGRESSIVE_AMBIENT: u16 = 1205;
-    pub const ENTITY_PANDA_WORRIED_AMBIENT: u16 = 1206;
-    pub const ENTITY_PANDA_HURT: u16 = 1207;
-    pub const ENTITY_PANDA_BITE: u16 = 1208;
-    pub const ENTITY_PARCHED_AMBIENT: u16 = 1209;
-    pub const ENTITY_PARCHED_DEATH: u16 = 1210;
-    pub const ENTITY_PARCHED_HURT: u16 = 1211;
-    pub const ENTITY_PARCHED_STEP: u16 = 1212;
-    pub const ENTITY_PARROT_AMBIENT: u16 = 1213;
-    pub const ENTITY_PARROT_DEATH: u16 = 1214;
-    pub const ENTITY_PARROT_EAT: u16 = 1215;
-    pub const ENTITY_PARROT_FLY: u16 = 1216;
-    pub const ENTITY_PARROT_HURT: u16 = 1217;
-    pub const ENTITY_PARROT_IMITATE_BLAZE: u16 = 1218;
-    pub const ENTITY_PARROT_IMITATE_BOGGED: u16 = 1219;
-    pub const ENTITY_PARROT_IMITATE_BREEZE: u16 = 1220;
-    pub const ENTITY_PARROT_IMITATE_CAMEL_HUSK: u16 = 1221;
-    pub const ENTITY_PARROT_IMITATE_CREAKING: u16 = 1222;
-    pub const ENTITY_PARROT_IMITATE_CREEPER: u16 = 1223;
-    pub const ENTITY_PARROT_IMITATE_DROWNED: u16 = 1224;
-    pub const ENTITY_PARROT_IMITATE_ELDER_GUARDIAN: u16 = 1225;
-    pub const ENTITY_PARROT_IMITATE_ENDER_DRAGON: u16 = 1226;
-    pub const ENTITY_PARROT_IMITATE_ENDERMITE: u16 = 1227;
-    pub const ENTITY_PARROT_IMITATE_EVOKER: u16 = 1228;
-    pub const ENTITY_PARROT_IMITATE_GHAST: u16 = 1229;
-    pub const ENTITY_PARROT_IMITATE_GUARDIAN: u16 = 1230;
-    pub const ENTITY_PARROT_IMITATE_HOGLIN: u16 = 1231;
-    pub const ENTITY_PARROT_IMITATE_HUSK: u16 = 1232;
-    pub const ENTITY_PARROT_IMITATE_ILLUSIONER: u16 = 1233;
-    pub const ENTITY_PARROT_IMITATE_MAGMA_CUBE: u16 = 1234;
-    pub const ENTITY_PARROT_IMITATE_PHANTOM: u16 = 1235;
-    pub const ENTITY_PARROT_IMITATE_PARCHED: u16 = 1236;
-    pub const ENTITY_PARROT_IMITATE_PIGLIN: u16 = 1237;
-    pub const ENTITY_PARROT_IMITATE_PIGLIN_BRUTE: u16 = 1238;
-    pub const ENTITY_PARROT_IMITATE_PILLAGER: u16 = 1239;
-    pub const ENTITY_PARROT_IMITATE_RAVAGER: u16 = 1240;
-    pub const ENTITY_PARROT_IMITATE_SHULKER: u16 = 1241;
-    pub const ENTITY_PARROT_IMITATE_SILVERFISH: u16 = 1242;
-    pub const ENTITY_PARROT_IMITATE_SKELETON: u16 = 1243;
-    pub const ENTITY_PARROT_IMITATE_SLIME: u16 = 1244;
-    pub const ENTITY_PARROT_IMITATE_SPIDER: u16 = 1245;
-    pub const ENTITY_PARROT_IMITATE_STRAY: u16 = 1246;
-    pub const ENTITY_PARROT_IMITATE_VEX: u16 = 1247;
-    pub const ENTITY_PARROT_IMITATE_VINDICATOR: u16 = 1248;
-    pub const ENTITY_PARROT_IMITATE_WARDEN: u16 = 1249;
-    pub const ENTITY_PARROT_IMITATE_WITCH: u16 = 1250;
-    pub const ENTITY_PARROT_IMITATE_WITHER: u16 = 1251;
-    pub const ENTITY_PARROT_IMITATE_WITHER_SKELETON: u16 = 1252;
-    pub const ENTITY_PARROT_IMITATE_ZOGLIN: u16 = 1253;
-    pub const ENTITY_PARROT_IMITATE_ZOMBIE: u16 = 1254;
-    pub const ENTITY_PARROT_IMITATE_ZOMBIE_HORSE: u16 = 1255;
-    pub const ENTITY_PARROT_IMITATE_ZOMBIE_NAUTILUS: u16 = 1256;
-    pub const ENTITY_PARROT_IMITATE_ZOMBIE_VILLAGER: u16 = 1257;
-    pub const ENTITY_PARROT_STEP: u16 = 1258;
-    pub const ENTITY_PHANTOM_AMBIENT: u16 = 1259;
-    pub const ENTITY_PHANTOM_BITE: u16 = 1260;
-    pub const ENTITY_PHANTOM_DEATH: u16 = 1261;
-    pub const ENTITY_PHANTOM_FLAP: u16 = 1262;
-    pub const ENTITY_PHANTOM_HURT: u16 = 1263;
-    pub const ENTITY_PHANTOM_SWOOP: u16 = 1264;
-    pub const ENTITY_PIG_SADDLE: u16 = 1265;
-    pub const ENTITY_PIG_STEP: u16 = 1266;
-    pub const ENTITY_BABY_PIG_STEP: u16 = 1267;
-    pub const ENTITY_BABY_PIG_AMBIENT: u16 = 1268;
-    pub const ENTITY_BABY_PIG_EAT: u16 = 1269;
-    pub const ENTITY_BABY_PIG_HURT: u16 = 1270;
-    pub const ENTITY_BABY_PIG_DEATH: u16 = 1271;
-    pub const ENTITY_PIG_AMBIENT: u16 = 1272;
-    pub const ENTITY_PIG_HURT: u16 = 1273;
-    pub const ENTITY_PIG_DEATH: u16 = 1274;
-    pub const ENTITY_PIG_EAT: u16 = 1275;
-    pub const ENTITY_PIG_MINI_AMBIENT: u16 = 1276;
-    pub const ENTITY_PIG_MINI_HURT: u16 = 1277;
-    pub const ENTITY_PIG_MINI_DEATH: u16 = 1278;
-    pub const ENTITY_PIG_MINI_EAT: u16 = 1279;
-    pub const ENTITY_PIG_BIG_AMBIENT: u16 = 1280;
-    pub const ENTITY_PIG_BIG_HURT: u16 = 1281;
-    pub const ENTITY_PIG_BIG_DEATH: u16 = 1282;
-    pub const ENTITY_PIG_BIG_EAT: u16 = 1283;
-    pub const ENTITY_PIGLIN_ADMIRING_ITEM: u16 = 1284;
-    pub const ENTITY_PIGLIN_AMBIENT: u16 = 1285;
-    pub const ENTITY_PIGLIN_ANGRY: u16 = 1286;
-    pub const ENTITY_PIGLIN_CELEBRATE: u16 = 1287;
-    pub const ENTITY_PIGLIN_DEATH: u16 = 1288;
-    pub const ENTITY_PIGLIN_JEALOUS: u16 = 1289;
-    pub const ENTITY_PIGLIN_HURT: u16 = 1290;
-    pub const ENTITY_PIGLIN_RETREAT: u16 = 1291;
-    pub const ENTITY_PIGLIN_STEP: u16 = 1292;
-    pub const ENTITY_PIGLIN_CONVERTED_TO_ZOMBIFIED: u16 = 1293;
-    pub const ENTITY_PIGLIN_BRUTE_AMBIENT: u16 = 1294;
-    pub const ENTITY_PIGLIN_BRUTE_ANGRY: u16 = 1295;
-    pub const ENTITY_PIGLIN_BRUTE_DEATH: u16 = 1296;
-    pub const ENTITY_PIGLIN_BRUTE_HURT: u16 = 1297;
-    pub const ENTITY_PIGLIN_BRUTE_STEP: u16 = 1298;
-    pub const ENTITY_PIGLIN_BRUTE_CONVERTED_TO_ZOMBIFIED: u16 = 1299;
-    pub const ENTITY_PILLAGER_AMBIENT: u16 = 1300;
-    pub const ENTITY_PILLAGER_CELEBRATE: u16 = 1301;
-    pub const ENTITY_PILLAGER_DEATH: u16 = 1302;
-    pub const ENTITY_PILLAGER_HURT: u16 = 1303;
-    pub const BLOCK_PISTON_CONTRACT: u16 = 1304;
-    pub const BLOCK_PISTON_EXTEND: u16 = 1305;
-    pub const ENTITY_PLAYER_ATTACK_CRIT: u16 = 1306;
-    pub const ENTITY_PLAYER_ATTACK_KNOCKBACK: u16 = 1307;
-    pub const ENTITY_PLAYER_ATTACK_NODAMAGE: u16 = 1308;
-    pub const ENTITY_PLAYER_ATTACK_STRONG: u16 = 1309;
-    pub const ENTITY_PLAYER_ATTACK_SWEEP: u16 = 1310;
-    pub const ENTITY_PLAYER_ATTACK_WEAK: u16 = 1311;
-    pub const ENTITY_PLAYER_BIG_FALL: u16 = 1312;
-    pub const ENTITY_PLAYER_BREATH: u16 = 1313;
-    pub const ENTITY_PLAYER_BURP: u16 = 1314;
-    pub const ENTITY_PLAYER_DEATH: u16 = 1315;
-    pub const ENTITY_PLAYER_HURT: u16 = 1316;
-    pub const ENTITY_PLAYER_HURT_DROWN: u16 = 1317;
-    pub const ENTITY_PLAYER_HURT_FREEZE: u16 = 1318;
-    pub const ENTITY_PLAYER_HURT_ON_FIRE: u16 = 1319;
-    pub const ENTITY_PLAYER_HURT_SWEET_BERRY_BUSH: u16 = 1320;
-    pub const ENTITY_PLAYER_LEVELUP: u16 = 1321;
-    pub const ENTITY_PLAYER_SMALL_FALL: u16 = 1322;
-    pub const ENTITY_PLAYER_SPLASH: u16 = 1323;
-    pub const ENTITY_PLAYER_SPLASH_HIGH_SPEED: u16 = 1324;
-    pub const ENTITY_PLAYER_SWIM: u16 = 1325;
-    pub const ENTITY_PLAYER_TELEPORT: u16 = 1326;
-    pub const ENTITY_POLAR_BEAR_AMBIENT: u16 = 1327;
-    pub const ENTITY_POLAR_BEAR_AMBIENT_BABY: u16 = 1328;
-    pub const ENTITY_POLAR_BEAR_DEATH: u16 = 1329;
-    pub const ENTITY_POLAR_BEAR_HURT: u16 = 1330;
-    pub const ENTITY_POLAR_BEAR_STEP: u16 = 1331;
-    pub const ENTITY_POLAR_BEAR_WARNING: u16 = 1332;
-    pub const BLOCK_POLISHED_DEEPSLATE_BREAK: u16 = 1333;
-    pub const BLOCK_POLISHED_DEEPSLATE_FALL: u16 = 1334;
-    pub const BLOCK_POLISHED_DEEPSLATE_HIT: u16 = 1335;
-    pub const BLOCK_POLISHED_DEEPSLATE_PLACE: u16 = 1336;
-    pub const BLOCK_POLISHED_DEEPSLATE_STEP: u16 = 1337;
-    pub const BLOCK_PORTAL_AMBIENT: u16 = 1338;
-    pub const BLOCK_PORTAL_TRAVEL: u16 = 1339;
-    pub const BLOCK_PORTAL_TRIGGER: u16 = 1340;
-    pub const BLOCK_POWDER_SNOW_BREAK: u16 = 1341;
-    pub const BLOCK_POWDER_SNOW_FALL: u16 = 1342;
-    pub const BLOCK_POWDER_SNOW_HIT: u16 = 1343;
-    pub const BLOCK_POWDER_SNOW_PLACE: u16 = 1344;
-    pub const BLOCK_POWDER_SNOW_STEP: u16 = 1345;
-    pub const ENTITY_PUFFER_FISH_BLOW_OUT: u16 = 1346;
-    pub const ENTITY_PUFFER_FISH_BLOW_UP: u16 = 1347;
-    pub const ENTITY_PUFFER_FISH_DEATH: u16 = 1348;
-    pub const ENTITY_PUFFER_FISH_FLOP: u16 = 1349;
-    pub const ENTITY_PUFFER_FISH_HURT: u16 = 1350;
-    pub const ENTITY_PUFFER_FISH_STING: u16 = 1351;
-    pub const BLOCK_PUMPKIN_CARVE: u16 = 1352;
-    pub const ENTITY_RABBIT_AMBIENT: u16 = 1353;
-    pub const ENTITY_RABBIT_ATTACK: u16 = 1354;
-    pub const ENTITY_RABBIT_DEATH: u16 = 1355;
-    pub const ENTITY_RABBIT_HURT: u16 = 1356;
-    pub const ENTITY_RABBIT_JUMP: u16 = 1357;
-    pub const EVENT_RAID_HORN: u16 = 1358;
-    pub const ENTITY_RAVAGER_AMBIENT: u16 = 1359;
-    pub const ENTITY_RAVAGER_ATTACK: u16 = 1360;
-    pub const ENTITY_RAVAGER_CELEBRATE: u16 = 1361;
-    pub const ENTITY_RAVAGER_DEATH: u16 = 1362;
-    pub const ENTITY_RAVAGER_HURT: u16 = 1363;
-    pub const ENTITY_RAVAGER_STEP: u16 = 1364;
-    pub const ENTITY_RAVAGER_STUNNED: u16 = 1365;
-    pub const ENTITY_RAVAGER_ROAR: u16 = 1366;
-    pub const BLOCK_NETHER_GOLD_ORE_BREAK: u16 = 1367;
-    pub const BLOCK_NETHER_GOLD_ORE_FALL: u16 = 1368;
-    pub const BLOCK_NETHER_GOLD_ORE_HIT: u16 = 1369;
-    pub const BLOCK_NETHER_GOLD_ORE_PLACE: u16 = 1370;
-    pub const BLOCK_NETHER_GOLD_ORE_STEP: u16 = 1371;
-    pub const BLOCK_NETHER_ORE_BREAK: u16 = 1372;
-    pub const BLOCK_NETHER_ORE_FALL: u16 = 1373;
-    pub const BLOCK_NETHER_ORE_HIT: u16 = 1374;
-    pub const BLOCK_NETHER_ORE_PLACE: u16 = 1375;
-    pub const BLOCK_NETHER_ORE_STEP: u16 = 1376;
-    pub const BLOCK_REDSTONE_TORCH_BURNOUT: u16 = 1377;
-    pub const BLOCK_RESIN_BREAK: u16 = 1378;
-    pub const BLOCK_RESIN_FALL: u16 = 1379;
-    pub const BLOCK_RESIN_PLACE: u16 = 1380;
-    pub const BLOCK_RESIN_STEP: u16 = 1381;
-    pub const BLOCK_RESIN_BRICKS_BREAK: u16 = 1382;
-    pub const BLOCK_RESIN_BRICKS_FALL: u16 = 1383;
-    pub const BLOCK_RESIN_BRICKS_HIT: u16 = 1384;
-    pub const BLOCK_RESIN_BRICKS_PLACE: u16 = 1385;
-    pub const BLOCK_RESIN_BRICKS_STEP: u16 = 1386;
-    pub const BLOCK_RESPAWN_ANCHOR_AMBIENT: u16 = 1387;
-    pub const BLOCK_RESPAWN_ANCHOR_CHARGE: u16 = 1388;
-    pub const BLOCK_RESPAWN_ANCHOR_DEPLETE: u16 = 1389;
-    pub const BLOCK_RESPAWN_ANCHOR_SET_SPAWN: u16 = 1390;
-    pub const BLOCK_ROOTED_DIRT_BREAK: u16 = 1391;
-    pub const BLOCK_ROOTED_DIRT_FALL: u16 = 1392;
-    pub const BLOCK_ROOTED_DIRT_HIT: u16 = 1393;
-    pub const BLOCK_ROOTED_DIRT_PLACE: u16 = 1394;
-    pub const BLOCK_ROOTED_DIRT_STEP: u16 = 1395;
-    pub const ENTITY_SALMON_AMBIENT: u16 = 1396;
-    pub const ENTITY_SALMON_DEATH: u16 = 1397;
-    pub const ENTITY_SALMON_FLOP: u16 = 1398;
-    pub const ENTITY_SALMON_HURT: u16 = 1399;
-    pub const BLOCK_SAND_BREAK: u16 = 1400;
-    pub const BLOCK_SAND_FALL: u16 = 1401;
-    pub const BLOCK_SAND_HIT: u16 = 1402;
-    pub const BLOCK_SAND_PLACE: u16 = 1403;
-    pub const BLOCK_SAND_STEP: u16 = 1404;
-    pub const BLOCK_SAND_IDLE: u16 = 1405;
-    pub const BLOCK_SCAFFOLDING_BREAK: u16 = 1406;
-    pub const BLOCK_SCAFFOLDING_FALL: u16 = 1407;
-    pub const BLOCK_SCAFFOLDING_HIT: u16 = 1408;
-    pub const BLOCK_SCAFFOLDING_PLACE: u16 = 1409;
-    pub const BLOCK_SCAFFOLDING_STEP: u16 = 1410;
-    pub const BLOCK_SCULK_SPREAD: u16 = 1411;
-    pub const BLOCK_SCULK_CHARGE: u16 = 1412;
-    pub const BLOCK_SCULK_BREAK: u16 = 1413;
-    pub const BLOCK_SCULK_FALL: u16 = 1414;
-    pub const BLOCK_SCULK_HIT: u16 = 1415;
-    pub const BLOCK_SCULK_PLACE: u16 = 1416;
-    pub const BLOCK_SCULK_STEP: u16 = 1417;
-    pub const BLOCK_SCULK_CATALYST_BLOOM: u16 = 1418;
-    pub const BLOCK_SCULK_CATALYST_BREAK: u16 = 1419;
-    pub const BLOCK_SCULK_CATALYST_FALL: u16 = 1420;
-    pub const BLOCK_SCULK_CATALYST_HIT: u16 = 1421;
-    pub const BLOCK_SCULK_CATALYST_PLACE: u16 = 1422;
-    pub const BLOCK_SCULK_CATALYST_STEP: u16 = 1423;
-    pub const BLOCK_SCULK_SENSOR_CLICKING: u16 = 1424;
-    pub const BLOCK_SCULK_SENSOR_CLICKING_STOP: u16 = 1425;
-    pub const BLOCK_SCULK_SENSOR_BREAK: u16 = 1426;
-    pub const BLOCK_SCULK_SENSOR_FALL: u16 = 1427;
-    pub const BLOCK_SCULK_SENSOR_HIT: u16 = 1428;
-    pub const BLOCK_SCULK_SENSOR_PLACE: u16 = 1429;
-    pub const BLOCK_SCULK_SENSOR_STEP: u16 = 1430;
-    pub const BLOCK_SCULK_SHRIEKER_BREAK: u16 = 1431;
-    pub const BLOCK_SCULK_SHRIEKER_FALL: u16 = 1432;
-    pub const BLOCK_SCULK_SHRIEKER_HIT: u16 = 1433;
-    pub const BLOCK_SCULK_SHRIEKER_PLACE: u16 = 1434;
-    pub const BLOCK_SCULK_SHRIEKER_SHRIEK: u16 = 1435;
-    pub const BLOCK_SCULK_SHRIEKER_STEP: u16 = 1436;
-    pub const BLOCK_SCULK_VEIN_BREAK: u16 = 1437;
-    pub const BLOCK_SCULK_VEIN_FALL: u16 = 1438;
-    pub const BLOCK_SCULK_VEIN_HIT: u16 = 1439;
-    pub const BLOCK_SCULK_VEIN_PLACE: u16 = 1440;
-    pub const BLOCK_SCULK_VEIN_STEP: u16 = 1441;
-    pub const ENTITY_SHEEP_AMBIENT: u16 = 1442;
-    pub const ENTITY_SHEEP_DEATH: u16 = 1443;
-    pub const ENTITY_SHEEP_HURT: u16 = 1444;
-    pub const ENTITY_SHEEP_SHEAR: u16 = 1445;
-    pub const ENTITY_SHEEP_STEP: u16 = 1446;
-    pub const ITEM_SHEARS_SNIP: u16 = 1447;
-    pub const BLOCK_SHELF_ACTIVATE: u16 = 1448;
-    pub const BLOCK_SHELF_BREAK: u16 = 1449;
-    pub const BLOCK_SHELF_DEACTIVATE: u16 = 1450;
-    pub const BLOCK_SHELF_FALL: u16 = 1451;
-    pub const BLOCK_SHELF_HIT: u16 = 1452;
-    pub const BLOCK_SHELF_MULTI_SWAP: u16 = 1453;
-    pub const BLOCK_SHELF_PLACE: u16 = 1454;
-    pub const BLOCK_SHELF_PLACE_ITEM: u16 = 1455;
-    pub const BLOCK_SHELF_SINGLE_SWAP: u16 = 1456;
-    pub const BLOCK_SHELF_STEP: u16 = 1457;
-    pub const BLOCK_SHELF_TAKE_ITEM: u16 = 1458;
-    pub const ITEM_SHIELD_BLOCK: u16 = 1459;
-    pub const ITEM_SHIELD_BREAK: u16 = 1460;
-    pub const BLOCK_SHROOMLIGHT_BREAK: u16 = 1461;
-    pub const BLOCK_SHROOMLIGHT_STEP: u16 = 1462;
-    pub const BLOCK_SHROOMLIGHT_PLACE: u16 = 1463;
-    pub const BLOCK_SHROOMLIGHT_HIT: u16 = 1464;
-    pub const BLOCK_SHROOMLIGHT_FALL: u16 = 1465;
-    pub const ITEM_SHOVEL_FLATTEN: u16 = 1466;
-    pub const ENTITY_SHULKER_AMBIENT: u16 = 1467;
-    pub const BLOCK_SHULKER_BOX_CLOSE: u16 = 1468;
-    pub const BLOCK_SHULKER_BOX_OPEN: u16 = 1469;
-    pub const ENTITY_SHULKER_BULLET_HIT: u16 = 1470;
-    pub const ENTITY_SHULKER_BULLET_HURT: u16 = 1471;
-    pub const ENTITY_SHULKER_CLOSE: u16 = 1472;
-    pub const ENTITY_SHULKER_DEATH: u16 = 1473;
-    pub const ENTITY_SHULKER_HURT: u16 = 1474;
-    pub const ENTITY_SHULKER_HURT_CLOSED: u16 = 1475;
-    pub const ENTITY_SHULKER_OPEN: u16 = 1476;
-    pub const ENTITY_SHULKER_SHOOT: u16 = 1477;
-    pub const ENTITY_SHULKER_TELEPORT: u16 = 1478;
-    pub const ENTITY_SILVERFISH_AMBIENT: u16 = 1479;
-    pub const ENTITY_SILVERFISH_DEATH: u16 = 1480;
-    pub const ENTITY_SILVERFISH_HURT: u16 = 1481;
-    pub const ENTITY_SILVERFISH_STEP: u16 = 1482;
-    pub const ENTITY_SKELETON_AMBIENT: u16 = 1483;
-    pub const ENTITY_SKELETON_CONVERTED_TO_STRAY: u16 = 1484;
-    pub const ENTITY_SKELETON_DEATH: u16 = 1485;
-    pub const ENTITY_SKELETON_HORSE_AMBIENT: u16 = 1486;
-    pub const ENTITY_SKELETON_HORSE_DEATH: u16 = 1487;
-    pub const ENTITY_SKELETON_HORSE_HURT: u16 = 1488;
-    pub const ENTITY_SKELETON_HORSE_SWIM: u16 = 1489;
-    pub const ENTITY_SKELETON_HORSE_AMBIENT_WATER: u16 = 1490;
-    pub const ENTITY_SKELETON_HORSE_GALLOP_WATER: u16 = 1491;
-    pub const ENTITY_SKELETON_HORSE_JUMP_WATER: u16 = 1492;
-    pub const ENTITY_SKELETON_HORSE_STEP_WATER: u16 = 1493;
-    pub const ENTITY_SKELETON_HURT: u16 = 1494;
-    pub const ENTITY_SKELETON_SHOOT: u16 = 1495;
-    pub const ENTITY_SKELETON_STEP: u16 = 1496;
-    pub const ENTITY_SLIME_ATTACK: u16 = 1497;
-    pub const ENTITY_SLIME_DEATH: u16 = 1498;
-    pub const ENTITY_SLIME_HURT: u16 = 1499;
-    pub const ENTITY_SLIME_JUMP: u16 = 1500;
-    pub const ENTITY_SLIME_SQUISH: u16 = 1501;
-    pub const BLOCK_SLIME_BLOCK_BREAK: u16 = 1502;
-    pub const BLOCK_SLIME_BLOCK_FALL: u16 = 1503;
-    pub const BLOCK_SLIME_BLOCK_HIT: u16 = 1504;
-    pub const BLOCK_SLIME_BLOCK_PLACE: u16 = 1505;
-    pub const BLOCK_SLIME_BLOCK_STEP: u16 = 1506;
-    pub const BLOCK_SMALL_AMETHYST_BUD_BREAK: u16 = 1507;
-    pub const BLOCK_SMALL_AMETHYST_BUD_PLACE: u16 = 1508;
-    pub const BLOCK_SMALL_DRIPLEAF_BREAK: u16 = 1509;
-    pub const BLOCK_SMALL_DRIPLEAF_FALL: u16 = 1510;
-    pub const BLOCK_SMALL_DRIPLEAF_HIT: u16 = 1511;
-    pub const BLOCK_SMALL_DRIPLEAF_PLACE: u16 = 1512;
-    pub const BLOCK_SMALL_DRIPLEAF_STEP: u16 = 1513;
-    pub const BLOCK_SOUL_SAND_BREAK: u16 = 1514;
-    pub const BLOCK_SOUL_SAND_STEP: u16 = 1515;
-    pub const BLOCK_SOUL_SAND_PLACE: u16 = 1516;
-    pub const BLOCK_SOUL_SAND_HIT: u16 = 1517;
-    pub const BLOCK_SOUL_SAND_FALL: u16 = 1518;
-    pub const BLOCK_SOUL_SOIL_BREAK: u16 = 1519;
-    pub const BLOCK_SOUL_SOIL_STEP: u16 = 1520;
-    pub const BLOCK_SOUL_SOIL_PLACE: u16 = 1521;
-    pub const BLOCK_SOUL_SOIL_HIT: u16 = 1522;
-    pub const BLOCK_SOUL_SOIL_FALL: u16 = 1523;
-    pub const PARTICLE_SOUL_ESCAPE: u16 = 1524;
-    pub const BLOCK_SPAWNER_BREAK: u16 = 1525;
-    pub const BLOCK_SPAWNER_FALL: u16 = 1526;
-    pub const BLOCK_SPAWNER_HIT: u16 = 1527;
-    pub const BLOCK_SPAWNER_PLACE: u16 = 1528;
-    pub const BLOCK_SPAWNER_STEP: u16 = 1529;
-    pub const ITEM_SPEAR_USE: u16 = 1530;
-    pub const ITEM_SPEAR_HIT: u16 = 1531;
-    pub const ITEM_SPEAR_ATTACK: u16 = 1532;
-    pub const ITEM_SPEAR_WOOD_USE: u16 = 1533;
-    pub const ITEM_SPEAR_WOOD_HIT: u16 = 1534;
-    pub const ITEM_SPEAR_WOOD_ATTACK: u16 = 1535;
-    pub const BLOCK_SPORE_BLOSSOM_BREAK: u16 = 1536;
-    pub const BLOCK_SPORE_BLOSSOM_FALL: u16 = 1537;
-    pub const BLOCK_SPORE_BLOSSOM_HIT: u16 = 1538;
-    pub const BLOCK_SPORE_BLOSSOM_PLACE: u16 = 1539;
-    pub const BLOCK_SPORE_BLOSSOM_STEP: u16 = 1540;
-    pub const ENTITY_STRIDER_AMBIENT: u16 = 1541;
-    pub const ENTITY_STRIDER_HAPPY: u16 = 1542;
-    pub const ENTITY_STRIDER_RETREAT: u16 = 1543;
-    pub const ENTITY_STRIDER_DEATH: u16 = 1544;
-    pub const ENTITY_STRIDER_HURT: u16 = 1545;
-    pub const ENTITY_STRIDER_STEP: u16 = 1546;
-    pub const ENTITY_STRIDER_STEP_LAVA: u16 = 1547;
-    pub const ENTITY_STRIDER_EAT: u16 = 1548;
-    pub const ENTITY_STRIDER_SADDLE: u16 = 1549;
-    pub const ENTITY_SLIME_DEATH_SMALL: u16 = 1550;
-    pub const ENTITY_SLIME_HURT_SMALL: u16 = 1551;
-    pub const ENTITY_SLIME_JUMP_SMALL: u16 = 1552;
-    pub const ENTITY_SLIME_SQUISH_SMALL: u16 = 1553;
-    pub const BLOCK_SMITHING_TABLE_USE: u16 = 1554;
-    pub const BLOCK_SMOKER_SMOKE: u16 = 1555;
-    pub const ENTITY_SNIFFER_STEP: u16 = 1556;
-    pub const ENTITY_SNIFFER_EAT: u16 = 1557;
-    pub const ENTITY_SNIFFER_IDLE: u16 = 1558;
-    pub const ENTITY_SNIFFER_HURT: u16 = 1559;
-    pub const ENTITY_SNIFFER_DEATH: u16 = 1560;
-    pub const ENTITY_SNIFFER_DROP_SEED: u16 = 1561;
-    pub const ENTITY_SNIFFER_SCENTING: u16 = 1562;
-    pub const ENTITY_SNIFFER_SNIFFING: u16 = 1563;
-    pub const ENTITY_SNIFFER_SEARCHING: u16 = 1564;
-    pub const ENTITY_SNIFFER_DIGGING: u16 = 1565;
-    pub const ENTITY_SNIFFER_DIGGING_STOP: u16 = 1566;
-    pub const ENTITY_SNIFFER_HAPPY: u16 = 1567;
-    pub const BLOCK_SNIFFER_EGG_PLOP: u16 = 1568;
-    pub const BLOCK_SNIFFER_EGG_CRACK: u16 = 1569;
-    pub const BLOCK_SNIFFER_EGG_HATCH: u16 = 1570;
-    pub const ENTITY_SNOWBALL_THROW: u16 = 1571;
-    pub const BLOCK_SNOW_BREAK: u16 = 1572;
-    pub const BLOCK_SNOW_FALL: u16 = 1573;
-    pub const ENTITY_SNOW_GOLEM_AMBIENT: u16 = 1574;
-    pub const ENTITY_SNOW_GOLEM_DEATH: u16 = 1575;
-    pub const ENTITY_SNOW_GOLEM_HURT: u16 = 1576;
-    pub const ENTITY_SNOW_GOLEM_SHOOT: u16 = 1577;
-    pub const ENTITY_SNOW_GOLEM_SHEAR: u16 = 1578;
-    pub const BLOCK_SNOW_HIT: u16 = 1579;
-    pub const BLOCK_SNOW_PLACE: u16 = 1580;
-    pub const BLOCK_SNOW_STEP: u16 = 1581;
-    pub const ENTITY_SPIDER_AMBIENT: u16 = 1582;
-    pub const ENTITY_SPIDER_DEATH: u16 = 1583;
-    pub const ENTITY_SPIDER_HURT: u16 = 1584;
-    pub const ENTITY_SPIDER_STEP: u16 = 1585;
-    pub const ENTITY_SPLASH_POTION_BREAK: u16 = 1586;
-    pub const ENTITY_SPLASH_POTION_THROW: u16 = 1587;
-    pub const BLOCK_SPONGE_BREAK: u16 = 1588;
-    pub const BLOCK_SPONGE_FALL: u16 = 1589;
-    pub const BLOCK_SPONGE_HIT: u16 = 1590;
-    pub const BLOCK_SPONGE_PLACE: u16 = 1591;
-    pub const BLOCK_SPONGE_STEP: u16 = 1592;
-    pub const BLOCK_SPONGE_ABSORB: u16 = 1593;
-    pub const ITEM_SPYGLASS_USE: u16 = 1594;
-    pub const ITEM_SPYGLASS_STOP_USING: u16 = 1595;
-    pub const ENTITY_SQUID_AMBIENT: u16 = 1596;
-    pub const ENTITY_SQUID_DEATH: u16 = 1597;
-    pub const ENTITY_SQUID_HURT: u16 = 1598;
-    pub const ENTITY_SQUID_SQUIRT: u16 = 1599;
-    pub const BLOCK_STONE_BREAK: u16 = 1600;
-    pub const BLOCK_STONE_BUTTON_CLICK_OFF: u16 = 1601;
-    pub const BLOCK_STONE_BUTTON_CLICK_ON: u16 = 1602;
-    pub const BLOCK_STONE_FALL: u16 = 1603;
-    pub const BLOCK_STONE_HIT: u16 = 1604;
-    pub const BLOCK_STONE_PLACE: u16 = 1605;
-    pub const BLOCK_STONE_PRESSURE_PLATE_CLICK_OFF: u16 = 1606;
-    pub const BLOCK_STONE_PRESSURE_PLATE_CLICK_ON: u16 = 1607;
-    pub const BLOCK_STONE_STEP: u16 = 1608;
-    pub const ENTITY_STRAY_AMBIENT: u16 = 1609;
-    pub const ENTITY_STRAY_DEATH: u16 = 1610;
-    pub const ENTITY_STRAY_HURT: u16 = 1611;
-    pub const ENTITY_STRAY_STEP: u16 = 1612;
-    pub const BLOCK_SULFUR_SPIKE_BREAK: u16 = 1613;
-    pub const BLOCK_SULFUR_SPIKE_STEP: u16 = 1614;
-    pub const BLOCK_SULFUR_SPIKE_PLACE: u16 = 1615;
-    pub const BLOCK_SULFUR_SPIKE_HIT: u16 = 1616;
-    pub const BLOCK_SULFUR_SPIKE_FALL: u16 = 1617;
-    pub const BLOCK_SULFUR_SPIKE_LAND: u16 = 1618;
-    pub const BLOCK_SWEET_BERRY_BUSH_BREAK: u16 = 1619;
-    pub const BLOCK_SWEET_BERRY_BUSH_PLACE: u16 = 1620;
-    pub const BLOCK_SWEET_BERRY_BUSH_PICK_BERRIES: u16 = 1621;
-    pub const ENTITY_TADPOLE_DEATH: u16 = 1622;
-    pub const ENTITY_TADPOLE_FLOP: u16 = 1623;
-    pub const ENTITY_TADPOLE_GROW_UP: u16 = 1624;
-    pub const ENTITY_TADPOLE_HURT: u16 = 1625;
-    pub const ENCHANT_THORNS_HIT: u16 = 1626;
-    pub const ENTITY_TNT_PRIMED: u16 = 1627;
-    pub const ITEM_TOTEM_USE: u16 = 1628;
-    pub const ITEM_TRIDENT_HIT: u16 = 1629;
-    pub const ITEM_TRIDENT_HIT_GROUND: u16 = 1630;
-    pub const ITEM_TRIDENT_RETURN: u16 = 1631;
-    pub const ITEM_TRIDENT_RIPTIDE_1: u16 = 1632;
-    pub const ITEM_TRIDENT_RIPTIDE_2: u16 = 1633;
-    pub const ITEM_TRIDENT_RIPTIDE_3: u16 = 1634;
-    pub const ITEM_TRIDENT_THROW: u16 = 1635;
-    pub const ITEM_TRIDENT_THUNDER: u16 = 1636;
-    pub const BLOCK_TRIPWIRE_ATTACH: u16 = 1637;
-    pub const BLOCK_TRIPWIRE_CLICK_OFF: u16 = 1638;
-    pub const BLOCK_TRIPWIRE_CLICK_ON: u16 = 1639;
-    pub const BLOCK_TRIPWIRE_DETACH: u16 = 1640;
-    pub const ENTITY_TROPICAL_FISH_AMBIENT: u16 = 1641;
-    pub const ENTITY_TROPICAL_FISH_DEATH: u16 = 1642;
-    pub const ENTITY_TROPICAL_FISH_FLOP: u16 = 1643;
-    pub const ENTITY_TROPICAL_FISH_HURT: u16 = 1644;
-    pub const BLOCK_TUFF_BREAK: u16 = 1645;
-    pub const BLOCK_TUFF_STEP: u16 = 1646;
-    pub const BLOCK_TUFF_PLACE: u16 = 1647;
-    pub const BLOCK_TUFF_HIT: u16 = 1648;
-    pub const BLOCK_TUFF_FALL: u16 = 1649;
-    pub const BLOCK_TUFF_BRICKS_BREAK: u16 = 1650;
-    pub const BLOCK_TUFF_BRICKS_FALL: u16 = 1651;
-    pub const BLOCK_TUFF_BRICKS_HIT: u16 = 1652;
-    pub const BLOCK_TUFF_BRICKS_PLACE: u16 = 1653;
-    pub const BLOCK_TUFF_BRICKS_STEP: u16 = 1654;
-    pub const BLOCK_POLISHED_TUFF_BREAK: u16 = 1655;
-    pub const BLOCK_POLISHED_TUFF_FALL: u16 = 1656;
-    pub const BLOCK_POLISHED_TUFF_HIT: u16 = 1657;
-    pub const BLOCK_POLISHED_TUFF_PLACE: u16 = 1658;
-    pub const BLOCK_POLISHED_TUFF_STEP: u16 = 1659;
-    pub const ENTITY_TURTLE_AMBIENT_LAND: u16 = 1660;
-    pub const ENTITY_TURTLE_DEATH: u16 = 1661;
-    pub const ENTITY_TURTLE_DEATH_BABY: u16 = 1662;
-    pub const ENTITY_TURTLE_EGG_BREAK: u16 = 1663;
-    pub const ENTITY_TURTLE_EGG_CRACK: u16 = 1664;
-    pub const ENTITY_TURTLE_EGG_HATCH: u16 = 1665;
-    pub const ENTITY_TURTLE_HURT: u16 = 1666;
-    pub const ENTITY_TURTLE_HURT_BABY: u16 = 1667;
-    pub const ENTITY_TURTLE_LAY_EGG: u16 = 1668;
-    pub const ENTITY_TURTLE_SHAMBLE: u16 = 1669;
-    pub const ENTITY_TURTLE_SHAMBLE_BABY: u16 = 1670;
-    pub const ENTITY_TURTLE_SWIM: u16 = 1671;
-    pub const UI_BUTTON_CLICK: u16 = 1672;
-    pub const UI_LOOM_SELECT_PATTERN: u16 = 1673;
-    pub const UI_LOOM_TAKE_RESULT: u16 = 1674;
-    pub const UI_CARTOGRAPHY_TABLE_TAKE_RESULT: u16 = 1675;
-    pub const UI_STONECUTTER_TAKE_RESULT: u16 = 1676;
-    pub const UI_STONECUTTER_SELECT_RECIPE: u16 = 1677;
-    pub const UI_TOAST_CHALLENGE_COMPLETE: u16 = 1678;
-    pub const UI_TOAST_IN: u16 = 1679;
-    pub const UI_TOAST_OUT: u16 = 1680;
-    pub const BLOCK_VAULT_ACTIVATE: u16 = 1681;
-    pub const BLOCK_VAULT_AMBIENT: u16 = 1682;
-    pub const BLOCK_VAULT_BREAK: u16 = 1683;
-    pub const BLOCK_VAULT_CLOSE_SHUTTER: u16 = 1684;
-    pub const BLOCK_VAULT_DEACTIVATE: u16 = 1685;
-    pub const BLOCK_VAULT_EJECT_ITEM: u16 = 1686;
-    pub const BLOCK_VAULT_REJECT_REWARDED_PLAYER: u16 = 1687;
-    pub const BLOCK_VAULT_FALL: u16 = 1688;
-    pub const BLOCK_VAULT_HIT: u16 = 1689;
-    pub const BLOCK_VAULT_INSERT_ITEM: u16 = 1690;
-    pub const BLOCK_VAULT_INSERT_ITEM_FAIL: u16 = 1691;
-    pub const BLOCK_VAULT_OPEN_SHUTTER: u16 = 1692;
-    pub const BLOCK_VAULT_PLACE: u16 = 1693;
-    pub const BLOCK_VAULT_STEP: u16 = 1694;
-    pub const ENTITY_VEX_AMBIENT: u16 = 1695;
-    pub const ENTITY_VEX_CHARGE: u16 = 1696;
-    pub const ENTITY_VEX_DEATH: u16 = 1697;
-    pub const ENTITY_VEX_HURT: u16 = 1698;
-    pub const ENTITY_VILLAGER_AMBIENT: u16 = 1699;
-    pub const ENTITY_VILLAGER_CELEBRATE: u16 = 1700;
-    pub const ENTITY_VILLAGER_DEATH: u16 = 1701;
-    pub const ENTITY_VILLAGER_HURT: u16 = 1702;
-    pub const ENTITY_VILLAGER_NO: u16 = 1703;
-    pub const ENTITY_VILLAGER_TRADE: u16 = 1704;
-    pub const ENTITY_VILLAGER_YES: u16 = 1705;
-    pub const ENTITY_VILLAGER_WORK_ARMORER: u16 = 1706;
-    pub const ENTITY_VILLAGER_WORK_BUTCHER: u16 = 1707;
-    pub const ENTITY_VILLAGER_WORK_CARTOGRAPHER: u16 = 1708;
-    pub const ENTITY_VILLAGER_WORK_CLERIC: u16 = 1709;
-    pub const ENTITY_VILLAGER_WORK_FARMER: u16 = 1710;
-    pub const ENTITY_VILLAGER_WORK_FISHERMAN: u16 = 1711;
-    pub const ENTITY_VILLAGER_WORK_FLETCHER: u16 = 1712;
-    pub const ENTITY_VILLAGER_WORK_LEATHERWORKER: u16 = 1713;
-    pub const ENTITY_VILLAGER_WORK_LIBRARIAN: u16 = 1714;
-    pub const ENTITY_VILLAGER_WORK_MASON: u16 = 1715;
-    pub const ENTITY_VILLAGER_WORK_SHEPHERD: u16 = 1716;
-    pub const ENTITY_VILLAGER_WORK_TOOLSMITH: u16 = 1717;
-    pub const ENTITY_VILLAGER_WORK_WEAPONSMITH: u16 = 1718;
-    pub const ENTITY_VINDICATOR_AMBIENT: u16 = 1719;
-    pub const ENTITY_VINDICATOR_CELEBRATE: u16 = 1720;
-    pub const ENTITY_VINDICATOR_DEATH: u16 = 1721;
-    pub const ENTITY_VINDICATOR_HURT: u16 = 1722;
-    pub const BLOCK_VINE_BREAK: u16 = 1723;
-    pub const BLOCK_VINE_FALL: u16 = 1724;
-    pub const BLOCK_VINE_HIT: u16 = 1725;
-    pub const BLOCK_VINE_PLACE: u16 = 1726;
-    pub const BLOCK_VINE_STEP: u16 = 1727;
-    pub const BLOCK_LILY_PAD_PLACE: u16 = 1728;
-    pub const ENTITY_WANDERING_TRADER_AMBIENT: u16 = 1729;
-    pub const ENTITY_WANDERING_TRADER_DEATH: u16 = 1730;
-    pub const ENTITY_WANDERING_TRADER_DISAPPEARED: u16 = 1731;
-    pub const ENTITY_WANDERING_TRADER_DRINK_MILK: u16 = 1732;
-    pub const ENTITY_WANDERING_TRADER_DRINK_POTION: u16 = 1733;
-    pub const ENTITY_WANDERING_TRADER_HURT: u16 = 1734;
-    pub const ENTITY_WANDERING_TRADER_NO: u16 = 1735;
-    pub const ENTITY_WANDERING_TRADER_REAPPEARED: u16 = 1736;
-    pub const ENTITY_WANDERING_TRADER_TRADE: u16 = 1737;
-    pub const ENTITY_WANDERING_TRADER_YES: u16 = 1738;
-    pub const ENTITY_WARDEN_AGITATED: u16 = 1739;
-    pub const ENTITY_WARDEN_AMBIENT: u16 = 1740;
-    pub const ENTITY_WARDEN_ANGRY: u16 = 1741;
-    pub const ENTITY_WARDEN_ATTACK_IMPACT: u16 = 1742;
-    pub const ENTITY_WARDEN_DEATH: u16 = 1743;
-    pub const ENTITY_WARDEN_DIG: u16 = 1744;
-    pub const ENTITY_WARDEN_EMERGE: u16 = 1745;
-    pub const ENTITY_WARDEN_HEARTBEAT: u16 = 1746;
-    pub const ENTITY_WARDEN_HURT: u16 = 1747;
-    pub const ENTITY_WARDEN_LISTENING: u16 = 1748;
-    pub const ENTITY_WARDEN_LISTENING_ANGRY: u16 = 1749;
-    pub const ENTITY_WARDEN_NEARBY_CLOSE: u16 = 1750;
-    pub const ENTITY_WARDEN_NEARBY_CLOSER: u16 = 1751;
-    pub const ENTITY_WARDEN_NEARBY_CLOSEST: u16 = 1752;
-    pub const ENTITY_WARDEN_ROAR: u16 = 1753;
-    pub const ENTITY_WARDEN_SNIFF: u16 = 1754;
-    pub const ENTITY_WARDEN_SONIC_BOOM: u16 = 1755;
-    pub const ENTITY_WARDEN_SONIC_CHARGE: u16 = 1756;
-    pub const ENTITY_WARDEN_STEP: u16 = 1757;
-    pub const ENTITY_WARDEN_TENDRIL_CLICKS: u16 = 1758;
-    pub const BLOCK_HANGING_SIGN_WAXED_INTERACT_FAIL: u16 = 1759;
-    pub const BLOCK_SIGN_WAXED_INTERACT_FAIL: u16 = 1760;
-    pub const BLOCK_WATER_AMBIENT: u16 = 1761;
-    pub const WEATHER_END_FLASH: u16 = 1762;
-    pub const WEATHER_RAIN: u16 = 1763;
-    pub const WEATHER_RAIN_ABOVE: u16 = 1764;
-    pub const BLOCK_WET_GRASS_BREAK: u16 = 1765;
-    pub const BLOCK_WET_GRASS_FALL: u16 = 1766;
-    pub const BLOCK_WET_GRASS_HIT: u16 = 1767;
-    pub const BLOCK_WET_GRASS_PLACE: u16 = 1768;
-    pub const BLOCK_WET_GRASS_STEP: u16 = 1769;
-    pub const BLOCK_WET_SPONGE_BREAK: u16 = 1770;
-    pub const BLOCK_WET_SPONGE_DRIES: u16 = 1771;
-    pub const BLOCK_WET_SPONGE_FALL: u16 = 1772;
-    pub const BLOCK_WET_SPONGE_HIT: u16 = 1773;
-    pub const BLOCK_WET_SPONGE_PLACE: u16 = 1774;
-    pub const BLOCK_WET_SPONGE_STEP: u16 = 1775;
-    pub const ENTITY_WIND_CHARGE_WIND_BURST: u16 = 1776;
-    pub const ENTITY_WIND_CHARGE_THROW: u16 = 1777;
-    pub const ENTITY_WITCH_AMBIENT: u16 = 1778;
-    pub const ENTITY_WITCH_CELEBRATE: u16 = 1779;
-    pub const ENTITY_WITCH_DEATH: u16 = 1780;
-    pub const ENTITY_WITCH_DRINK: u16 = 1781;
-    pub const ENTITY_WITCH_HURT: u16 = 1782;
-    pub const ENTITY_WITCH_THROW: u16 = 1783;
-    pub const ENTITY_WITHER_AMBIENT: u16 = 1784;
-    pub const ENTITY_WITHER_BREAK_BLOCK: u16 = 1785;
-    pub const ENTITY_WITHER_DEATH: u16 = 1786;
-    pub const ENTITY_WITHER_HURT: u16 = 1787;
-    pub const ENTITY_WITHER_SHOOT: u16 = 1788;
-    pub const ENTITY_WITHER_SKELETON_AMBIENT: u16 = 1789;
-    pub const ENTITY_WITHER_SKELETON_DEATH: u16 = 1790;
-    pub const ENTITY_WITHER_SKELETON_HURT: u16 = 1791;
-    pub const ENTITY_WITHER_SKELETON_STEP: u16 = 1792;
-    pub const ENTITY_WITHER_SPAWN: u16 = 1793;
-    pub const ITEM_WOLF_ARMOR_BREAK: u16 = 1794;
-    pub const ENTITY_BABY_WOLF_AMBIENT: u16 = 1795;
-    pub const ITEM_WOLF_ARMOR_CRACK: u16 = 1796;
-    pub const ITEM_WOLF_ARMOR_DAMAGE: u16 = 1797;
-    pub const ITEM_WOLF_ARMOR_REPAIR: u16 = 1798;
-    pub const ENTITY_BABY_WOLF_DEATH: u16 = 1799;
-    pub const ENTITY_BABY_WOLF_GROWL: u16 = 1800;
-    pub const ENTITY_BABY_WOLF_HURT: u16 = 1801;
-    pub const ENTITY_BABY_WOLF_PANT: u16 = 1802;
-    pub const ENTITY_WOLF_SHAKE: u16 = 1803;
-    pub const ENTITY_WOLF_STEP: u16 = 1804;
-    pub const ENTITY_BABY_WOLF_STEP: u16 = 1805;
-    pub const ENTITY_BABY_WOLF_WHINE: u16 = 1806;
-    pub const ENTITY_WOLF_AMBIENT: u16 = 1807;
-    pub const ENTITY_WOLF_DEATH: u16 = 1808;
-    pub const ENTITY_WOLF_GROWL: u16 = 1809;
-    pub const ENTITY_WOLF_HURT: u16 = 1810;
-    pub const ENTITY_WOLF_PANT: u16 = 1811;
-    pub const ENTITY_WOLF_WHINE: u16 = 1812;
-    pub const ENTITY_WOLF_PUGLIN_AMBIENT: u16 = 1813;
-    pub const ENTITY_WOLF_PUGLIN_DEATH: u16 = 1814;
-    pub const ENTITY_WOLF_PUGLIN_GROWL: u16 = 1815;
-    pub const ENTITY_WOLF_PUGLIN_HURT: u16 = 1816;
-    pub const ENTITY_WOLF_PUGLIN_PANT: u16 = 1817;
-    pub const ENTITY_WOLF_PUGLIN_WHINE: u16 = 1818;
-    pub const ENTITY_WOLF_SAD_AMBIENT: u16 = 1819;
-    pub const ENTITY_WOLF_SAD_DEATH: u16 = 1820;
-    pub const ENTITY_WOLF_SAD_GROWL: u16 = 1821;
-    pub const ENTITY_WOLF_SAD_HURT: u16 = 1822;
-    pub const ENTITY_WOLF_SAD_PANT: u16 = 1823;
-    pub const ENTITY_WOLF_SAD_WHINE: u16 = 1824;
-    pub const ENTITY_WOLF_ANGRY_AMBIENT: u16 = 1825;
-    pub const ENTITY_WOLF_ANGRY_DEATH: u16 = 1826;
-    pub const ENTITY_WOLF_ANGRY_GROWL: u16 = 1827;
-    pub const ENTITY_WOLF_ANGRY_HURT: u16 = 1828;
-    pub const ENTITY_WOLF_ANGRY_PANT: u16 = 1829;
-    pub const ENTITY_WOLF_ANGRY_WHINE: u16 = 1830;
-    pub const ENTITY_WOLF_GRUMPY_AMBIENT: u16 = 1831;
-    pub const ENTITY_WOLF_GRUMPY_DEATH: u16 = 1832;
-    pub const ENTITY_WOLF_GRUMPY_GROWL: u16 = 1833;
-    pub const ENTITY_WOLF_GRUMPY_HURT: u16 = 1834;
-    pub const ENTITY_WOLF_GRUMPY_PANT: u16 = 1835;
-    pub const ENTITY_WOLF_GRUMPY_WHINE: u16 = 1836;
-    pub const ENTITY_WOLF_BIG_AMBIENT: u16 = 1837;
-    pub const ENTITY_WOLF_BIG_DEATH: u16 = 1838;
-    pub const ENTITY_WOLF_BIG_GROWL: u16 = 1839;
-    pub const ENTITY_WOLF_BIG_HURT: u16 = 1840;
-    pub const ENTITY_WOLF_BIG_PANT: u16 = 1841;
-    pub const ENTITY_WOLF_BIG_WHINE: u16 = 1842;
-    pub const ENTITY_WOLF_CUTE_AMBIENT: u16 = 1843;
-    pub const ENTITY_WOLF_CUTE_DEATH: u16 = 1844;
-    pub const ENTITY_WOLF_CUTE_GROWL: u16 = 1845;
-    pub const ENTITY_WOLF_CUTE_HURT: u16 = 1846;
-    pub const ENTITY_WOLF_CUTE_PANT: u16 = 1847;
-    pub const ENTITY_WOLF_CUTE_WHINE: u16 = 1848;
-    pub const BLOCK_WOODEN_DOOR_CLOSE: u16 = 1849;
-    pub const BLOCK_WOODEN_DOOR_OPEN: u16 = 1850;
-    pub const BLOCK_WOODEN_TRAPDOOR_CLOSE: u16 = 1851;
-    pub const BLOCK_WOODEN_TRAPDOOR_OPEN: u16 = 1852;
-    pub const BLOCK_WOODEN_BUTTON_CLICK_OFF: u16 = 1853;
-    pub const BLOCK_WOODEN_BUTTON_CLICK_ON: u16 = 1854;
-    pub const BLOCK_WOODEN_PRESSURE_PLATE_CLICK_OFF: u16 = 1855;
-    pub const BLOCK_WOODEN_PRESSURE_PLATE_CLICK_ON: u16 = 1856;
-    pub const BLOCK_WOOD_BREAK: u16 = 1857;
-    pub const BLOCK_WOOD_FALL: u16 = 1858;
-    pub const BLOCK_WOOD_HIT: u16 = 1859;
-    pub const BLOCK_WOOD_PLACE: u16 = 1860;
-    pub const BLOCK_WOOD_STEP: u16 = 1861;
-    pub const BLOCK_WOOL_BREAK: u16 = 1862;
-    pub const BLOCK_WOOL_FALL: u16 = 1863;
-    pub const BLOCK_WOOL_HIT: u16 = 1864;
-    pub const BLOCK_WOOL_PLACE: u16 = 1865;
-    pub const BLOCK_WOOL_STEP: u16 = 1866;
-    pub const ENTITY_ZOGLIN_AMBIENT: u16 = 1867;
-    pub const ENTITY_ZOGLIN_ANGRY: u16 = 1868;
-    pub const ENTITY_ZOGLIN_ATTACK: u16 = 1869;
-    pub const ENTITY_ZOGLIN_DEATH: u16 = 1870;
-    pub const ENTITY_ZOGLIN_HURT: u16 = 1871;
-    pub const ENTITY_ZOGLIN_STEP: u16 = 1872;
-    pub const ENTITY_ZOMBIE_AMBIENT: u16 = 1873;
-    pub const ENTITY_ZOMBIE_ATTACK_WOODEN_DOOR: u16 = 1874;
-    pub const ENTITY_ZOMBIE_ATTACK_IRON_DOOR: u16 = 1875;
-    pub const ENTITY_ZOMBIE_BREAK_WOODEN_DOOR: u16 = 1876;
-    pub const ENTITY_ZOMBIE_CONVERTED_TO_DROWNED: u16 = 1877;
-    pub const ENTITY_ZOMBIE_DEATH: u16 = 1878;
-    pub const ENTITY_ZOMBIE_DESTROY_EGG: u16 = 1879;
-    pub const ENTITY_ZOMBIE_HORSE_AMBIENT: u16 = 1880;
-    pub const ENTITY_ZOMBIE_HORSE_ANGRY: u16 = 1881;
-    pub const ENTITY_ZOMBIE_HORSE_DEATH: u16 = 1882;
-    pub const ENTITY_ZOMBIE_HORSE_EAT: u16 = 1883;
-    pub const ENTITY_ZOMBIE_HORSE_HURT: u16 = 1884;
-    pub const ENTITY_ZOMBIE_HURT: u16 = 1885;
-    pub const ENTITY_ZOMBIE_INFECT: u16 = 1886;
-    pub const ENTITY_ZOMBIE_NAUTILUS_AMBIENT: u16 = 1887;
-    pub const ENTITY_ZOMBIE_NAUTILUS_AMBIENT_LAND: u16 = 1888;
-    pub const ENTITY_ZOMBIE_NAUTILUS_DASH: u16 = 1889;
-    pub const ENTITY_ZOMBIE_NAUTILUS_DASH_LAND: u16 = 1890;
-    pub const ENTITY_ZOMBIE_NAUTILUS_DASH_READY: u16 = 1891;
-    pub const ENTITY_ZOMBIE_NAUTILUS_DASH_READY_LAND: u16 = 1892;
-    pub const ENTITY_ZOMBIE_NAUTILUS_DEATH: u16 = 1893;
-    pub const ENTITY_ZOMBIE_NAUTILUS_DEATH_LAND: u16 = 1894;
-    pub const ENTITY_ZOMBIE_NAUTILUS_EAT: u16 = 1895;
-    pub const ENTITY_ZOMBIE_NAUTILUS_HURT: u16 = 1896;
-    pub const ENTITY_ZOMBIE_NAUTILUS_HURT_LAND: u16 = 1897;
-    pub const ENTITY_ZOMBIE_NAUTILUS_SWIM: u16 = 1898;
-    pub const ENTITY_ZOMBIFIED_PIGLIN_AMBIENT: u16 = 1899;
-    pub const ENTITY_ZOMBIFIED_PIGLIN_ANGRY: u16 = 1900;
-    pub const ENTITY_ZOMBIFIED_PIGLIN_DEATH: u16 = 1901;
-    pub const ENTITY_ZOMBIFIED_PIGLIN_HURT: u16 = 1902;
-    pub const ENTITY_ZOMBIE_STEP: u16 = 1903;
-    pub const ENTITY_ZOMBIE_VILLAGER_AMBIENT: u16 = 1904;
-    pub const ENTITY_ZOMBIE_VILLAGER_CONVERTED: u16 = 1905;
-    pub const ENTITY_ZOMBIE_VILLAGER_CURE: u16 = 1906;
-    pub const ENTITY_ZOMBIE_VILLAGER_DEATH: u16 = 1907;
-    pub const ENTITY_ZOMBIE_VILLAGER_HURT: u16 = 1908;
-    pub const ENTITY_ZOMBIE_VILLAGER_STEP: u16 = 1909;
-    pub const EVENT_MOB_EFFECT_BAD_OMEN: u16 = 1910;
-    pub const EVENT_MOB_EFFECT_TRIAL_OMEN: u16 = 1911;
-    pub const EVENT_MOB_EFFECT_RAID_OMEN: u16 = 1912;
-    pub const ITEM_SADDLE_UNEQUIP: u16 = 1913;
-    pub const ITEM_NAUTILUS_SADDLE_UNDERWATER_EQUIP: u16 = 1914;
-    pub const ITEM_NAUTILUS_SADDLE_EQUIP: u16 = 1915;
-    pub const BLOCK_SULFUR_BREAK: u16 = 1916;
-    pub const BLOCK_SULFUR_STEP: u16 = 1917;
-    pub const BLOCK_SULFUR_PLACE: u16 = 1918;
-    pub const BLOCK_SULFUR_HIT: u16 = 1919;
-    pub const BLOCK_SULFUR_FALL: u16 = 1920;
-    pub const BLOCK_POTENT_SULFUR_BREAK: u16 = 1921;
-    pub const BLOCK_POTENT_SULFUR_STEP: u16 = 1922;
-    pub const BLOCK_POTENT_SULFUR_PLACE: u16 = 1923;
-    pub const BLOCK_POTENT_SULFUR_HIT: u16 = 1924;
-    pub const BLOCK_POTENT_SULFUR_FALL: u16 = 1925;
-    pub const BLOCK_POTENT_SULFUR_GEYSER_ERUPTION: u16 = 1926;
-    pub const BLOCK_POTENT_SULFUR_GEYSER_ERUPTION_ACTIVE: u16 = 1927;
-    pub const BLOCK_POTENT_SULFUR_GEYSER_CONTINUOUS_ERUPTION: u16 = 1928;
-    pub const BLOCK_POTENT_SULFUR_GEYSER_CONTINUOUS_ERUPTION_ACTIVE: u16 = 1929;
-    pub const BLOCK_CINNABAR_BREAK: u16 = 1930;
-    pub const BLOCK_CINNABAR_STEP: u16 = 1931;
-    pub const BLOCK_CINNABAR_PLACE: u16 = 1932;
-    pub const BLOCK_CINNABAR_HIT: u16 = 1933;
-    pub const BLOCK_CINNABAR_FALL: u16 = 1934;
-    pub const ENTITY_SULFUR_CUBE_ABSORB: u16 = 1935;
-    pub const ENTITY_SULFUR_CUBE_BOUNCE: u16 = 1936;
-    pub const ENTITY_SULFUR_CUBE_DEATH: u16 = 1937;
-    pub const ENTITY_SULFUR_CUBE_EJECT: u16 = 1938;
-    pub const ENTITY_SULFUR_CUBE_HURT: u16 = 1939;
-    pub const ENTITY_SULFUR_CUBE_JUMP: u16 = 1940;
-    pub const ENTITY_SULFUR_CUBE_REGULAR_HIT: u16 = 1941;
-    pub const ENTITY_SULFUR_CUBE_REGULAR_PUSH: u16 = 1942;
-    pub const ENTITY_SULFUR_CUBE_BOUNCY_HIT: u16 = 1943;
-    pub const ENTITY_SULFUR_CUBE_BOUNCY_PUSH: u16 = 1944;
-    pub const ENTITY_SULFUR_CUBE_SLOW_BOUNCY_HIT: u16 = 1945;
-    pub const ENTITY_SULFUR_CUBE_SLOW_BOUNCY_PUSH: u16 = 1946;
-    pub const ENTITY_SULFUR_CUBE_SLOW_FLAT_HIT: u16 = 1947;
-    pub const ENTITY_SULFUR_CUBE_SLOW_FLAT_PUSH: u16 = 1948;
-    pub const ENTITY_SULFUR_CUBE_FAST_FLAT_HIT: u16 = 1949;
-    pub const ENTITY_SULFUR_CUBE_FAST_FLAT_PUSH: u16 = 1950;
-    pub const ENTITY_SULFUR_CUBE_LIGHT_HIT: u16 = 1951;
-    pub const ENTITY_SULFUR_CUBE_LIGHT_PUSH: u16 = 1952;
-    pub const ENTITY_SULFUR_CUBE_FAST_SLIDING_HIT: u16 = 1953;
-    pub const ENTITY_SULFUR_CUBE_FAST_SLIDING_PUSH: u16 = 1954;
-    pub const ENTITY_SULFUR_CUBE_SLOW_SLIDING_HIT: u16 = 1955;
-    pub const ENTITY_SULFUR_CUBE_SLOW_SLIDING_PUSH: u16 = 1956;
-    pub const ENTITY_SULFUR_CUBE_STICKY_HIT: u16 = 1957;
-    pub const ENTITY_SULFUR_CUBE_STICKY_PUSH: u16 = 1958;
-    pub const ENTITY_SULFUR_CUBE_HIGH_RESISTANCE_HIT: u16 = 1959;
-    pub const ENTITY_SULFUR_CUBE_HIGH_RESISTANCE_PUSH: u16 = 1960;
-    pub const ENTITY_SULFUR_CUBE_EXPLOSIVE_HIT: u16 = 1961;
-    pub const ENTITY_SULFUR_CUBE_EXPLOSIVE_PUSH: u16 = 1962;
-    pub const ENTITY_SULFUR_CUBE_HOT_HIT: u16 = 1963;
-    pub const ENTITY_SULFUR_CUBE_HOT_PUSH: u16 = 1964;
-    pub const ENTITY_SULFUR_CUBE_SQUISH: u16 = 1965;
-    pub const BLOCK_POTENT_SULFUR_NOXIOUS_GAS: u16 = 1966;
-    pub const ENTITY_SMALL_SULFUR_CUBE_DEATH: u16 = 1967;
-    pub const ENTITY_SMALL_SULFUR_CUBE_HURT: u16 = 1968;
-    pub const ENTITY_SMALL_SULFUR_CUBE_JUMP: u16 = 1969;
-    pub const ENTITY_SMALL_SULFUR_CUBE_SQUISH: u16 = 1970;
-    pub const ENTITY_SMALL_SULFUR_CUBE_EAT: u16 = 1971;
-    pub const BLOCK_SHELF_MUSHROOM_BREAK: u16 = 1972;
-    pub const BLOCK_SHELF_MUSHROOM_FALL: u16 = 1973;
-    pub const BLOCK_SHELF_MUSHROOM_PLACE: u16 = 1974;
-    pub const BLOCK_SHELF_MUSHROOM_STEP: u16 = 1975;
-    pub const BLOCK_SHELF_MUSHROOM_BOUNCE: u16 = 1976;
-    pub const BLOCK_POPLAR_LEAVES_BREAK: u16 = 1977;
-    pub const BLOCK_POPLAR_LEAVES_HIT: u16 = 1978;
-    pub const BLOCK_POPLAR_LEAVES_FALL: u16 = 1979;
-    pub const BLOCK_POPLAR_LEAVES_PLACE: u16 = 1980;
-    pub const BLOCK_POPLAR_LEAVES_STEP: u16 = 1981;
-    pub const BLOCK_POPLAR_LEAVES_AMBIENT: u16 = 1982;
-    pub const BLOCK_STRAW_BED_BREAK: u16 = 1983;
-    pub const BLOCK_STRAW_BED_BREAK_LEAVE: u16 = 1984;
-    pub const BLOCK_STRAW_BED_STEP: u16 = 1985;
-    pub const BLOCK_STRAW_BED_PLACE: u16 = 1986;
-    pub const BLOCK_STRAW_BED_HIT: u16 = 1987;
-    pub const BLOCK_STRAW_BED_FALL: u16 = 1988;
-    pub const BLOCK_RED_SHRUB_BREAK: u16 = 1989;
-    pub const BLOCK_RED_SHRUB_PLACE: u16 = 1990;
+    pub const BLOCK_AMETHYST_BLOCK_CHIME: u16 = 29;
+    pub const BLOCK_AMETHYST_BLOCK_RESONATE: u16 = 30;
+    pub const BLOCK_ANVIL_DESTROY: u16 = 31;
+    pub const BLOCK_ANVIL_LAND: u16 = 32;
+    pub const BLOCK_ANVIL_USE: u16 = 33;
+    pub const ENTITY_ARMADILLO_EAT: u16 = 34;
+    pub const ENTITY_ARMADILLO_HURT: u16 = 35;
+    pub const ENTITY_ARMADILLO_HURT_REDUCED: u16 = 36;
+    pub const ENTITY_ARMADILLO_AMBIENT: u16 = 37;
+    pub const ENTITY_ARMADILLO_STEP: u16 = 38;
+    pub const ENTITY_ARMADILLO_DEATH: u16 = 39;
+    pub const ENTITY_ARMADILLO_ROLL: u16 = 40;
+    pub const ENTITY_ARMADILLO_LAND: u16 = 41;
+    pub const ENTITY_ARMADILLO_SCUTE_DROP: u16 = 42;
+    pub const ENTITY_ARMADILLO_UNROLL_FINISH: u16 = 43;
+    pub const ENTITY_ARMADILLO_PEEK: u16 = 44;
+    pub const ENTITY_ARMADILLO_UNROLL_START: u16 = 45;
+    pub const ENTITY_ARMADILLO_BRUSH: u16 = 46;
+    pub const ITEM_ARMOR_EQUIP_CHAIN: u16 = 47;
+    pub const ITEM_ARMOR_EQUIP_DIAMOND: u16 = 48;
+    pub const ITEM_ARMOR_EQUIP_ELYTRA: u16 = 49;
+    pub const ITEM_ARMOR_EQUIP_GENERIC: u16 = 50;
+    pub const ITEM_ARMOR_EQUIP_GOLD: u16 = 51;
+    pub const ITEM_ARMOR_EQUIP_IRON: u16 = 52;
+    pub const ITEM_ARMOR_EQUIP_LEATHER: u16 = 53;
+    pub const ITEM_ARMOR_EQUIP_COPPER: u16 = 54;
+    pub const ITEM_ARMOR_EQUIP_NETHERITE: u16 = 55;
+    pub const ITEM_ARMOR_EQUIP_TURTLE: u16 = 56;
+    pub const ITEM_ARMOR_EQUIP_WOLF: u16 = 57;
+    pub const ITEM_ARMOR_UNEQUIP_WOLF: u16 = 58;
+    pub const ITEM_ARMOR_EQUIP_NAUTILUS: u16 = 59;
+    pub const ITEM_ARMOR_UNEQUIP_NAUTILUS: u16 = 60;
+    pub const ENTITY_ARMOR_STAND_BREAK: u16 = 61;
+    pub const ENTITY_ARMOR_STAND_FALL: u16 = 62;
+    pub const ENTITY_ARMOR_STAND_HIT: u16 = 63;
+    pub const ENTITY_ARMOR_STAND_PLACE: u16 = 64;
+    pub const ENTITY_ARROW_HIT: u16 = 65;
+    pub const ENTITY_ARROW_HIT_PLAYER: u16 = 66;
+    pub const ENTITY_ARROW_SHOOT: u16 = 67;
+    pub const ITEM_AXE_STRIP: u16 = 68;
+    pub const ITEM_AXE_SCRAPE: u16 = 69;
+    pub const ITEM_AXE_WAX_OFF: u16 = 70;
+    pub const ENTITY_AXOLOTL_ATTACK: u16 = 71;
+    pub const ENTITY_AXOLOTL_DEATH: u16 = 72;
+    pub const ENTITY_AXOLOTL_HURT: u16 = 73;
+    pub const ENTITY_AXOLOTL_IDLE_AIR: u16 = 74;
+    pub const ENTITY_AXOLOTL_IDLE_WATER: u16 = 75;
+    pub const ENTITY_AXOLOTL_SPLASH: u16 = 76;
+    pub const ENTITY_AXOLOTL_SWIM: u16 = 77;
+    pub const ENTITY_BABY_NAUTILUS_AMBIENT: u16 = 78;
+    pub const ENTITY_BABY_NAUTILUS_AMBIENT_LAND: u16 = 79;
+    pub const ENTITY_BABY_NAUTILUS_DEATH: u16 = 80;
+    pub const ENTITY_BABY_NAUTILUS_DEATH_LAND: u16 = 81;
+    pub const ENTITY_BABY_NAUTILUS_EAT: u16 = 82;
+    pub const ENTITY_BABY_NAUTILUS_HURT: u16 = 83;
+    pub const ENTITY_BABY_NAUTILUS_HURT_LAND: u16 = 84;
+    pub const ENTITY_NAUTILUS_RIDING: u16 = 85;
+    pub const ENTITY_BABY_NAUTILUS_SWIM: u16 = 86;
+    pub const BLOCK_BAMBOO_WOOD_DOOR_CLOSE: u16 = 87;
+    pub const BLOCK_BAMBOO_WOOD_DOOR_OPEN: u16 = 88;
+    pub const BLOCK_BAMBOO_WOOD_TRAPDOOR_CLOSE: u16 = 89;
+    pub const BLOCK_BAMBOO_WOOD_TRAPDOOR_OPEN: u16 = 90;
+    pub const BLOCK_BAMBOO_WOOD_BUTTON_CLICK_OFF: u16 = 91;
+    pub const BLOCK_BAMBOO_WOOD_BUTTON_CLICK_ON: u16 = 92;
+    pub const BLOCK_BAMBOO_WOOD_PRESSURE_PLATE_CLICK_OFF: u16 = 93;
+    pub const BLOCK_BAMBOO_WOOD_PRESSURE_PLATE_CLICK_ON: u16 = 94;
+    pub const BLOCK_BAMBOO_WOOD_FENCE_GATE_CLOSE: u16 = 95;
+    pub const BLOCK_BAMBOO_WOOD_FENCE_GATE_OPEN: u16 = 96;
+    pub const BLOCK_BARREL_CLOSE: u16 = 97;
+    pub const BLOCK_BARREL_OPEN: u16 = 98;
+    pub const ENTITY_BAT_AMBIENT: u16 = 99;
+    pub const ENTITY_BAT_DEATH: u16 = 100;
+    pub const ENTITY_BAT_HURT: u16 = 101;
+    pub const ENTITY_BAT_LOOP: u16 = 102;
+    pub const ENTITY_BAT_TAKEOFF: u16 = 103;
+    pub const BLOCK_BEACON_ACTIVATE: u16 = 104;
+    pub const BLOCK_BEACON_AMBIENT: u16 = 105;
+    pub const BLOCK_BEACON_DEACTIVATE: u16 = 106;
+    pub const BLOCK_BEACON_POWER_SELECT: u16 = 107;
+    pub const ENTITY_BEE_DEATH: u16 = 108;
+    pub const ENTITY_BEE_HURT: u16 = 109;
+    pub const ENTITY_BEE_LOOP_AGGRESSIVE: u16 = 110;
+    pub const ENTITY_BEE_LOOP: u16 = 111;
+    pub const ENTITY_BEE_STING: u16 = 112;
+    pub const ENTITY_BEE_POLLINATE: u16 = 113;
+    pub const BLOCK_BEEHIVE_DRIP: u16 = 114;
+    pub const BLOCK_BEEHIVE_ENTER: u16 = 115;
+    pub const BLOCK_BEEHIVE_EXIT: u16 = 116;
+    pub const BLOCK_BEEHIVE_SHEAR: u16 = 117;
+    pub const BLOCK_BEEHIVE_WORK: u16 = 118;
+    pub const BLOCK_BELL_USE: u16 = 119;
+    pub const BLOCK_BELL_RESONATE: u16 = 120;
+    pub const ENTITY_BLAZE_AMBIENT: u16 = 121;
+    pub const ENTITY_BLAZE_BURN: u16 = 122;
+    pub const ENTITY_BLAZE_DEATH: u16 = 123;
+    pub const ENTITY_BLAZE_HURT: u16 = 124;
+    pub const ENTITY_BLAZE_SHOOT: u16 = 125;
+    pub const ENTITY_BOAT_PADDLE_LAND: u16 = 126;
+    pub const ENTITY_BOAT_PADDLE_WATER: u16 = 127;
+    pub const ENTITY_BOGGED_AMBIENT: u16 = 128;
+    pub const ENTITY_BOGGED_DEATH: u16 = 129;
+    pub const ENTITY_BOGGED_HURT: u16 = 130;
+    pub const ENTITY_BOGGED_SHEAR: u16 = 131;
+    pub const ENTITY_BOGGED_STEP: u16 = 132;
+    pub const ITEM_BONE_MEAL_USE: u16 = 133;
+    pub const ITEM_BOOK_PAGE_TURN: u16 = 134;
+    pub const ITEM_BOOK_PUT: u16 = 135;
+    pub const BLOCK_BLASTFURNACE_FIRE_CRACKLE: u16 = 136;
+    pub const ITEM_BOTTLE_EMPTY: u16 = 137;
+    pub const ITEM_BOTTLE_FILL: u16 = 138;
+    pub const ITEM_BOTTLE_FILL_DRAGONBREATH: u16 = 139;
+    pub const ENTITY_BREEZE_CHARGE: u16 = 140;
+    pub const ENTITY_BREEZE_DEFLECT: u16 = 141;
+    pub const ENTITY_BREEZE_INHALE: u16 = 142;
+    pub const ENTITY_BREEZE_IDLE_GROUND: u16 = 143;
+    pub const ENTITY_BREEZE_IDLE_AIR: u16 = 144;
+    pub const ENTITY_BREEZE_SHOOT: u16 = 145;
+    pub const ENTITY_BREEZE_JUMP: u16 = 146;
+    pub const ENTITY_BREEZE_LAND: u16 = 147;
+    pub const ENTITY_BREEZE_SLIDE: u16 = 148;
+    pub const ENTITY_BREEZE_DEATH: u16 = 149;
+    pub const ENTITY_BREEZE_HURT: u16 = 150;
+    pub const ENTITY_BREEZE_WHIRL: u16 = 151;
+    pub const ENTITY_BREEZE_WIND_BURST: u16 = 152;
+    pub const BLOCK_BREWING_STAND_BREW: u16 = 153;
+    pub const ITEM_BRUSH_BRUSHING_GENERIC: u16 = 154;
+    pub const ITEM_BRUSH_BRUSHING_SAND: u16 = 155;
+    pub const ITEM_BRUSH_BRUSHING_GRAVEL: u16 = 156;
+    pub const ITEM_BRUSH_BRUSHING_SAND_COMPLETE: u16 = 157;
+    pub const ITEM_BRUSH_BRUSHING_GRAVEL_COMPLETE: u16 = 158;
+    pub const BLOCK_BUBBLE_COLUMN_BUBBLE_POP: u16 = 159;
+    pub const BLOCK_BUBBLE_COLUMN_UPWARDS_AMBIENT: u16 = 160;
+    pub const BLOCK_BUBBLE_COLUMN_UPWARDS_INSIDE: u16 = 161;
+    pub const BLOCK_BUBBLE_COLUMN_WHIRLPOOL_AMBIENT: u16 = 162;
+    pub const BLOCK_BUBBLE_COLUMN_WHIRLPOOL_INSIDE: u16 = 163;
+    pub const ITEM_BUCKET_EMPTY: u16 = 164;
+    pub const ITEM_BUCKET_EMPTY_AXOLOTL: u16 = 165;
+    pub const ITEM_BUCKET_EMPTY_FISH: u16 = 166;
+    pub const ITEM_BUCKET_EMPTY_LAVA: u16 = 167;
+    pub const ITEM_BUCKET_EMPTY_POWDER_SNOW: u16 = 168;
+    pub const ITEM_BUCKET_EMPTY_SULFUR_CUBE: u16 = 169;
+    pub const ITEM_BUCKET_EMPTY_TADPOLE: u16 = 170;
+    pub const ITEM_BUCKET_FILL: u16 = 171;
+    pub const ITEM_BUCKET_FILL_AXOLOTL: u16 = 172;
+    pub const ITEM_BUCKET_FILL_FISH: u16 = 173;
+    pub const ITEM_BUCKET_FILL_LAVA: u16 = 174;
+    pub const ITEM_BUCKET_FILL_POWDER_SNOW: u16 = 175;
+    pub const ITEM_BUCKET_FILL_SULFUR_CUBE: u16 = 176;
+    pub const ITEM_BUCKET_FILL_TADPOLE: u16 = 177;
+    pub const ITEM_BUNDLE_DROP_CONTENTS: u16 = 178;
+    pub const ITEM_BUNDLE_INSERT: u16 = 179;
+    pub const ITEM_BUNDLE_INSERT_FAIL: u16 = 180;
+    pub const ITEM_BUNDLE_REMOVE_ONE: u16 = 181;
+    pub const BLOCK_CAKE_ADD_CANDLE: u16 = 182;
+    pub const ENTITY_CAMEL_HUSK_AMBIENT: u16 = 183;
+    pub const ENTITY_CAMEL_HUSK_DASH: u16 = 184;
+    pub const ENTITY_CAMEL_HUSK_DASH_READY: u16 = 185;
+    pub const ENTITY_CAMEL_HUSK_DEATH: u16 = 186;
+    pub const ENTITY_CAMEL_HUSK_EAT: u16 = 187;
+    pub const ENTITY_CAMEL_HUSK_HURT: u16 = 188;
+    pub const ENTITY_CAMEL_HUSK_SADDLE: u16 = 189;
+    pub const ENTITY_CAMEL_HUSK_SIT: u16 = 190;
+    pub const ENTITY_CAMEL_HUSK_STAND: u16 = 191;
+    pub const ENTITY_CAMEL_HUSK_STEP: u16 = 192;
+    pub const ENTITY_CAMEL_HUSK_STEP_SAND: u16 = 193;
+    pub const ENTITY_CAMEL_AMBIENT: u16 = 194;
+    pub const ENTITY_CAMEL_DASH: u16 = 195;
+    pub const ENTITY_CAMEL_DASH_READY: u16 = 196;
+    pub const ENTITY_CAMEL_DEATH: u16 = 197;
+    pub const ENTITY_CAMEL_EAT: u16 = 198;
+    pub const ENTITY_CAMEL_HURT: u16 = 199;
+    pub const ENTITY_CAMEL_SADDLE: u16 = 200;
+    pub const ENTITY_CAMEL_SIT: u16 = 201;
+    pub const ENTITY_CAMEL_STAND: u16 = 202;
+    pub const ENTITY_CAMEL_STEP: u16 = 203;
+    pub const ENTITY_CAMEL_STEP_SAND: u16 = 204;
+    pub const BLOCK_CAMPFIRE_CRACKLE: u16 = 205;
+    pub const BLOCK_CANDLE_AMBIENT: u16 = 206;
+    pub const BLOCK_CANDLE_EXTINGUISH: u16 = 207;
+    pub const ENTITY_BABY_CAT_AMBIENT: u16 = 208;
+    pub const ENTITY_BABY_CAT_STRAY_AMBIENT: u16 = 209;
+    pub const ENTITY_BABY_CAT_HISS: u16 = 210;
+    pub const ENTITY_BABY_CAT_HURT: u16 = 211;
+    pub const ENTITY_BABY_CAT_DEATH: u16 = 212;
+    pub const ENTITY_BABY_CAT_EAT: u16 = 213;
+    pub const ENTITY_BABY_CAT_BEG_FOR_FOOD: u16 = 214;
+    pub const ENTITY_BABY_CAT_PURR: u16 = 215;
+    pub const ENTITY_BABY_CAT_PURREOW: u16 = 216;
+    pub const ENTITY_CAT_AMBIENT: u16 = 217;
+    pub const ENTITY_CAT_STRAY_AMBIENT: u16 = 218;
+    pub const ENTITY_CAT_HISS: u16 = 219;
+    pub const ENTITY_CAT_HURT: u16 = 220;
+    pub const ENTITY_CAT_DEATH: u16 = 221;
+    pub const ENTITY_CAT_EAT: u16 = 222;
+    pub const ENTITY_CAT_BEG_FOR_FOOD: u16 = 223;
+    pub const ENTITY_CAT_PURR: u16 = 224;
+    pub const ENTITY_CAT_PURREOW: u16 = 225;
+    pub const ENTITY_CAT_ROYAL_AMBIENT: u16 = 226;
+    pub const ENTITY_CAT_ROYAL_STRAY_AMBIENT: u16 = 227;
+    pub const ENTITY_CAT_ROYAL_HISS: u16 = 228;
+    pub const ENTITY_CAT_ROYAL_HURT: u16 = 229;
+    pub const ENTITY_CAT_ROYAL_DEATH: u16 = 230;
+    pub const ENTITY_CAT_ROYAL_EAT: u16 = 231;
+    pub const ENTITY_CAT_ROYAL_BEG_FOR_FOOD: u16 = 232;
+    pub const ENTITY_CAT_ROYAL_PURR: u16 = 233;
+    pub const ENTITY_CAT_ROYAL_PURREOW: u16 = 234;
+    pub const BLOCK_CAVE_VINES_PICK_BERRIES: u16 = 235;
+    pub const BLOCK_CHERRY_WOOD_DOOR_CLOSE: u16 = 236;
+    pub const BLOCK_CHERRY_WOOD_DOOR_OPEN: u16 = 237;
+    pub const BLOCK_CHERRY_WOOD_TRAPDOOR_CLOSE: u16 = 238;
+    pub const BLOCK_CHERRY_WOOD_TRAPDOOR_OPEN: u16 = 239;
+    pub const BLOCK_CHERRY_WOOD_BUTTON_CLICK_OFF: u16 = 240;
+    pub const BLOCK_CHERRY_WOOD_BUTTON_CLICK_ON: u16 = 241;
+    pub const BLOCK_CHERRY_WOOD_PRESSURE_PLATE_CLICK_OFF: u16 = 242;
+    pub const BLOCK_CHERRY_WOOD_PRESSURE_PLATE_CLICK_ON: u16 = 243;
+    pub const BLOCK_CHERRY_WOOD_FENCE_GATE_CLOSE: u16 = 244;
+    pub const BLOCK_CHERRY_WOOD_FENCE_GATE_OPEN: u16 = 245;
+    pub const BLOCK_CHEST_CLOSE: u16 = 246;
+    pub const BLOCK_CHEST_LOCKED: u16 = 247;
+    pub const BLOCK_CHEST_OPEN: u16 = 248;
+    pub const ENTITY_CHICKEN_EGG: u16 = 249;
+    pub const ENTITY_BABY_CHICKEN_AMBIENT: u16 = 250;
+    pub const ENTITY_BABY_CHICKEN_HURT: u16 = 251;
+    pub const ENTITY_BABY_CHICKEN_DEATH: u16 = 252;
+    pub const ENTITY_BABY_CHICKEN_STEP: u16 = 253;
+    pub const ENTITY_CHICKEN_AMBIENT: u16 = 254;
+    pub const ENTITY_CHICKEN_HURT: u16 = 255;
+    pub const ENTITY_CHICKEN_DEATH: u16 = 256;
+    pub const ENTITY_CHICKEN_STEP: u16 = 257;
+    pub const ENTITY_CHICKEN_PICKY_AMBIENT: u16 = 258;
+    pub const ENTITY_CHICKEN_PICKY_HURT: u16 = 259;
+    pub const ENTITY_CHICKEN_PICKY_DEATH: u16 = 260;
+    pub const ENTITY_CHICKEN_PICKY_STEP: u16 = 261;
+    pub const BLOCK_CHISELED_BOOKSHELF_INSERT: u16 = 262;
+    pub const BLOCK_CHISELED_BOOKSHELF_INSERT_ENCHANTED: u16 = 263;
+    pub const BLOCK_CHISELED_BOOKSHELF_PICKUP: u16 = 264;
+    pub const BLOCK_CHISELED_BOOKSHELF_PICKUP_ENCHANTED: u16 = 265;
+    pub const BLOCK_CHORUS_FLOWER_DEATH: u16 = 266;
+    pub const BLOCK_CHORUS_FLOWER_GROW: u16 = 267;
+    pub const ITEM_CHORUS_FRUIT_TELEPORT: u16 = 268;
+    pub const ENTITY_COD_AMBIENT: u16 = 269;
+    pub const ENTITY_COD_DEATH: u16 = 270;
+    pub const ENTITY_COD_FLOP: u16 = 271;
+    pub const ENTITY_COD_HURT: u16 = 272;
+    pub const BLOCK_COMPARATOR_CLICK: u16 = 273;
+    pub const BLOCK_COMPOSTER_EMPTY: u16 = 274;
+    pub const BLOCK_COMPOSTER_FILL: u16 = 275;
+    pub const BLOCK_COMPOSTER_FILL_SUCCESS: u16 = 276;
+    pub const BLOCK_COMPOSTER_READY: u16 = 277;
+    pub const BLOCK_CONDUIT_ACTIVATE: u16 = 278;
+    pub const BLOCK_CONDUIT_AMBIENT: u16 = 279;
+    pub const BLOCK_CONDUIT_AMBIENT_SHORT: u16 = 280;
+    pub const BLOCK_CONDUIT_ATTACK_TARGET: u16 = 281;
+    pub const BLOCK_CONDUIT_DEACTIVATE: u16 = 282;
+    pub const BLOCK_COPPER_BULB_TURN_ON: u16 = 283;
+    pub const BLOCK_COPPER_BULB_TURN_OFF: u16 = 284;
+    pub const BLOCK_COPPER_CHEST_CLOSE: u16 = 285;
+    pub const BLOCK_COPPER_CHEST_OPEN: u16 = 286;
+    pub const BLOCK_COPPER_CHEST_WEATHERED_CLOSE: u16 = 287;
+    pub const BLOCK_COPPER_CHEST_WEATHERED_OPEN: u16 = 288;
+    pub const BLOCK_COPPER_CHEST_OXIDIZED_CLOSE: u16 = 289;
+    pub const BLOCK_COPPER_CHEST_OXIDIZED_OPEN: u16 = 290;
+    pub const BLOCK_COPPER_DOOR_CLOSE: u16 = 291;
+    pub const BLOCK_COPPER_DOOR_OPEN: u16 = 292;
+    pub const ENTITY_COPPER_GOLEM_STEP: u16 = 293;
+    pub const ENTITY_COPPER_GOLEM_HURT: u16 = 294;
+    pub const ENTITY_COPPER_GOLEM_DEATH: u16 = 295;
+    pub const ENTITY_COPPER_GOLEM_WEATHERED_STEP: u16 = 296;
+    pub const ENTITY_COPPER_GOLEM_WEATHERED_HURT: u16 = 297;
+    pub const ENTITY_COPPER_GOLEM_WEATHERED_DEATH: u16 = 298;
+    pub const ENTITY_COPPER_GOLEM_OXIDIZED_STEP: u16 = 299;
+    pub const ENTITY_COPPER_GOLEM_OXIDIZED_HURT: u16 = 300;
+    pub const ENTITY_COPPER_GOLEM_OXIDIZED_DEATH: u16 = 301;
+    pub const ENTITY_COPPER_GOLEM_SPIN: u16 = 302;
+    pub const ENTITY_COPPER_GOLEM_WEATHERED_SPIN: u16 = 303;
+    pub const ENTITY_COPPER_GOLEM_OXIDIZED_SPIN: u16 = 304;
+    pub const ENTITY_COPPER_GOLEM_NO_ITEM_GET: u16 = 305;
+    pub const ENTITY_COPPER_GOLEM_NO_ITEM_NO_GET: u16 = 306;
+    pub const ENTITY_COPPER_GOLEM_ITEM_DROP: u16 = 307;
+    pub const ENTITY_COPPER_GOLEM_ITEM_NO_DROP: u16 = 308;
+    pub const ENTITY_COPPER_GOLEM_BECOME_STATUE: u16 = 309;
+    pub const ENTITY_COPPER_GOLEM_SPAWN: u16 = 310;
+    pub const ENTITY_COPPER_GOLEM_SHEAR: u16 = 311;
+    pub const BLOCK_COPPER_TRAPDOOR_CLOSE: u16 = 312;
+    pub const BLOCK_COPPER_TRAPDOOR_OPEN: u16 = 313;
+    pub const ENTITY_COW_MILK: u16 = 314;
+    pub const ENTITY_COW_AMBIENT: u16 = 315;
+    pub const ENTITY_COW_HURT: u16 = 316;
+    pub const ENTITY_COW_DEATH: u16 = 317;
+    pub const ENTITY_COW_STEP: u16 = 318;
+    pub const ENTITY_COW_MOODY_AMBIENT: u16 = 319;
+    pub const ENTITY_COW_MOODY_HURT: u16 = 320;
+    pub const ENTITY_COW_MOODY_DEATH: u16 = 321;
+    pub const ENTITY_COW_MOODY_STEP: u16 = 322;
+    pub const BLOCK_CRAFTER_CRAFT: u16 = 323;
+    pub const BLOCK_CRAFTER_FAIL: u16 = 324;
+    pub const ENTITY_CREAKING_AMBIENT: u16 = 325;
+    pub const ENTITY_CREAKING_ACTIVATE: u16 = 326;
+    pub const ENTITY_CREAKING_DEACTIVATE: u16 = 327;
+    pub const ENTITY_CREAKING_ATTACK: u16 = 328;
+    pub const ENTITY_CREAKING_DEATH: u16 = 329;
+    pub const ENTITY_CREAKING_STEP: u16 = 330;
+    pub const ENTITY_CREAKING_FREEZE: u16 = 331;
+    pub const ENTITY_CREAKING_UNFREEZE: u16 = 332;
+    pub const ENTITY_CREAKING_SPAWN: u16 = 333;
+    pub const ENTITY_CREAKING_SWAY: u16 = 334;
+    pub const ENTITY_CREAKING_TWITCH: u16 = 335;
+    pub const BLOCK_CREAKING_HEART_HURT: u16 = 336;
+    pub const BLOCK_CREAKING_HEART_IDLE: u16 = 337;
+    pub const BLOCK_CREAKING_HEART_SPAWN: u16 = 338;
+    pub const ENTITY_CREEPER_DEATH: u16 = 339;
+    pub const ENTITY_CREEPER_HURT: u16 = 340;
+    pub const ENTITY_CREEPER_PRIMED: u16 = 341;
+    pub const BLOCK_CROP_BREAK: u16 = 342;
+    pub const ITEM_CROP_PLANT: u16 = 343;
+    pub const ITEM_CROSSBOW_HIT: u16 = 344;
+    pub const ITEM_CROSSBOW_LOADING_END: u16 = 345;
+    pub const ITEM_CROSSBOW_LOADING_MIDDLE: u16 = 346;
+    pub const ITEM_CROSSBOW_LOADING_START: u16 = 347;
+    pub const ITEM_CROSSBOW_QUICK_CHARGE_1: u16 = 348;
+    pub const ITEM_CROSSBOW_QUICK_CHARGE_2: u16 = 349;
+    pub const ITEM_CROSSBOW_QUICK_CHARGE_3: u16 = 350;
+    pub const ITEM_CROSSBOW_SHOOT: u16 = 351;
+    pub const ENTITY_CUSHION_BREAK: u16 = 352;
+    pub const ENTITY_CUSHION_PLACE: u16 = 353;
+    pub const ENTITY_CUSHION_SIT: u16 = 354;
+    pub const ENTITY_CUSHION_GET_UP: u16 = 355;
+    pub const BLOCK_DEADBUSH_IDLE: u16 = 356;
+    pub const BLOCK_DECORATED_POT_INSERT: u16 = 357;
+    pub const BLOCK_DECORATED_POT_INSERT_FAIL: u16 = 358;
+    pub const BLOCK_DECORATED_POT_SHATTER: u16 = 359;
+    pub const BLOCK_DISPENSER_DISPENSE: u16 = 360;
+    pub const BLOCK_DISPENSER_FAIL: u16 = 361;
+    pub const BLOCK_DISPENSER_LAUNCH: u16 = 362;
+    pub const ENTITY_DOLPHIN_AMBIENT: u16 = 363;
+    pub const ENTITY_DOLPHIN_AMBIENT_WATER: u16 = 364;
+    pub const ENTITY_DOLPHIN_ATTACK: u16 = 365;
+    pub const ENTITY_DOLPHIN_DEATH: u16 = 366;
+    pub const ENTITY_DOLPHIN_EAT: u16 = 367;
+    pub const ENTITY_DOLPHIN_HURT: u16 = 368;
+    pub const ENTITY_DOLPHIN_JUMP: u16 = 369;
+    pub const ENTITY_DOLPHIN_PLAY: u16 = 370;
+    pub const ENTITY_DOLPHIN_SPLASH: u16 = 371;
+    pub const ENTITY_DOLPHIN_SWIM: u16 = 372;
+    pub const ENTITY_DONKEY_AMBIENT: u16 = 373;
+    pub const ENTITY_DONKEY_ANGRY: u16 = 374;
+    pub const ENTITY_DONKEY_CHEST: u16 = 375;
+    pub const ENTITY_DONKEY_DEATH: u16 = 376;
+    pub const ENTITY_DONKEY_EAT: u16 = 377;
+    pub const ENTITY_DONKEY_HURT: u16 = 378;
+    pub const ENTITY_DONKEY_JUMP: u16 = 379;
+    pub const BLOCK_DRIED_GHAST_AMBIENT: u16 = 380;
+    pub const BLOCK_DRIED_GHAST_AMBIENT_WATER: u16 = 381;
+    pub const BLOCK_DRIED_GHAST_PLACE: u16 = 382;
+    pub const BLOCK_DRIED_GHAST_PLACE_IN_WATER: u16 = 383;
+    pub const BLOCK_DRIED_GHAST_TRANSITION: u16 = 384;
+    pub const BLOCK_DRY_GRASS_AMBIENT: u16 = 385;
+    pub const BLOCK_POINTED_DRIPSTONE_LAND: u16 = 386;
+    pub const BLOCK_POINTED_DRIPSTONE_DRIP_LAVA: u16 = 387;
+    pub const BLOCK_POINTED_DRIPSTONE_DRIP_WATER: u16 = 388;
+    pub const BLOCK_POINTED_DRIPSTONE_DRIP_LAVA_INTO_CAULDRON: u16 = 389;
+    pub const BLOCK_POINTED_DRIPSTONE_DRIP_WATER_INTO_CAULDRON: u16 = 390;
+    pub const BLOCK_BIG_DRIPLEAF_TILT_DOWN: u16 = 391;
+    pub const BLOCK_BIG_DRIPLEAF_TILT_UP: u16 = 392;
+    pub const ENTITY_DROWNED_AMBIENT: u16 = 393;
+    pub const ENTITY_DROWNED_AMBIENT_WATER: u16 = 394;
+    pub const ENTITY_DROWNED_CONVERTED_TO_ZOMBIE: u16 = 395;
+    pub const ENTITY_DROWNED_DEATH: u16 = 396;
+    pub const ENTITY_DROWNED_DEATH_WATER: u16 = 397;
+    pub const ENTITY_DROWNED_HURT: u16 = 398;
+    pub const ENTITY_DROWNED_HURT_WATER: u16 = 399;
+    pub const ENTITY_DROWNED_SHOOT: u16 = 400;
+    pub const ENTITY_DROWNED_STEP: u16 = 401;
+    pub const ENTITY_DROWNED_SWIM: u16 = 402;
+    pub const ITEM_DYE_USE: u16 = 403;
+    pub const ENTITY_EGG_THROW: u16 = 404;
+    pub const ENTITY_ELDER_GUARDIAN_AMBIENT: u16 = 405;
+    pub const ENTITY_ELDER_GUARDIAN_AMBIENT_LAND: u16 = 406;
+    pub const ENTITY_ELDER_GUARDIAN_CURSE: u16 = 407;
+    pub const ENTITY_ELDER_GUARDIAN_DEATH: u16 = 408;
+    pub const ENTITY_ELDER_GUARDIAN_DEATH_LAND: u16 = 409;
+    pub const ENTITY_ELDER_GUARDIAN_FLOP: u16 = 410;
+    pub const ENTITY_ELDER_GUARDIAN_HURT: u16 = 411;
+    pub const ENTITY_ELDER_GUARDIAN_HURT_LAND: u16 = 412;
+    pub const ITEM_ELYTRA_FLYING: u16 = 413;
+    pub const BLOCK_ENCHANTMENT_TABLE_USE: u16 = 414;
+    pub const BLOCK_ENDER_CHEST_CLOSE: u16 = 415;
+    pub const BLOCK_ENDER_CHEST_OPEN: u16 = 416;
+    pub const ENTITY_ENDER_DRAGON_AMBIENT: u16 = 417;
+    pub const ENTITY_ENDER_DRAGON_DEATH: u16 = 418;
+    pub const ENTITY_DRAGON_FIREBALL_EXPLODE: u16 = 419;
+    pub const ENTITY_ENDER_DRAGON_FLAP: u16 = 420;
+    pub const ENTITY_ENDER_DRAGON_GROWL: u16 = 421;
+    pub const ENTITY_ENDER_DRAGON_HURT: u16 = 422;
+    pub const ENTITY_ENDER_DRAGON_SHOOT: u16 = 423;
+    pub const ENTITY_ENDER_EYE_DEATH: u16 = 424;
+    pub const ENTITY_ENDER_EYE_LAUNCH: u16 = 425;
+    pub const ENTITY_ENDERMAN_AMBIENT: u16 = 426;
+    pub const ENTITY_ENDERMAN_DEATH: u16 = 427;
+    pub const ENTITY_ENDERMAN_HURT: u16 = 428;
+    pub const ENTITY_ENDERMAN_SCREAM: u16 = 429;
+    pub const ENTITY_ENDERMAN_STARE: u16 = 430;
+    pub const ENTITY_ENDERMAN_TELEPORT: u16 = 431;
+    pub const ENTITY_ENDERMITE_AMBIENT: u16 = 432;
+    pub const ENTITY_ENDERMITE_DEATH: u16 = 433;
+    pub const ENTITY_ENDERMITE_HURT: u16 = 434;
+    pub const ENTITY_ENDERMITE_STEP: u16 = 435;
+    pub const ENTITY_ENDER_PEARL_THROW: u16 = 436;
+    pub const BLOCK_END_GATEWAY_SPAWN: u16 = 437;
+    pub const BLOCK_END_PORTAL_FRAME_FILL: u16 = 438;
+    pub const BLOCK_END_PORTAL_SPAWN: u16 = 439;
+    pub const ENTITY_EVOKER_AMBIENT: u16 = 440;
+    pub const ENTITY_EVOKER_CAST_SPELL: u16 = 441;
+    pub const ENTITY_EVOKER_CELEBRATE: u16 = 442;
+    pub const ENTITY_EVOKER_DEATH: u16 = 443;
+    pub const ENTITY_EVOKER_FANGS_ATTACK: u16 = 444;
+    pub const ENTITY_EVOKER_HURT: u16 = 445;
+    pub const ENTITY_EVOKER_PREPARE_ATTACK: u16 = 446;
+    pub const ENTITY_EVOKER_PREPARE_SUMMON: u16 = 447;
+    pub const ENTITY_EVOKER_PREPARE_WOLOLO: u16 = 448;
+    pub const ENTITY_EXPERIENCE_BOTTLE_THROW: u16 = 449;
+    pub const ENTITY_EXPERIENCE_ORB_PICKUP: u16 = 450;
+    pub const BLOCK_EYEBLOSSOM_OPEN_LONG: u16 = 451;
+    pub const BLOCK_EYEBLOSSOM_OPEN: u16 = 452;
+    pub const BLOCK_EYEBLOSSOM_CLOSE_LONG: u16 = 453;
+    pub const BLOCK_EYEBLOSSOM_CLOSE: u16 = 454;
+    pub const BLOCK_EYEBLOSSOM_IDLE: u16 = 455;
+    pub const BLOCK_FENCE_GATE_CLOSE: u16 = 456;
+    pub const BLOCK_FENCE_GATE_OPEN: u16 = 457;
+    pub const ITEM_FIRECHARGE_USE: u16 = 458;
+    pub const BLOCK_FIREFLY_BUSH_IDLE: u16 = 459;
+    pub const ENTITY_FIREWORK_ROCKET_BLAST: u16 = 460;
+    pub const ENTITY_FIREWORK_ROCKET_BLAST_FAR: u16 = 461;
+    pub const ENTITY_FIREWORK_ROCKET_LARGE_BLAST: u16 = 462;
+    pub const ENTITY_FIREWORK_ROCKET_LARGE_BLAST_FAR: u16 = 463;
+    pub const ENTITY_FIREWORK_ROCKET_LAUNCH: u16 = 464;
+    pub const ENTITY_FIREWORK_ROCKET_SHOOT: u16 = 465;
+    pub const ENTITY_FIREWORK_ROCKET_TWINKLE: u16 = 466;
+    pub const ENTITY_FIREWORK_ROCKET_TWINKLE_FAR: u16 = 467;
+    pub const BLOCK_FIRE_AMBIENT: u16 = 468;
+    pub const BLOCK_FIRE_EXTINGUISH: u16 = 469;
+    pub const ENTITY_FISH_SWIM: u16 = 470;
+    pub const ENTITY_FISHING_BOBBER_RETRIEVE: u16 = 471;
+    pub const ENTITY_FISHING_BOBBER_SPLASH: u16 = 472;
+    pub const ENTITY_FISHING_BOBBER_THROW: u16 = 473;
+    pub const ITEM_FLINTANDSTEEL_USE: u16 = 474;
+    pub const ENTITY_FOX_AGGRO: u16 = 475;
+    pub const ENTITY_FOX_AMBIENT: u16 = 476;
+    pub const ENTITY_FOX_BITE: u16 = 477;
+    pub const ENTITY_FOX_DEATH: u16 = 478;
+    pub const ENTITY_FOX_EAT: u16 = 479;
+    pub const ENTITY_FOX_HURT: u16 = 480;
+    pub const ENTITY_FOX_SCREECH: u16 = 481;
+    pub const ENTITY_FOX_SLEEP: u16 = 482;
+    pub const ENTITY_FOX_SNIFF: u16 = 483;
+    pub const ENTITY_FOX_SPIT: u16 = 484;
+    pub const ENTITY_FOX_TELEPORT: u16 = 485;
+    pub const BLOCK_FROGSPAWN_HATCH: u16 = 486;
+    pub const ENTITY_FROG_AMBIENT: u16 = 487;
+    pub const ENTITY_FROG_DEATH: u16 = 488;
+    pub const ENTITY_FROG_EAT: u16 = 489;
+    pub const ENTITY_FROG_HURT: u16 = 490;
+    pub const ENTITY_FROG_LAY_SPAWN: u16 = 491;
+    pub const ENTITY_FROG_LONG_JUMP: u16 = 492;
+    pub const ENTITY_FROG_STEP: u16 = 493;
+    pub const ENTITY_FROG_TONGUE: u16 = 494;
+    pub const BLOCK_FURNACE_FIRE_CRACKLE: u16 = 495;
+    pub const ENTITY_GENERIC_BIG_FALL: u16 = 496;
+    pub const ENTITY_GENERIC_BURN: u16 = 497;
+    pub const ENTITY_GENERIC_DEATH: u16 = 498;
+    pub const ENTITY_GENERIC_DRINK: u16 = 499;
+    pub const ENTITY_GENERIC_EAT: u16 = 500;
+    pub const ENTITY_GENERIC_EXPLODE: u16 = 501;
+    pub const ENTITY_GENERIC_EXTINGUISH_FIRE: u16 = 502;
+    pub const ENTITY_GENERIC_HURT: u16 = 503;
+    pub const ENTITY_GENERIC_SMALL_FALL: u16 = 504;
+    pub const ENTITY_GENERIC_SPLASH: u16 = 505;
+    pub const ENTITY_GENERIC_SWIM: u16 = 506;
+    pub const ENTITY_GHAST_AMBIENT: u16 = 507;
+    pub const ENTITY_GHAST_DEATH: u16 = 508;
+    pub const ENTITY_GHAST_HURT: u16 = 509;
+    pub const ENTITY_GHAST_SCREAM: u16 = 510;
+    pub const ENTITY_GHAST_SHOOT: u16 = 511;
+    pub const ENTITY_GHAST_WARN: u16 = 512;
+    pub const ENTITY_GHASTLING_AMBIENT: u16 = 513;
+    pub const ENTITY_GHASTLING_DEATH: u16 = 514;
+    pub const ENTITY_GHASTLING_HURT: u16 = 515;
+    pub const ENTITY_GHASTLING_SPAWN: u16 = 516;
+    pub const ITEM_GLOW_INK_SAC_USE: u16 = 517;
+    pub const ENTITY_GLOW_ITEM_FRAME_ADD_ITEM: u16 = 518;
+    pub const ENTITY_GLOW_ITEM_FRAME_BREAK: u16 = 519;
+    pub const ENTITY_GLOW_ITEM_FRAME_PLACE: u16 = 520;
+    pub const ENTITY_GLOW_ITEM_FRAME_REMOVE_ITEM: u16 = 521;
+    pub const ENTITY_GLOW_ITEM_FRAME_ROTATE_ITEM: u16 = 522;
+    pub const ENTITY_GLOW_SQUID_AMBIENT: u16 = 523;
+    pub const ENTITY_GLOW_SQUID_DEATH: u16 = 524;
+    pub const ENTITY_GLOW_SQUID_HURT: u16 = 525;
+    pub const ENTITY_GLOW_SQUID_SQUIRT: u16 = 526;
+    pub const ENTITY_GOAT_AMBIENT: u16 = 527;
+    pub const ENTITY_GOAT_DEATH: u16 = 528;
+    pub const ENTITY_GOAT_EAT: u16 = 529;
+    pub const ENTITY_GOAT_HURT: u16 = 530;
+    pub const ENTITY_GOAT_LONG_JUMP: u16 = 531;
+    pub const ENTITY_GOAT_MILK: u16 = 532;
+    pub const ENTITY_GOAT_PREPARE_RAM: u16 = 533;
+    pub const ENTITY_GOAT_RAM_IMPACT: u16 = 534;
+    pub const ENTITY_GOAT_HORN_BREAK: u16 = 535;
+    pub const ENTITY_GOAT_SCREAMING_AMBIENT: u16 = 536;
+    pub const ENTITY_GOAT_SCREAMING_DEATH: u16 = 537;
+    pub const ENTITY_GOAT_SCREAMING_EAT: u16 = 538;
+    pub const ENTITY_GOAT_SCREAMING_HURT: u16 = 539;
+    pub const ENTITY_GOAT_SCREAMING_LONG_JUMP: u16 = 540;
+    pub const ENTITY_GOAT_SCREAMING_MILK: u16 = 541;
+    pub const ENTITY_GOAT_SCREAMING_PREPARE_RAM: u16 = 542;
+    pub const ENTITY_GOAT_SCREAMING_RAM_IMPACT: u16 = 543;
+    pub const ENTITY_GOAT_STEP: u16 = 544;
+    pub const ITEM_GOLDEN_DANDELION_USE: u16 = 545;
+    pub const ITEM_GOLDEN_DANDELION_UNUSE: u16 = 546;
+    pub const BLOCK_GRINDSTONE_USE: u16 = 547;
+    pub const BLOCK_GROWING_PLANT_CROP: u16 = 548;
+    pub const ENTITY_GUARDIAN_AMBIENT: u16 = 549;
+    pub const ENTITY_GUARDIAN_AMBIENT_LAND: u16 = 550;
+    pub const ENTITY_GUARDIAN_ATTACK: u16 = 551;
+    pub const ENTITY_GUARDIAN_DEATH: u16 = 552;
+    pub const ENTITY_GUARDIAN_DEATH_LAND: u16 = 553;
+    pub const ENTITY_GUARDIAN_FLOP: u16 = 554;
+    pub const ENTITY_GUARDIAN_HURT: u16 = 555;
+    pub const ENTITY_GUARDIAN_HURT_LAND: u16 = 556;
+    pub const ENTITY_HAPPY_GHAST_AMBIENT: u16 = 557;
+    pub const ENTITY_HAPPY_GHAST_DEATH: u16 = 558;
+    pub const ENTITY_HAPPY_GHAST_HURT: u16 = 559;
+    pub const ENTITY_HAPPY_GHAST_RIDING: u16 = 560;
+    pub const UI_HUD_BUBBLE_POP: u16 = 561;
+    pub const BLOCK_TRIAL_SPAWNER_SPAWN_MOB: u16 = 562;
+    pub const BLOCK_TRIAL_SPAWNER_ABOUT_TO_SPAWN_ITEM: u16 = 563;
+    pub const BLOCK_TRIAL_SPAWNER_SPAWN_ITEM: u16 = 564;
+    pub const BLOCK_TRIAL_SPAWNER_SPAWN_ITEM_BEGIN: u16 = 565;
+    pub const BLOCK_TRIAL_SPAWNER_DETECT_PLAYER: u16 = 566;
+    pub const BLOCK_TRIAL_SPAWNER_OMINOUS_ACTIVATE: u16 = 567;
+    pub const BLOCK_TRIAL_SPAWNER_AMBIENT: u16 = 568;
+    pub const BLOCK_TRIAL_SPAWNER_AMBIENT_OMINOUS: u16 = 569;
+    pub const BLOCK_TRIAL_SPAWNER_OPEN_SHUTTER: u16 = 570;
+    pub const BLOCK_TRIAL_SPAWNER_CLOSE_SHUTTER: u16 = 571;
+    pub const BLOCK_TRIAL_SPAWNER_EJECT_ITEM: u16 = 572;
+    pub const ENTITY_HAPPY_GHAST_EQUIP: u16 = 573;
+    pub const ENTITY_HAPPY_GHAST_UNEQUIP: u16 = 574;
+    pub const ENTITY_HAPPY_GHAST_HARNESS_GOGGLES_UP: u16 = 575;
+    pub const ENTITY_HAPPY_GHAST_HARNESS_GOGGLES_DOWN: u16 = 576;
+    pub const ITEM_HOE_TILL: u16 = 577;
+    pub const ENTITY_HOGLIN_AMBIENT: u16 = 578;
+    pub const ENTITY_HOGLIN_ANGRY: u16 = 579;
+    pub const ENTITY_HOGLIN_ATTACK: u16 = 580;
+    pub const ENTITY_HOGLIN_CONVERTED_TO_ZOMBIFIED: u16 = 581;
+    pub const ENTITY_HOGLIN_DEATH: u16 = 582;
+    pub const ENTITY_HOGLIN_HURT: u16 = 583;
+    pub const ENTITY_HOGLIN_RETREAT: u16 = 584;
+    pub const ENTITY_HOGLIN_STEP: u16 = 585;
+    pub const BLOCK_HONEY_BLOCK_SLIDE: u16 = 586;
+    pub const ITEM_HONEYCOMB_WAX_ON: u16 = 587;
+    pub const ITEM_HONEY_BOTTLE_DRINK: u16 = 588;
+    pub const ITEM_GOAT_HORN_SOUND_0: u16 = 589;
+    pub const ITEM_GOAT_HORN_SOUND_1: u16 = 590;
+    pub const ITEM_GOAT_HORN_SOUND_2: u16 = 591;
+    pub const ITEM_GOAT_HORN_SOUND_3: u16 = 592;
+    pub const ITEM_GOAT_HORN_SOUND_4: u16 = 593;
+    pub const ITEM_GOAT_HORN_SOUND_5: u16 = 594;
+    pub const ITEM_GOAT_HORN_SOUND_6: u16 = 595;
+    pub const ITEM_GOAT_HORN_SOUND_7: u16 = 596;
+    pub const ENTITY_HORSE_AMBIENT: u16 = 597;
+    pub const ENTITY_BABY_HORSE_AMBIENT: u16 = 598;
+    pub const ENTITY_HORSE_ANGRY: u16 = 599;
+    pub const ENTITY_BABY_HORSE_ANGRY: u16 = 600;
+    pub const ENTITY_HORSE_ARMOR: u16 = 601;
+    pub const ITEM_HORSE_ARMOR_UNEQUIP: u16 = 602;
+    pub const ENTITY_HORSE_BREATHE: u16 = 603;
+    pub const ENTITY_BABY_HORSE_BREATHE: u16 = 604;
+    pub const ENTITY_HORSE_DEATH: u16 = 605;
+    pub const ENTITY_BABY_HORSE_DEATH: u16 = 606;
+    pub const ENTITY_HORSE_EAT: u16 = 607;
+    pub const ENTITY_BABY_HORSE_EAT: u16 = 608;
+    pub const ENTITY_HORSE_GALLOP: u16 = 609;
+    pub const ENTITY_HORSE_HURT: u16 = 610;
+    pub const ENTITY_BABY_HORSE_HURT: u16 = 611;
+    pub const ENTITY_HORSE_JUMP: u16 = 612;
+    pub const ENTITY_HORSE_LAND: u16 = 613;
+    pub const ENTITY_BABY_HORSE_LAND: u16 = 614;
+    pub const ENTITY_HORSE_SADDLE: u16 = 615;
+    pub const ENTITY_HORSE_STEP: u16 = 616;
+    pub const ENTITY_BABY_HORSE_STEP: u16 = 617;
+    pub const ENTITY_HORSE_STEP_WOOD: u16 = 618;
+    pub const ENTITY_HOSTILE_BIG_FALL: u16 = 619;
+    pub const ENTITY_HOSTILE_DEATH: u16 = 620;
+    pub const ENTITY_HOSTILE_HURT: u16 = 621;
+    pub const ENTITY_HOSTILE_SMALL_FALL: u16 = 622;
+    pub const ENTITY_HOSTILE_SPLASH: u16 = 623;
+    pub const ENTITY_HOSTILE_SWIM: u16 = 624;
+    pub const ENTITY_HUSK_AMBIENT: u16 = 625;
+    pub const ENTITY_HUSK_CONVERTED_TO_ZOMBIE: u16 = 626;
+    pub const ENTITY_HUSK_DEATH: u16 = 627;
+    pub const ENTITY_HUSK_HURT: u16 = 628;
+    pub const ENTITY_HUSK_STEP: u16 = 629;
+    pub const ENTITY_ILLUSIONER_AMBIENT: u16 = 630;
+    pub const ENTITY_ILLUSIONER_CAST_SPELL: u16 = 631;
+    pub const ENTITY_ILLUSIONER_DEATH: u16 = 632;
+    pub const ENTITY_ILLUSIONER_HURT: u16 = 633;
+    pub const ENTITY_ILLUSIONER_MIRROR_MOVE: u16 = 634;
+    pub const ENTITY_ILLUSIONER_PREPARE_BLINDNESS: u16 = 635;
+    pub const ENTITY_ILLUSIONER_PREPARE_MIRROR: u16 = 636;
+    pub const ITEM_INK_SAC_USE: u16 = 637;
+    pub const BLOCK_IRON_DOOR_CLOSE: u16 = 638;
+    pub const BLOCK_IRON_DOOR_OPEN: u16 = 639;
+    pub const ENTITY_IRON_GOLEM_ATTACK: u16 = 640;
+    pub const ENTITY_IRON_GOLEM_DAMAGE: u16 = 641;
+    pub const ENTITY_IRON_GOLEM_DEATH: u16 = 642;
+    pub const ENTITY_IRON_GOLEM_HURT: u16 = 643;
+    pub const ENTITY_IRON_GOLEM_REPAIR: u16 = 644;
+    pub const ENTITY_IRON_GOLEM_STEP: u16 = 645;
+    pub const BLOCK_IRON_TRAPDOOR_CLOSE: u16 = 646;
+    pub const BLOCK_IRON_TRAPDOOR_OPEN: u16 = 647;
+    pub const ENTITY_ITEM_FRAME_ADD_ITEM: u16 = 648;
+    pub const ENTITY_ITEM_FRAME_BREAK: u16 = 649;
+    pub const ENTITY_ITEM_FRAME_PLACE: u16 = 650;
+    pub const ENTITY_ITEM_FRAME_REMOVE_ITEM: u16 = 651;
+    pub const ENTITY_ITEM_FRAME_ROTATE_ITEM: u16 = 652;
+    pub const ENTITY_ITEM_BREAK: u16 = 653;
+    pub const ENTITY_ITEM_PICKUP: u16 = 654;
+    pub const BLOCK_LAVA_AMBIENT: u16 = 655;
+    pub const BLOCK_LAVA_EXTINGUISH: u16 = 656;
+    pub const BLOCK_LAVA_POP: u16 = 657;
+    pub const ITEM_LEAD_UNTIED: u16 = 658;
+    pub const ITEM_LEAD_TIED: u16 = 659;
+    pub const ITEM_LEAD_BREAK: u16 = 660;
+    pub const BLOCK_LEVER_CLICK: u16 = 661;
+    pub const ENTITY_LIGHTNING_BOLT_IMPACT: u16 = 662;
+    pub const ENTITY_LIGHTNING_BOLT_THUNDER: u16 = 663;
+    pub const ENTITY_LINGERING_POTION_THROW: u16 = 664;
+    pub const ENTITY_LLAMA_AMBIENT: u16 = 665;
+    pub const ENTITY_LLAMA_ANGRY: u16 = 666;
+    pub const ENTITY_LLAMA_CHEST: u16 = 667;
+    pub const ENTITY_LLAMA_DEATH: u16 = 668;
+    pub const ENTITY_LLAMA_EAT: u16 = 669;
+    pub const ENTITY_LLAMA_HURT: u16 = 670;
+    pub const ENTITY_LLAMA_SPIT: u16 = 671;
+    pub const ENTITY_LLAMA_STEP: u16 = 672;
+    pub const ENTITY_LLAMA_SWAG: u16 = 673;
+    pub const ITEM_LLAMA_CARPET_UNEQUIP: u16 = 674;
+    pub const ENTITY_MAGMA_CUBE_DEATH_SMALL: u16 = 675;
+    pub const ITEM_LODESTONE_COMPASS_LOCK: u16 = 676;
+    pub const ITEM_SPEAR_LUNGE_1: u16 = 677;
+    pub const ITEM_SPEAR_LUNGE_2: u16 = 678;
+    pub const ITEM_SPEAR_LUNGE_3: u16 = 679;
+    pub const ITEM_MACE_SMASH_AIR: u16 = 680;
+    pub const ITEM_MACE_SMASH_GROUND: u16 = 681;
+    pub const ITEM_MACE_SMASH_GROUND_HEAVY: u16 = 682;
+    pub const ENTITY_MAGMA_CUBE_DEATH: u16 = 683;
+    pub const ENTITY_MAGMA_CUBE_HURT: u16 = 684;
+    pub const ENTITY_MAGMA_CUBE_HURT_SMALL: u16 = 685;
+    pub const ENTITY_MAGMA_CUBE_JUMP: u16 = 686;
+    pub const ENTITY_MAGMA_CUBE_SQUISH: u16 = 687;
+    pub const ENTITY_MAGMA_CUBE_SQUISH_SMALL: u16 = 688;
+    pub const BLOCK_METAL_PRESSURE_PLATE_CLICK_OFF: u16 = 689;
+    pub const BLOCK_METAL_PRESSURE_PLATE_CLICK_ON: u16 = 690;
+    pub const ENTITY_MINECART_INSIDE_UNDERWATER: u16 = 691;
+    pub const ENTITY_MINECART_INSIDE: u16 = 692;
+    pub const ENTITY_MINECART_RIDING: u16 = 693;
+    pub const ENTITY_MOOSHROOM_CONVERT: u16 = 694;
+    pub const ENTITY_MOOSHROOM_EAT: u16 = 695;
+    pub const ENTITY_MOOSHROOM_MILK: u16 = 696;
+    pub const ENTITY_MOOSHROOM_SUSPICIOUS_MILK: u16 = 697;
+    pub const ENTITY_MOOSHROOM_SHEAR: u16 = 698;
+    pub const ENTITY_MULE_AMBIENT: u16 = 699;
+    pub const ENTITY_MULE_ANGRY: u16 = 700;
+    pub const ENTITY_MULE_CHEST: u16 = 701;
+    pub const ENTITY_MULE_DEATH: u16 = 702;
+    pub const ENTITY_MULE_EAT: u16 = 703;
+    pub const ENTITY_MULE_HURT: u16 = 704;
+    pub const ENTITY_MULE_JUMP: u16 = 705;
+    pub const MUSIC_CREATIVE: u16 = 706;
+    pub const MUSIC_CREDITS: u16 = 707;
+    pub const MUSIC_DISC_5: u16 = 708;
+    pub const MUSIC_DISC_11: u16 = 709;
+    pub const MUSIC_DISC_13: u16 = 710;
+    pub const MUSIC_DISC_BLOCKS: u16 = 711;
+    pub const MUSIC_DISC_BOUNCE: u16 = 712;
+    pub const MUSIC_DISC_CAT: u16 = 713;
+    pub const MUSIC_DISC_CHIRP: u16 = 714;
+    pub const MUSIC_DISC_FAR: u16 = 715;
+    pub const MUSIC_DISC_FLURRY: u16 = 716;
+    pub const MUSIC_DISC_LAVA_CHICKEN: u16 = 717;
+    pub const MUSIC_DISC_MALL: u16 = 718;
+    pub const MUSIC_DISC_MELLOHI: u16 = 719;
+    pub const MUSIC_DISC_PIGSTEP: u16 = 720;
+    pub const MUSIC_DISC_STAL: u16 = 721;
+    pub const MUSIC_DISC_STRAD: u16 = 722;
+    pub const MUSIC_DISC_WAIT: u16 = 723;
+    pub const MUSIC_DISC_WARD: u16 = 724;
+    pub const MUSIC_DISC_OTHERSIDE: u16 = 725;
+    pub const MUSIC_DISC_RELIC: u16 = 726;
+    pub const MUSIC_DISC_CREATOR: u16 = 727;
+    pub const MUSIC_DISC_CREATOR_MUSIC_BOX: u16 = 728;
+    pub const MUSIC_DISC_PRECIPICE: u16 = 729;
+    pub const MUSIC_DISC_TEARS: u16 = 730;
+    pub const MUSIC_DRAGON: u16 = 731;
+    pub const MUSIC_END: u16 = 732;
+    pub const MUSIC_GAME: u16 = 733;
+    pub const MUSIC_MENU: u16 = 734;
+    pub const MUSIC_NETHER_BASALT_DELTAS: u16 = 735;
+    pub const MUSIC_NETHER_CRIMSON_FOREST: u16 = 736;
+    pub const MUSIC_OVERWORLD_DEEP_DARK: u16 = 737;
+    pub const MUSIC_OVERWORLD_DRIPSTONE_CAVES: u16 = 738;
+    pub const MUSIC_OVERWORLD_GROVE: u16 = 739;
+    pub const MUSIC_OVERWORLD_JAGGED_PEAKS: u16 = 740;
+    pub const MUSIC_OVERWORLD_LUSH_CAVES: u16 = 741;
+    pub const MUSIC_OVERWORLD_SWAMP: u16 = 742;
+    pub const MUSIC_OVERWORLD_FOREST: u16 = 743;
+    pub const MUSIC_OVERWORLD_OLD_GROWTH_TAIGA: u16 = 744;
+    pub const MUSIC_OVERWORLD_MEADOW: u16 = 745;
+    pub const MUSIC_OVERWORLD_CHERRY_GROVE: u16 = 746;
+    pub const MUSIC_NETHER_NETHER_WASTES: u16 = 747;
+    pub const MUSIC_OVERWORLD_FROZEN_PEAKS: u16 = 748;
+    pub const MUSIC_OVERWORLD_SNOWY_SLOPES: u16 = 749;
+    pub const MUSIC_NETHER_SOUL_SAND_VALLEY: u16 = 750;
+    pub const MUSIC_OVERWORLD_STONY_PEAKS: u16 = 751;
+    pub const MUSIC_NETHER_WARPED_FOREST: u16 = 752;
+    pub const MUSIC_OVERWORLD_FLOWER_FOREST: u16 = 753;
+    pub const MUSIC_OVERWORLD_DESERT: u16 = 754;
+    pub const MUSIC_OVERWORLD_BADLANDS: u16 = 755;
+    pub const MUSIC_OVERWORLD_JUNGLE: u16 = 756;
+    pub const MUSIC_OVERWORLD_SPARSE_JUNGLE: u16 = 757;
+    pub const MUSIC_OVERWORLD_BAMBOO_JUNGLE: u16 = 758;
+    pub const MUSIC_OVERWORLD_SULFUR_CAVES: u16 = 759;
+    pub const MUSIC_UNDER_WATER: u16 = 760;
+    pub const ENTITY_NAUTILUS_AMBIENT: u16 = 761;
+    pub const ENTITY_NAUTILUS_AMBIENT_LAND: u16 = 762;
+    pub const ENTITY_NAUTILUS_DASH: u16 = 763;
+    pub const ENTITY_NAUTILUS_DASH_LAND: u16 = 764;
+    pub const ENTITY_NAUTILUS_DASH_READY: u16 = 765;
+    pub const ENTITY_NAUTILUS_DASH_READY_LAND: u16 = 766;
+    pub const ENTITY_NAUTILUS_DEATH: u16 = 767;
+    pub const ENTITY_NAUTILUS_DEATH_LAND: u16 = 768;
+    pub const ENTITY_NAUTILUS_EAT: u16 = 769;
+    pub const ENTITY_NAUTILUS_HURT: u16 = 770;
+    pub const ENTITY_NAUTILUS_HURT_LAND: u16 = 771;
+    pub const ENTITY_NAUTILUS_SWIM: u16 = 772;
+    pub const BLOCK_NETHER_WART_BREAK: u16 = 773;
+    pub const ITEM_NETHER_WART_PLANT: u16 = 774;
+    pub const BLOCK_NETHER_WOOD_DOOR_CLOSE: u16 = 775;
+    pub const BLOCK_NETHER_WOOD_DOOR_OPEN: u16 = 776;
+    pub const BLOCK_NETHER_WOOD_TRAPDOOR_CLOSE: u16 = 777;
+    pub const BLOCK_NETHER_WOOD_TRAPDOOR_OPEN: u16 = 778;
+    pub const BLOCK_NETHER_WOOD_BUTTON_CLICK_OFF: u16 = 779;
+    pub const BLOCK_NETHER_WOOD_BUTTON_CLICK_ON: u16 = 780;
+    pub const BLOCK_NETHER_WOOD_PRESSURE_PLATE_CLICK_OFF: u16 = 781;
+    pub const BLOCK_NETHER_WOOD_PRESSURE_PLATE_CLICK_ON: u16 = 782;
+    pub const BLOCK_NETHER_WOOD_FENCE_GATE_CLOSE: u16 = 783;
+    pub const BLOCK_NETHER_WOOD_FENCE_GATE_OPEN: u16 = 784;
+    pub const BLOCK_NOTE_BLOCK_BASEDRUM: u16 = 785;
+    pub const BLOCK_NOTE_BLOCK_BASS: u16 = 786;
+    pub const BLOCK_NOTE_BLOCK_BELL: u16 = 787;
+    pub const BLOCK_NOTE_BLOCK_CHIME: u16 = 788;
+    pub const BLOCK_NOTE_BLOCK_FLUTE: u16 = 789;
+    pub const BLOCK_NOTE_BLOCK_GUITAR: u16 = 790;
+    pub const BLOCK_NOTE_BLOCK_HARP: u16 = 791;
+    pub const BLOCK_NOTE_BLOCK_HAT: u16 = 792;
+    pub const BLOCK_NOTE_BLOCK_PLING: u16 = 793;
+    pub const BLOCK_NOTE_BLOCK_SNARE: u16 = 794;
+    pub const BLOCK_NOTE_BLOCK_TRUMPET: u16 = 795;
+    pub const BLOCK_NOTE_BLOCK_TRUMPET_EXPOSED: u16 = 796;
+    pub const BLOCK_NOTE_BLOCK_TRUMPET_OXIDIZED: u16 = 797;
+    pub const BLOCK_NOTE_BLOCK_TRUMPET_WEATHERED: u16 = 798;
+    pub const BLOCK_NOTE_BLOCK_XYLOPHONE: u16 = 799;
+    pub const BLOCK_NOTE_BLOCK_IRON_XYLOPHONE: u16 = 800;
+    pub const BLOCK_NOTE_BLOCK_COW_BELL: u16 = 801;
+    pub const BLOCK_NOTE_BLOCK_DIDGERIDOO: u16 = 802;
+    pub const BLOCK_NOTE_BLOCK_BIT: u16 = 803;
+    pub const BLOCK_NOTE_BLOCK_BANJO: u16 = 804;
+    pub const BLOCK_NOTE_BLOCK_IMITATE_ZOMBIE: u16 = 805;
+    pub const BLOCK_NOTE_BLOCK_IMITATE_SKELETON: u16 = 806;
+    pub const BLOCK_NOTE_BLOCK_IMITATE_CREEPER: u16 = 807;
+    pub const BLOCK_NOTE_BLOCK_IMITATE_ENDER_DRAGON: u16 = 808;
+    pub const BLOCK_NOTE_BLOCK_IMITATE_WITHER_SKELETON: u16 = 809;
+    pub const BLOCK_NOTE_BLOCK_IMITATE_PIGLIN: u16 = 810;
+    pub const ENTITY_OCELOT_HURT: u16 = 811;
+    pub const ENTITY_OCELOT_AMBIENT: u16 = 812;
+    pub const ENTITY_OCELOT_DEATH: u16 = 813;
+    pub const ITEM_OMINOUS_BOTTLE_DISPOSE: u16 = 814;
+    pub const ENTITY_PAINTING_BREAK: u16 = 815;
+    pub const ENTITY_PAINTING_PLACE: u16 = 816;
+    pub const BLOCK_PALE_HANGING_MOSS_IDLE: u16 = 817;
+    pub const ENTITY_PANDA_PRE_SNEEZE: u16 = 818;
+    pub const ENTITY_PANDA_SNEEZE: u16 = 819;
+    pub const ENTITY_PANDA_AMBIENT: u16 = 820;
+    pub const ENTITY_PANDA_DEATH: u16 = 821;
+    pub const ENTITY_PANDA_EAT: u16 = 822;
+    pub const ENTITY_PANDA_STEP: u16 = 823;
+    pub const ENTITY_PANDA_CANT_BREED: u16 = 824;
+    pub const ENTITY_PANDA_AGGRESSIVE_AMBIENT: u16 = 825;
+    pub const ENTITY_PANDA_WORRIED_AMBIENT: u16 = 826;
+    pub const ENTITY_PANDA_HURT: u16 = 827;
+    pub const ENTITY_PANDA_BITE: u16 = 828;
+    pub const ENTITY_PARCHED_AMBIENT: u16 = 829;
+    pub const ENTITY_PARCHED_DEATH: u16 = 830;
+    pub const ENTITY_PARCHED_HURT: u16 = 831;
+    pub const ENTITY_PARCHED_STEP: u16 = 832;
+    pub const ENTITY_PARROT_AMBIENT: u16 = 833;
+    pub const ENTITY_PARROT_DEATH: u16 = 834;
+    pub const ENTITY_PARROT_EAT: u16 = 835;
+    pub const ENTITY_PARROT_FLY: u16 = 836;
+    pub const ENTITY_PARROT_HURT: u16 = 837;
+    pub const ENTITY_PARROT_IMITATE_BLAZE: u16 = 838;
+    pub const ENTITY_PARROT_IMITATE_BOGGED: u16 = 839;
+    pub const ENTITY_PARROT_IMITATE_BREEZE: u16 = 840;
+    pub const ENTITY_PARROT_IMITATE_CAMEL_HUSK: u16 = 841;
+    pub const ENTITY_PARROT_IMITATE_CREAKING: u16 = 842;
+    pub const ENTITY_PARROT_IMITATE_CREEPER: u16 = 843;
+    pub const ENTITY_PARROT_IMITATE_DROWNED: u16 = 844;
+    pub const ENTITY_PARROT_IMITATE_ELDER_GUARDIAN: u16 = 845;
+    pub const ENTITY_PARROT_IMITATE_ENDER_DRAGON: u16 = 846;
+    pub const ENTITY_PARROT_IMITATE_ENDERMITE: u16 = 847;
+    pub const ENTITY_PARROT_IMITATE_EVOKER: u16 = 848;
+    pub const ENTITY_PARROT_IMITATE_FROSTBITE: u16 = 849;
+    pub const ENTITY_PARROT_IMITATE_GHAST: u16 = 850;
+    pub const ENTITY_PARROT_IMITATE_GUARDIAN: u16 = 851;
+    pub const ENTITY_PARROT_IMITATE_HOGLIN: u16 = 852;
+    pub const ENTITY_PARROT_IMITATE_HUSK: u16 = 853;
+    pub const ENTITY_PARROT_IMITATE_ILLUSIONER: u16 = 854;
+    pub const ENTITY_PARROT_IMITATE_MAGMA_CUBE: u16 = 855;
+    pub const ENTITY_PARROT_IMITATE_PHANTOM: u16 = 856;
+    pub const ENTITY_PARROT_IMITATE_PARCHED: u16 = 857;
+    pub const ENTITY_PARROT_IMITATE_PIGLIN: u16 = 858;
+    pub const ENTITY_PARROT_IMITATE_PIGLIN_BRUTE: u16 = 859;
+    pub const ENTITY_PARROT_IMITATE_PILLAGER: u16 = 860;
+    pub const ENTITY_PARROT_IMITATE_RAVAGER: u16 = 861;
+    pub const ENTITY_PARROT_IMITATE_SHULKER: u16 = 862;
+    pub const ENTITY_PARROT_IMITATE_SILVERFISH: u16 = 863;
+    pub const ENTITY_PARROT_IMITATE_SKELETON: u16 = 864;
+    pub const ENTITY_PARROT_IMITATE_SLIME: u16 = 865;
+    pub const ENTITY_PARROT_IMITATE_SPIDER: u16 = 866;
+    pub const ENTITY_PARROT_IMITATE_STRAY: u16 = 867;
+    pub const ENTITY_PARROT_IMITATE_VEX: u16 = 868;
+    pub const ENTITY_PARROT_IMITATE_VINDICATOR: u16 = 869;
+    pub const ENTITY_PARROT_IMITATE_WARDEN: u16 = 870;
+    pub const ENTITY_PARROT_IMITATE_WITCH: u16 = 871;
+    pub const ENTITY_PARROT_IMITATE_WITHER: u16 = 872;
+    pub const ENTITY_PARROT_IMITATE_WITHER_SKELETON: u16 = 873;
+    pub const ENTITY_PARROT_IMITATE_ZOGLIN: u16 = 874;
+    pub const ENTITY_PARROT_IMITATE_ZOMBIE: u16 = 875;
+    pub const ENTITY_PARROT_IMITATE_ZOMBIE_HORSE: u16 = 876;
+    pub const ENTITY_PARROT_IMITATE_ZOMBIE_NAUTILUS: u16 = 877;
+    pub const ENTITY_PARROT_IMITATE_ZOMBIE_VILLAGER: u16 = 878;
+    pub const ENTITY_PARROT_STEP: u16 = 879;
+    pub const ENTITY_PHANTOM_AMBIENT: u16 = 880;
+    pub const ENTITY_PHANTOM_BITE: u16 = 881;
+    pub const ENTITY_PHANTOM_DEATH: u16 = 882;
+    pub const ENTITY_PHANTOM_FLAP: u16 = 883;
+    pub const ENTITY_PHANTOM_HURT: u16 = 884;
+    pub const ENTITY_PHANTOM_SWOOP: u16 = 885;
+    pub const ENTITY_PIG_SADDLE: u16 = 886;
+    pub const ENTITY_PIG_STEP: u16 = 887;
+    pub const ENTITY_BABY_PIG_AMBIENT: u16 = 888;
+    pub const ENTITY_BABY_PIG_HURT: u16 = 889;
+    pub const ENTITY_BABY_PIG_DEATH: u16 = 890;
+    pub const ENTITY_BABY_PIG_STEP: u16 = 891;
+    pub const ENTITY_BABY_PIG_EAT: u16 = 892;
+    pub const ENTITY_PIG_AMBIENT: u16 = 893;
+    pub const ENTITY_PIG_HURT: u16 = 894;
+    pub const ENTITY_PIG_DEATH: u16 = 895;
+    pub const ENTITY_PIG_EAT: u16 = 896;
+    pub const ENTITY_PIG_MINI_AMBIENT: u16 = 897;
+    pub const ENTITY_PIG_MINI_HURT: u16 = 898;
+    pub const ENTITY_PIG_MINI_DEATH: u16 = 899;
+    pub const ENTITY_PIG_MINI_EAT: u16 = 900;
+    pub const ENTITY_PIG_BIG_AMBIENT: u16 = 901;
+    pub const ENTITY_PIG_BIG_HURT: u16 = 902;
+    pub const ENTITY_PIG_BIG_DEATH: u16 = 903;
+    pub const ENTITY_PIG_BIG_EAT: u16 = 904;
+    pub const ENTITY_PIGLIN_ADMIRING_ITEM: u16 = 905;
+    pub const ENTITY_PIGLIN_AMBIENT: u16 = 906;
+    pub const ENTITY_PIGLIN_ANGRY: u16 = 907;
+    pub const ENTITY_PIGLIN_CELEBRATE: u16 = 908;
+    pub const ENTITY_PIGLIN_DEATH: u16 = 909;
+    pub const ENTITY_PIGLIN_JEALOUS: u16 = 910;
+    pub const ENTITY_PIGLIN_HURT: u16 = 911;
+    pub const ENTITY_PIGLIN_RETREAT: u16 = 912;
+    pub const ENTITY_PIGLIN_STEP: u16 = 913;
+    pub const ENTITY_PIGLIN_CONVERTED_TO_ZOMBIFIED: u16 = 914;
+    pub const ENTITY_PIGLIN_BRUTE_AMBIENT: u16 = 915;
+    pub const ENTITY_PIGLIN_BRUTE_ANGRY: u16 = 916;
+    pub const ENTITY_PIGLIN_BRUTE_DEATH: u16 = 917;
+    pub const ENTITY_PIGLIN_BRUTE_HURT: u16 = 918;
+    pub const ENTITY_PIGLIN_BRUTE_STEP: u16 = 919;
+    pub const ENTITY_PIGLIN_BRUTE_CONVERTED_TO_ZOMBIFIED: u16 = 920;
+    pub const ENTITY_PILLAGER_AMBIENT: u16 = 921;
+    pub const ENTITY_PILLAGER_CELEBRATE: u16 = 922;
+    pub const ENTITY_PILLAGER_DEATH: u16 = 923;
+    pub const ENTITY_PILLAGER_HURT: u16 = 924;
+    pub const BLOCK_PISTON_CONTRACT: u16 = 925;
+    pub const BLOCK_PISTON_EXTEND: u16 = 926;
+    pub const ENTITY_PLAYER_ATTACK_CRIT: u16 = 927;
+    pub const ENTITY_PLAYER_ATTACK_KNOCKBACK: u16 = 928;
+    pub const ENTITY_PLAYER_ATTACK_NODAMAGE: u16 = 929;
+    pub const ENTITY_PLAYER_ATTACK_STRONG: u16 = 930;
+    pub const ENTITY_PLAYER_ATTACK_SWEEP: u16 = 931;
+    pub const ENTITY_PLAYER_ATTACK_WEAK: u16 = 932;
+    pub const ENTITY_PLAYER_BIG_FALL: u16 = 933;
+    pub const ENTITY_PLAYER_BREATH: u16 = 934;
+    pub const ENTITY_PLAYER_BURP: u16 = 935;
+    pub const ENTITY_PLAYER_DEATH: u16 = 936;
+    pub const ENTITY_PLAYER_HURT: u16 = 937;
+    pub const ENTITY_PLAYER_HURT_DROWN: u16 = 938;
+    pub const ENTITY_PLAYER_HURT_FREEZE: u16 = 939;
+    pub const ENTITY_PLAYER_HURT_ON_FIRE: u16 = 940;
+    pub const ENTITY_PLAYER_HURT_SWEET_BERRY_BUSH: u16 = 941;
+    pub const ENTITY_PLAYER_LEVELUP: u16 = 942;
+    pub const ENTITY_PLAYER_SMALL_FALL: u16 = 943;
+    pub const ENTITY_PLAYER_SPLASH: u16 = 944;
+    pub const ENTITY_PLAYER_SPLASH_HIGH_SPEED: u16 = 945;
+    pub const ENTITY_PLAYER_SWIM: u16 = 946;
+    pub const ENTITY_PLAYER_TELEPORT: u16 = 947;
+    pub const ENTITY_POLAR_BEAR_AMBIENT: u16 = 948;
+    pub const ENTITY_POLAR_BEAR_AMBIENT_BABY: u16 = 949;
+    pub const ENTITY_POLAR_BEAR_DEATH: u16 = 950;
+    pub const ENTITY_POLAR_BEAR_HURT: u16 = 951;
+    pub const ENTITY_POLAR_BEAR_STEP: u16 = 952;
+    pub const ENTITY_POLAR_BEAR_WARNING: u16 = 953;
+    pub const BLOCK_PORTAL_AMBIENT: u16 = 954;
+    pub const BLOCK_PORTAL_TRAVEL: u16 = 955;
+    pub const BLOCK_PORTAL_TRIGGER: u16 = 956;
+    pub const ENTITY_PUFFER_FISH_BLOW_OUT: u16 = 957;
+    pub const ENTITY_PUFFER_FISH_BLOW_UP: u16 = 958;
+    pub const ENTITY_PUFFER_FISH_DEATH: u16 = 959;
+    pub const ENTITY_PUFFER_FISH_FLOP: u16 = 960;
+    pub const ENTITY_PUFFER_FISH_HURT: u16 = 961;
+    pub const ENTITY_PUFFER_FISH_STING: u16 = 962;
+    pub const BLOCK_PUMPKIN_CARVE: u16 = 963;
+    pub const ENTITY_RABBIT_AMBIENT: u16 = 964;
+    pub const ENTITY_RABBIT_ATTACK: u16 = 965;
+    pub const ENTITY_RABBIT_DEATH: u16 = 966;
+    pub const ENTITY_RABBIT_HURT: u16 = 967;
+    pub const ENTITY_RABBIT_JUMP: u16 = 968;
+    pub const EVENT_RAID_HORN: u16 = 969;
+    pub const ENTITY_RAVAGER_AMBIENT: u16 = 970;
+    pub const ENTITY_RAVAGER_ATTACK: u16 = 971;
+    pub const ENTITY_RAVAGER_CELEBRATE: u16 = 972;
+    pub const ENTITY_RAVAGER_DEATH: u16 = 973;
+    pub const ENTITY_RAVAGER_HURT: u16 = 974;
+    pub const ENTITY_RAVAGER_STEP: u16 = 975;
+    pub const ENTITY_RAVAGER_STUNNED: u16 = 976;
+    pub const ENTITY_RAVAGER_ROAR: u16 = 977;
+    pub const BLOCK_REDSTONE_TORCH_BURNOUT: u16 = 978;
+    pub const BLOCK_RESPAWN_ANCHOR_AMBIENT: u16 = 979;
+    pub const BLOCK_RESPAWN_ANCHOR_CHARGE: u16 = 980;
+    pub const BLOCK_RESPAWN_ANCHOR_DEPLETE: u16 = 981;
+    pub const BLOCK_RESPAWN_ANCHOR_SET_SPAWN: u16 = 982;
+    pub const ENTITY_SALMON_AMBIENT: u16 = 983;
+    pub const ENTITY_SALMON_DEATH: u16 = 984;
+    pub const ENTITY_SALMON_FLOP: u16 = 985;
+    pub const ENTITY_SALMON_HURT: u16 = 986;
+    pub const BLOCK_SAND_IDLE: u16 = 987;
+    pub const BLOCK_SCULK_SPREAD: u16 = 988;
+    pub const BLOCK_SCULK_CHARGE: u16 = 989;
+    pub const BLOCK_SCULK_CATALYST_BLOOM: u16 = 990;
+    pub const BLOCK_SCULK_SENSOR_CLICKING: u16 = 991;
+    pub const BLOCK_SCULK_SENSOR_CLICKING_STOP: u16 = 992;
+    pub const BLOCK_SCULK_SHRIEKER_SHRIEK: u16 = 993;
+    pub const ENTITY_SHEEP_AMBIENT: u16 = 994;
+    pub const ENTITY_SHEEP_DEATH: u16 = 995;
+    pub const ENTITY_SHEEP_HURT: u16 = 996;
+    pub const ENTITY_SHEEP_SHEAR: u16 = 997;
+    pub const ENTITY_SHEEP_STEP: u16 = 998;
+    pub const ITEM_SHEARS_SNIP: u16 = 999;
+    pub const BLOCK_SHELF_ACTIVATE: u16 = 1000;
+    pub const BLOCK_SHELF_DEACTIVATE: u16 = 1001;
+    pub const BLOCK_SHELF_MULTI_SWAP: u16 = 1002;
+    pub const BLOCK_SHELF_PLACE_ITEM: u16 = 1003;
+    pub const BLOCK_SHELF_SINGLE_SWAP: u16 = 1004;
+    pub const BLOCK_SHELF_TAKE_ITEM: u16 = 1005;
+    pub const ITEM_SHIELD_BLOCK: u16 = 1006;
+    pub const ITEM_SHIELD_BREAK: u16 = 1007;
+    pub const ITEM_SHOVEL_FLATTEN: u16 = 1008;
+    pub const ENTITY_SHULKER_AMBIENT: u16 = 1009;
+    pub const BLOCK_SHULKER_BOX_CLOSE: u16 = 1010;
+    pub const BLOCK_SHULKER_BOX_OPEN: u16 = 1011;
+    pub const ENTITY_SHULKER_BULLET_HIT: u16 = 1012;
+    pub const ENTITY_SHULKER_BULLET_HURT: u16 = 1013;
+    pub const ENTITY_SHULKER_CLOSE: u16 = 1014;
+    pub const ENTITY_SHULKER_DEATH: u16 = 1015;
+    pub const ENTITY_SHULKER_HURT: u16 = 1016;
+    pub const ENTITY_SHULKER_HURT_CLOSED: u16 = 1017;
+    pub const ENTITY_SHULKER_OPEN: u16 = 1018;
+    pub const ENTITY_SHULKER_SHOOT: u16 = 1019;
+    pub const ENTITY_SHULKER_TELEPORT: u16 = 1020;
+    pub const ENTITY_SILVERFISH_AMBIENT: u16 = 1021;
+    pub const ENTITY_SILVERFISH_DEATH: u16 = 1022;
+    pub const ENTITY_SILVERFISH_HURT: u16 = 1023;
+    pub const ENTITY_SILVERFISH_STEP: u16 = 1024;
+    pub const ENTITY_SKELETON_AMBIENT: u16 = 1025;
+    pub const ENTITY_SKELETON_CONVERTED_TO_STRAY: u16 = 1026;
+    pub const ENTITY_SKELETON_DEATH: u16 = 1027;
+    pub const ENTITY_SKELETON_HORSE_AMBIENT: u16 = 1028;
+    pub const ENTITY_SKELETON_HORSE_DEATH: u16 = 1029;
+    pub const ENTITY_SKELETON_HORSE_HURT: u16 = 1030;
+    pub const ENTITY_SKELETON_HORSE_SWIM: u16 = 1031;
+    pub const ENTITY_SKELETON_HORSE_AMBIENT_WATER: u16 = 1032;
+    pub const ENTITY_SKELETON_HORSE_GALLOP_WATER: u16 = 1033;
+    pub const ENTITY_SKELETON_HORSE_JUMP_WATER: u16 = 1034;
+    pub const ENTITY_SKELETON_HORSE_STEP_WATER: u16 = 1035;
+    pub const ENTITY_SKELETON_HURT: u16 = 1036;
+    pub const ENTITY_SKELETON_SHOOT: u16 = 1037;
+    pub const ENTITY_SKELETON_STEP: u16 = 1038;
+    pub const ENTITY_SLIME_ATTACK: u16 = 1039;
+    pub const ENTITY_SLIME_DEATH: u16 = 1040;
+    pub const ENTITY_SLIME_HURT: u16 = 1041;
+    pub const ENTITY_SLIME_JUMP: u16 = 1042;
+    pub const ENTITY_SLIME_SQUISH: u16 = 1043;
+    pub const PARTICLE_SOUL_ESCAPE: u16 = 1044;
+    pub const ITEM_SPEAR_USE: u16 = 1045;
+    pub const ITEM_SPEAR_HIT: u16 = 1046;
+    pub const ITEM_SPEAR_ATTACK: u16 = 1047;
+    pub const ITEM_SPEAR_WOOD_USE: u16 = 1048;
+    pub const ITEM_SPEAR_WOOD_HIT: u16 = 1049;
+    pub const ITEM_SPEAR_WOOD_ATTACK: u16 = 1050;
+    pub const ENTITY_STRIDER_AMBIENT: u16 = 1051;
+    pub const ENTITY_STRIDER_HAPPY: u16 = 1052;
+    pub const ENTITY_STRIDER_RETREAT: u16 = 1053;
+    pub const ENTITY_STRIDER_DEATH: u16 = 1054;
+    pub const ENTITY_STRIDER_HURT: u16 = 1055;
+    pub const ENTITY_STRIDER_STEP: u16 = 1056;
+    pub const ENTITY_STRIDER_STEP_LAVA: u16 = 1057;
+    pub const ENTITY_STRIDER_EAT: u16 = 1058;
+    pub const ENTITY_STRIDER_SADDLE: u16 = 1059;
+    pub const ENTITY_SLIME_DEATH_SMALL: u16 = 1060;
+    pub const ENTITY_SLIME_HURT_SMALL: u16 = 1061;
+    pub const ENTITY_SLIME_JUMP_SMALL: u16 = 1062;
+    pub const ENTITY_SLIME_SQUISH_SMALL: u16 = 1063;
+    pub const BLOCK_SMITHING_TABLE_USE: u16 = 1064;
+    pub const BLOCK_SMOKER_SMOKE: u16 = 1065;
+    pub const ENTITY_SNIFFER_STEP: u16 = 1066;
+    pub const ENTITY_SNIFFER_EAT: u16 = 1067;
+    pub const ENTITY_SNIFFER_IDLE: u16 = 1068;
+    pub const ENTITY_SNIFFER_HURT: u16 = 1069;
+    pub const ENTITY_SNIFFER_DEATH: u16 = 1070;
+    pub const ENTITY_SNIFFER_DROP_SEED: u16 = 1071;
+    pub const ENTITY_SNIFFER_SCENTING: u16 = 1072;
+    pub const ENTITY_SNIFFER_SNIFFING: u16 = 1073;
+    pub const ENTITY_SNIFFER_SEARCHING: u16 = 1074;
+    pub const ENTITY_SNIFFER_DIGGING: u16 = 1075;
+    pub const ENTITY_SNIFFER_DIGGING_STOP: u16 = 1076;
+    pub const ENTITY_SNIFFER_HAPPY: u16 = 1077;
+    pub const BLOCK_SNIFFER_EGG_PLOP: u16 = 1078;
+    pub const BLOCK_SNIFFER_EGG_CRACK: u16 = 1079;
+    pub const BLOCK_SNIFFER_EGG_HATCH: u16 = 1080;
+    pub const ENTITY_SNOWBALL_THROW: u16 = 1081;
+    pub const ENTITY_SNOW_GOLEM_AMBIENT: u16 = 1082;
+    pub const ENTITY_SNOW_GOLEM_DEATH: u16 = 1083;
+    pub const ENTITY_SNOW_GOLEM_HURT: u16 = 1084;
+    pub const ENTITY_SNOW_GOLEM_SHOOT: u16 = 1085;
+    pub const ENTITY_SNOW_GOLEM_SHEAR: u16 = 1086;
+    pub const ENTITY_SPIDER_AMBIENT: u16 = 1087;
+    pub const ENTITY_SPIDER_DEATH: u16 = 1088;
+    pub const ENTITY_SPIDER_HURT: u16 = 1089;
+    pub const ENTITY_SPIDER_STEP: u16 = 1090;
+    pub const ENTITY_SPLASH_POTION_BREAK: u16 = 1091;
+    pub const ENTITY_SPLASH_POTION_THROW: u16 = 1092;
+    pub const BLOCK_SPONGE_ABSORB: u16 = 1093;
+    pub const ITEM_SPYGLASS_USE: u16 = 1094;
+    pub const ITEM_SPYGLASS_STOP_USING: u16 = 1095;
+    pub const ENTITY_SQUID_AMBIENT: u16 = 1096;
+    pub const ENTITY_SQUID_DEATH: u16 = 1097;
+    pub const ENTITY_SQUID_HURT: u16 = 1098;
+    pub const ENTITY_SQUID_SQUIRT: u16 = 1099;
+    pub const BLOCK_STONE_BUTTON_CLICK_OFF: u16 = 1100;
+    pub const BLOCK_STONE_BUTTON_CLICK_ON: u16 = 1101;
+    pub const BLOCK_STONE_PRESSURE_PLATE_CLICK_OFF: u16 = 1102;
+    pub const BLOCK_STONE_PRESSURE_PLATE_CLICK_ON: u16 = 1103;
+    pub const ENTITY_STRAY_AMBIENT: u16 = 1104;
+    pub const ENTITY_STRAY_DEATH: u16 = 1105;
+    pub const ENTITY_STRAY_HURT: u16 = 1106;
+    pub const ENTITY_STRAY_STEP: u16 = 1107;
+    pub const BLOCK_SULFUR_SPIKE_LAND: u16 = 1108;
+    pub const BLOCK_SWEET_BERRY_BUSH_PICK_BERRIES: u16 = 1109;
+    pub const ENTITY_TADPOLE_DEATH: u16 = 1110;
+    pub const ENTITY_TADPOLE_FLOP: u16 = 1111;
+    pub const ENTITY_TADPOLE_GROW_UP: u16 = 1112;
+    pub const ENTITY_TADPOLE_HURT: u16 = 1113;
+    pub const ENCHANT_THORNS_HIT: u16 = 1114;
+    pub const ENTITY_TNT_PRIMED: u16 = 1115;
+    pub const ITEM_TOTEM_USE: u16 = 1116;
+    pub const ITEM_TRIDENT_HIT: u16 = 1117;
+    pub const ITEM_TRIDENT_HIT_GROUND: u16 = 1118;
+    pub const ITEM_TRIDENT_RETURN: u16 = 1119;
+    pub const ITEM_TRIDENT_RIPTIDE_1: u16 = 1120;
+    pub const ITEM_TRIDENT_RIPTIDE_2: u16 = 1121;
+    pub const ITEM_TRIDENT_RIPTIDE_3: u16 = 1122;
+    pub const ITEM_TRIDENT_THROW: u16 = 1123;
+    pub const ITEM_TRIDENT_THUNDER: u16 = 1124;
+    pub const BLOCK_TRIPWIRE_ATTACH: u16 = 1125;
+    pub const BLOCK_TRIPWIRE_CLICK_OFF: u16 = 1126;
+    pub const BLOCK_TRIPWIRE_CLICK_ON: u16 = 1127;
+    pub const BLOCK_TRIPWIRE_DETACH: u16 = 1128;
+    pub const ENTITY_TROPICAL_FISH_AMBIENT: u16 = 1129;
+    pub const ENTITY_TROPICAL_FISH_DEATH: u16 = 1130;
+    pub const ENTITY_TROPICAL_FISH_FLOP: u16 = 1131;
+    pub const ENTITY_TROPICAL_FISH_HURT: u16 = 1132;
+    pub const ENTITY_TURTLE_AMBIENT_LAND: u16 = 1133;
+    pub const ENTITY_TURTLE_DEATH: u16 = 1134;
+    pub const ENTITY_TURTLE_DEATH_BABY: u16 = 1135;
+    pub const ENTITY_TURTLE_EGG_BREAK: u16 = 1136;
+    pub const ENTITY_TURTLE_EGG_CRACK: u16 = 1137;
+    pub const ENTITY_TURTLE_EGG_HATCH: u16 = 1138;
+    pub const ENTITY_TURTLE_HURT: u16 = 1139;
+    pub const ENTITY_TURTLE_HURT_BABY: u16 = 1140;
+    pub const ENTITY_TURTLE_LAY_EGG: u16 = 1141;
+    pub const ENTITY_TURTLE_SHAMBLE: u16 = 1142;
+    pub const ENTITY_TURTLE_SHAMBLE_BABY: u16 = 1143;
+    pub const ENTITY_TURTLE_SWIM: u16 = 1144;
+    pub const UI_BUTTON_CLICK: u16 = 1145;
+    pub const UI_LOOM_SELECT_PATTERN: u16 = 1146;
+    pub const UI_LOOM_TAKE_RESULT: u16 = 1147;
+    pub const UI_CARTOGRAPHY_TABLE_TAKE_RESULT: u16 = 1148;
+    pub const UI_STONECUTTER_TAKE_RESULT: u16 = 1149;
+    pub const UI_STONECUTTER_SELECT_RECIPE: u16 = 1150;
+    pub const UI_TOAST_CHALLENGE_COMPLETE: u16 = 1151;
+    pub const UI_TOAST_IN: u16 = 1152;
+    pub const UI_TOAST_OUT: u16 = 1153;
+    pub const BLOCK_VAULT_ACTIVATE: u16 = 1154;
+    pub const BLOCK_VAULT_AMBIENT: u16 = 1155;
+    pub const BLOCK_VAULT_CLOSE_SHUTTER: u16 = 1156;
+    pub const BLOCK_VAULT_DEACTIVATE: u16 = 1157;
+    pub const BLOCK_VAULT_EJECT_ITEM: u16 = 1158;
+    pub const BLOCK_VAULT_REJECT_REWARDED_PLAYER: u16 = 1159;
+    pub const BLOCK_VAULT_INSERT_ITEM: u16 = 1160;
+    pub const BLOCK_VAULT_INSERT_ITEM_FAIL: u16 = 1161;
+    pub const BLOCK_VAULT_OPEN_SHUTTER: u16 = 1162;
+    pub const ENTITY_VEX_AMBIENT: u16 = 1163;
+    pub const ENTITY_VEX_CHARGE: u16 = 1164;
+    pub const ENTITY_VEX_DEATH: u16 = 1165;
+    pub const ENTITY_VEX_HURT: u16 = 1166;
+    pub const ENTITY_VILLAGER_AMBIENT: u16 = 1167;
+    pub const ENTITY_VILLAGER_CELEBRATE: u16 = 1168;
+    pub const ENTITY_VILLAGER_DEATH: u16 = 1169;
+    pub const ENTITY_VILLAGER_HURT: u16 = 1170;
+    pub const ENTITY_VILLAGER_NO: u16 = 1171;
+    pub const ENTITY_VILLAGER_TRADE: u16 = 1172;
+    pub const ENTITY_VILLAGER_YES: u16 = 1173;
+    pub const ENTITY_VILLAGER_WORK_ARMORER: u16 = 1174;
+    pub const ENTITY_VILLAGER_WORK_BUTCHER: u16 = 1175;
+    pub const ENTITY_VILLAGER_WORK_CARTOGRAPHER: u16 = 1176;
+    pub const ENTITY_VILLAGER_WORK_CLERIC: u16 = 1177;
+    pub const ENTITY_VILLAGER_WORK_FARMER: u16 = 1178;
+    pub const ENTITY_VILLAGER_WORK_FISHERMAN: u16 = 1179;
+    pub const ENTITY_VILLAGER_WORK_FLETCHER: u16 = 1180;
+    pub const ENTITY_VILLAGER_WORK_LEATHERWORKER: u16 = 1181;
+    pub const ENTITY_VILLAGER_WORK_LIBRARIAN: u16 = 1182;
+    pub const ENTITY_VILLAGER_WORK_MASON: u16 = 1183;
+    pub const ENTITY_VILLAGER_WORK_SHEPHERD: u16 = 1184;
+    pub const ENTITY_VILLAGER_WORK_TOOLSMITH: u16 = 1185;
+    pub const ENTITY_VILLAGER_WORK_WEAPONSMITH: u16 = 1186;
+    pub const ENTITY_VINDICATOR_AMBIENT: u16 = 1187;
+    pub const ENTITY_VINDICATOR_CELEBRATE: u16 = 1188;
+    pub const ENTITY_VINDICATOR_DEATH: u16 = 1189;
+    pub const ENTITY_VINDICATOR_HURT: u16 = 1190;
+    pub const ENTITY_WANDERING_TRADER_AMBIENT: u16 = 1191;
+    pub const ENTITY_WANDERING_TRADER_DEATH: u16 = 1192;
+    pub const ENTITY_WANDERING_TRADER_DISAPPEARED: u16 = 1193;
+    pub const ENTITY_WANDERING_TRADER_DRINK_MILK: u16 = 1194;
+    pub const ENTITY_WANDERING_TRADER_DRINK_POTION: u16 = 1195;
+    pub const ENTITY_WANDERING_TRADER_HURT: u16 = 1196;
+    pub const ENTITY_WANDERING_TRADER_NO: u16 = 1197;
+    pub const ENTITY_WANDERING_TRADER_REAPPEARED: u16 = 1198;
+    pub const ENTITY_WANDERING_TRADER_TRADE: u16 = 1199;
+    pub const ENTITY_WANDERING_TRADER_YES: u16 = 1200;
+    pub const ENTITY_WARDEN_AGITATED: u16 = 1201;
+    pub const ENTITY_WARDEN_AMBIENT: u16 = 1202;
+    pub const ENTITY_WARDEN_ANGRY: u16 = 1203;
+    pub const ENTITY_WARDEN_ATTACK_IMPACT: u16 = 1204;
+    pub const ENTITY_WARDEN_DEATH: u16 = 1205;
+    pub const ENTITY_WARDEN_DIG: u16 = 1206;
+    pub const ENTITY_WARDEN_EMERGE: u16 = 1207;
+    pub const ENTITY_WARDEN_HEARTBEAT: u16 = 1208;
+    pub const ENTITY_WARDEN_HURT: u16 = 1209;
+    pub const ENTITY_WARDEN_LISTENING: u16 = 1210;
+    pub const ENTITY_WARDEN_LISTENING_ANGRY: u16 = 1211;
+    pub const ENTITY_WARDEN_NEARBY_CLOSE: u16 = 1212;
+    pub const ENTITY_WARDEN_NEARBY_CLOSER: u16 = 1213;
+    pub const ENTITY_WARDEN_NEARBY_CLOSEST: u16 = 1214;
+    pub const ENTITY_WARDEN_ROAR: u16 = 1215;
+    pub const ENTITY_WARDEN_SNIFF: u16 = 1216;
+    pub const ENTITY_WARDEN_SONIC_BOOM: u16 = 1217;
+    pub const ENTITY_WARDEN_SONIC_CHARGE: u16 = 1218;
+    pub const ENTITY_WARDEN_STEP: u16 = 1219;
+    pub const ENTITY_WARDEN_TENDRIL_CLICKS: u16 = 1220;
+    pub const BLOCK_HANGING_SIGN_WAXED_INTERACT_FAIL: u16 = 1221;
+    pub const BLOCK_SIGN_WAXED_INTERACT_FAIL: u16 = 1222;
+    pub const BLOCK_WATER_AMBIENT: u16 = 1223;
+    pub const WEATHER_END_FLASH: u16 = 1224;
+    pub const WEATHER_RAIN: u16 = 1225;
+    pub const WEATHER_RAIN_ABOVE: u16 = 1226;
+    pub const BLOCK_WET_SPONGE_DRIES: u16 = 1227;
+    pub const ENTITY_WIND_CHARGE_WIND_BURST: u16 = 1228;
+    pub const ENTITY_WIND_CHARGE_THROW: u16 = 1229;
+    pub const ENTITY_WITCH_AMBIENT: u16 = 1230;
+    pub const ENTITY_WITCH_CELEBRATE: u16 = 1231;
+    pub const ENTITY_WITCH_DEATH: u16 = 1232;
+    pub const ENTITY_WITCH_DRINK: u16 = 1233;
+    pub const ENTITY_WITCH_HURT: u16 = 1234;
+    pub const ENTITY_WITCH_THROW: u16 = 1235;
+    pub const ENTITY_WITHER_AMBIENT: u16 = 1236;
+    pub const ENTITY_WITHER_BREAK_BLOCK: u16 = 1237;
+    pub const ENTITY_WITHER_DEATH: u16 = 1238;
+    pub const ENTITY_WITHER_HURT: u16 = 1239;
+    pub const ENTITY_WITHER_SHOOT: u16 = 1240;
+    pub const ENTITY_WITHER_SKELETON_AMBIENT: u16 = 1241;
+    pub const ENTITY_WITHER_SKELETON_DEATH: u16 = 1242;
+    pub const ENTITY_WITHER_SKELETON_HURT: u16 = 1243;
+    pub const ENTITY_WITHER_SKELETON_STEP: u16 = 1244;
+    pub const ENTITY_WITHER_SPAWN: u16 = 1245;
+    pub const ITEM_WOLF_ARMOR_BREAK: u16 = 1246;
+    pub const ITEM_WOLF_ARMOR_CRACK: u16 = 1247;
+    pub const ITEM_WOLF_ARMOR_DAMAGE: u16 = 1248;
+    pub const ITEM_WOLF_ARMOR_REPAIR: u16 = 1249;
+    pub const ENTITY_WOLF_SHAKE: u16 = 1250;
+    pub const ENTITY_WOLF_STEP: u16 = 1251;
+    pub const ENTITY_BABY_WOLF_AMBIENT: u16 = 1252;
+    pub const ENTITY_BABY_WOLF_DEATH: u16 = 1253;
+    pub const ENTITY_BABY_WOLF_GROWL: u16 = 1254;
+    pub const ENTITY_BABY_WOLF_HURT: u16 = 1255;
+    pub const ENTITY_BABY_WOLF_PANT: u16 = 1256;
+    pub const ENTITY_BABY_WOLF_WHINE: u16 = 1257;
+    pub const ENTITY_BABY_WOLF_STEP: u16 = 1258;
+    pub const ENTITY_WOLF_AMBIENT: u16 = 1259;
+    pub const ENTITY_WOLF_DEATH: u16 = 1260;
+    pub const ENTITY_WOLF_GROWL: u16 = 1261;
+    pub const ENTITY_WOLF_HURT: u16 = 1262;
+    pub const ENTITY_WOLF_PANT: u16 = 1263;
+    pub const ENTITY_WOLF_WHINE: u16 = 1264;
+    pub const ENTITY_WOLF_PUGLIN_AMBIENT: u16 = 1265;
+    pub const ENTITY_WOLF_PUGLIN_DEATH: u16 = 1266;
+    pub const ENTITY_WOLF_PUGLIN_GROWL: u16 = 1267;
+    pub const ENTITY_WOLF_PUGLIN_HURT: u16 = 1268;
+    pub const ENTITY_WOLF_PUGLIN_PANT: u16 = 1269;
+    pub const ENTITY_WOLF_PUGLIN_WHINE: u16 = 1270;
+    pub const ENTITY_WOLF_SAD_AMBIENT: u16 = 1271;
+    pub const ENTITY_WOLF_SAD_DEATH: u16 = 1272;
+    pub const ENTITY_WOLF_SAD_GROWL: u16 = 1273;
+    pub const ENTITY_WOLF_SAD_HURT: u16 = 1274;
+    pub const ENTITY_WOLF_SAD_PANT: u16 = 1275;
+    pub const ENTITY_WOLF_SAD_WHINE: u16 = 1276;
+    pub const ENTITY_WOLF_ANGRY_AMBIENT: u16 = 1277;
+    pub const ENTITY_WOLF_ANGRY_DEATH: u16 = 1278;
+    pub const ENTITY_WOLF_ANGRY_GROWL: u16 = 1279;
+    pub const ENTITY_WOLF_ANGRY_HURT: u16 = 1280;
+    pub const ENTITY_WOLF_ANGRY_PANT: u16 = 1281;
+    pub const ENTITY_WOLF_ANGRY_WHINE: u16 = 1282;
+    pub const ENTITY_WOLF_GRUMPY_AMBIENT: u16 = 1283;
+    pub const ENTITY_WOLF_GRUMPY_DEATH: u16 = 1284;
+    pub const ENTITY_WOLF_GRUMPY_GROWL: u16 = 1285;
+    pub const ENTITY_WOLF_GRUMPY_HURT: u16 = 1286;
+    pub const ENTITY_WOLF_GRUMPY_PANT: u16 = 1287;
+    pub const ENTITY_WOLF_GRUMPY_WHINE: u16 = 1288;
+    pub const ENTITY_WOLF_BIG_AMBIENT: u16 = 1289;
+    pub const ENTITY_WOLF_BIG_DEATH: u16 = 1290;
+    pub const ENTITY_WOLF_BIG_GROWL: u16 = 1291;
+    pub const ENTITY_WOLF_BIG_HURT: u16 = 1292;
+    pub const ENTITY_WOLF_BIG_PANT: u16 = 1293;
+    pub const ENTITY_WOLF_BIG_WHINE: u16 = 1294;
+    pub const ENTITY_WOLF_CUTE_AMBIENT: u16 = 1295;
+    pub const ENTITY_WOLF_CUTE_DEATH: u16 = 1296;
+    pub const ENTITY_WOLF_CUTE_GROWL: u16 = 1297;
+    pub const ENTITY_WOLF_CUTE_HURT: u16 = 1298;
+    pub const ENTITY_WOLF_CUTE_PANT: u16 = 1299;
+    pub const ENTITY_WOLF_CUTE_WHINE: u16 = 1300;
+    pub const BLOCK_WOODEN_DOOR_CLOSE: u16 = 1301;
+    pub const BLOCK_WOODEN_DOOR_OPEN: u16 = 1302;
+    pub const BLOCK_WOODEN_TRAPDOOR_CLOSE: u16 = 1303;
+    pub const BLOCK_WOODEN_TRAPDOOR_OPEN: u16 = 1304;
+    pub const BLOCK_WOODEN_BUTTON_CLICK_OFF: u16 = 1305;
+    pub const BLOCK_WOODEN_BUTTON_CLICK_ON: u16 = 1306;
+    pub const BLOCK_WOODEN_PRESSURE_PLATE_CLICK_OFF: u16 = 1307;
+    pub const BLOCK_WOODEN_PRESSURE_PLATE_CLICK_ON: u16 = 1308;
+    pub const ENTITY_ZOGLIN_AMBIENT: u16 = 1309;
+    pub const ENTITY_ZOGLIN_ANGRY: u16 = 1310;
+    pub const ENTITY_ZOGLIN_ATTACK: u16 = 1311;
+    pub const ENTITY_ZOGLIN_DEATH: u16 = 1312;
+    pub const ENTITY_ZOGLIN_HURT: u16 = 1313;
+    pub const ENTITY_ZOGLIN_STEP: u16 = 1314;
+    pub const ENTITY_ZOMBIE_AMBIENT: u16 = 1315;
+    pub const ENTITY_ZOMBIE_ATTACK_WOODEN_DOOR: u16 = 1316;
+    pub const ENTITY_ZOMBIE_ATTACK_IRON_DOOR: u16 = 1317;
+    pub const ENTITY_ZOMBIE_BREAK_WOODEN_DOOR: u16 = 1318;
+    pub const ENTITY_ZOMBIE_CONVERTED_TO_DROWNED: u16 = 1319;
+    pub const ENTITY_ZOMBIE_DEATH: u16 = 1320;
+    pub const ENTITY_ZOMBIE_DESTROY_EGG: u16 = 1321;
+    pub const ENTITY_ZOMBIE_HORSE_AMBIENT: u16 = 1322;
+    pub const ENTITY_ZOMBIE_HORSE_ANGRY: u16 = 1323;
+    pub const ENTITY_ZOMBIE_HORSE_DEATH: u16 = 1324;
+    pub const ENTITY_ZOMBIE_HORSE_EAT: u16 = 1325;
+    pub const ENTITY_ZOMBIE_HORSE_HURT: u16 = 1326;
+    pub const ENTITY_ZOMBIE_HURT: u16 = 1327;
+    pub const ENTITY_ZOMBIE_INFECT: u16 = 1328;
+    pub const ENTITY_ZOMBIE_NAUTILUS_AMBIENT: u16 = 1329;
+    pub const ENTITY_ZOMBIE_NAUTILUS_AMBIENT_LAND: u16 = 1330;
+    pub const ENTITY_ZOMBIE_NAUTILUS_DASH: u16 = 1331;
+    pub const ENTITY_ZOMBIE_NAUTILUS_DASH_LAND: u16 = 1332;
+    pub const ENTITY_ZOMBIE_NAUTILUS_DASH_READY: u16 = 1333;
+    pub const ENTITY_ZOMBIE_NAUTILUS_DASH_READY_LAND: u16 = 1334;
+    pub const ENTITY_ZOMBIE_NAUTILUS_DEATH: u16 = 1335;
+    pub const ENTITY_ZOMBIE_NAUTILUS_DEATH_LAND: u16 = 1336;
+    pub const ENTITY_ZOMBIE_NAUTILUS_EAT: u16 = 1337;
+    pub const ENTITY_ZOMBIE_NAUTILUS_HURT: u16 = 1338;
+    pub const ENTITY_ZOMBIE_NAUTILUS_HURT_LAND: u16 = 1339;
+    pub const ENTITY_ZOMBIE_NAUTILUS_RIDING: u16 = 1340;
+    pub const ENTITY_ZOMBIE_NAUTILUS_SWIM: u16 = 1341;
+    pub const ENTITY_ZOMBIFIED_PIGLIN_AMBIENT: u16 = 1342;
+    pub const ENTITY_ZOMBIFIED_PIGLIN_ANGRY: u16 = 1343;
+    pub const ENTITY_ZOMBIFIED_PIGLIN_DEATH: u16 = 1344;
+    pub const ENTITY_ZOMBIFIED_PIGLIN_HURT: u16 = 1345;
+    pub const ENTITY_ZOMBIE_STEP: u16 = 1346;
+    pub const ENTITY_ZOMBIE_VILLAGER_AMBIENT: u16 = 1347;
+    pub const ENTITY_ZOMBIE_VILLAGER_CONVERTED: u16 = 1348;
+    pub const ENTITY_ZOMBIE_VILLAGER_CURE: u16 = 1349;
+    pub const ENTITY_ZOMBIE_VILLAGER_DEATH: u16 = 1350;
+    pub const ENTITY_ZOMBIE_VILLAGER_HURT: u16 = 1351;
+    pub const ENTITY_ZOMBIE_VILLAGER_STEP: u16 = 1352;
+    pub const EVENT_MOB_EFFECT_BAD_OMEN: u16 = 1353;
+    pub const EVENT_MOB_EFFECT_TRIAL_OMEN: u16 = 1354;
+    pub const EVENT_MOB_EFFECT_RAID_OMEN: u16 = 1355;
+    pub const ITEM_SADDLE_UNEQUIP: u16 = 1356;
+    pub const ITEM_NAUTILUS_SADDLE_UNDERWATER_EQUIP: u16 = 1357;
+    pub const ITEM_NAUTILUS_SADDLE_EQUIP: u16 = 1358;
+    pub const BLOCK_POTENT_SULFUR_GEYSER_ERUPTION: u16 = 1359;
+    pub const BLOCK_POTENT_SULFUR_GEYSER_ERUPTION_ACTIVE: u16 = 1360;
+    pub const BLOCK_POTENT_SULFUR_GEYSER_CONTINUOUS_ERUPTION: u16 = 1361;
+    pub const BLOCK_POTENT_SULFUR_GEYSER_CONTINUOUS_ERUPTION_ACTIVE: u16 = 1362;
+    pub const ENTITY_SULFUR_CUBE_ABSORB: u16 = 1363;
+    pub const ENTITY_SULFUR_CUBE_BOUNCE: u16 = 1364;
+    pub const ENTITY_SULFUR_CUBE_DEATH: u16 = 1365;
+    pub const ENTITY_SULFUR_CUBE_EJECT: u16 = 1366;
+    pub const ENTITY_SULFUR_CUBE_HURT: u16 = 1367;
+    pub const ENTITY_SULFUR_CUBE_JUMP: u16 = 1368;
+    pub const ENTITY_SULFUR_CUBE_REGULAR_HIT: u16 = 1369;
+    pub const ENTITY_SULFUR_CUBE_REGULAR_PUSH: u16 = 1370;
+    pub const ENTITY_SULFUR_CUBE_BOUNCY_HIT: u16 = 1371;
+    pub const ENTITY_SULFUR_CUBE_BOUNCY_PUSH: u16 = 1372;
+    pub const ENTITY_SULFUR_CUBE_SLOW_BOUNCY_HIT: u16 = 1373;
+    pub const ENTITY_SULFUR_CUBE_SLOW_BOUNCY_PUSH: u16 = 1374;
+    pub const ENTITY_SULFUR_CUBE_SLOW_FLAT_HIT: u16 = 1375;
+    pub const ENTITY_SULFUR_CUBE_SLOW_FLAT_PUSH: u16 = 1376;
+    pub const ENTITY_SULFUR_CUBE_FAST_FLAT_HIT: u16 = 1377;
+    pub const ENTITY_SULFUR_CUBE_FAST_FLAT_PUSH: u16 = 1378;
+    pub const ENTITY_SULFUR_CUBE_LIGHT_HIT: u16 = 1379;
+    pub const ENTITY_SULFUR_CUBE_LIGHT_PUSH: u16 = 1380;
+    pub const ENTITY_SULFUR_CUBE_FAST_SLIDING_HIT: u16 = 1381;
+    pub const ENTITY_SULFUR_CUBE_FAST_SLIDING_PUSH: u16 = 1382;
+    pub const ENTITY_SULFUR_CUBE_SLOW_SLIDING_HIT: u16 = 1383;
+    pub const ENTITY_SULFUR_CUBE_SLOW_SLIDING_PUSH: u16 = 1384;
+    pub const ENTITY_SULFUR_CUBE_STICKY_HIT: u16 = 1385;
+    pub const ENTITY_SULFUR_CUBE_STICKY_PUSH: u16 = 1386;
+    pub const ENTITY_SULFUR_CUBE_HIGH_RESISTANCE_HIT: u16 = 1387;
+    pub const ENTITY_SULFUR_CUBE_HIGH_RESISTANCE_PUSH: u16 = 1388;
+    pub const ENTITY_SULFUR_CUBE_EXPLOSIVE_HIT: u16 = 1389;
+    pub const ENTITY_SULFUR_CUBE_EXPLOSIVE_PUSH: u16 = 1390;
+    pub const ENTITY_SULFUR_CUBE_HOT_HIT: u16 = 1391;
+    pub const ENTITY_SULFUR_CUBE_HOT_PUSH: u16 = 1392;
+    pub const ENTITY_SULFUR_CUBE_SQUISH: u16 = 1393;
+    pub const BLOCK_POTENT_SULFUR_NOXIOUS_GAS: u16 = 1394;
+    pub const ENTITY_SMALL_SULFUR_CUBE_DEATH: u16 = 1395;
+    pub const ENTITY_SMALL_SULFUR_CUBE_HURT: u16 = 1396;
+    pub const ENTITY_SMALL_SULFUR_CUBE_JUMP: u16 = 1397;
+    pub const ENTITY_SMALL_SULFUR_CUBE_SQUISH: u16 = 1398;
+    pub const ENTITY_SMALL_SULFUR_CUBE_EAT: u16 = 1399;
+    pub const BLOCK_SHELF_MUSHROOM_BOUNCE: u16 = 1400;
+    pub const BLOCK_POPLAR_LEAVES_AMBIENT: u16 = 1401;
+    pub const BLOCK_STRAW_BED_BREAK_LEAVE: u16 = 1402;
+    pub const BLOCK_ICE_AMBIENT: u16 = 1403;
+    pub const ENTITY_FROSTBITE_AMBIENT: u16 = 1404;
+    pub const ENTITY_FROSTBITE_DEATH: u16 = 1405;
+    pub const ENTITY_FROSTBITE_HURT: u16 = 1406;
+    pub const ENTITY_FROSTBITE_STEP: u16 = 1407;
+    pub const ENTITY_FROSTBITE_THROW: u16 = 1408;
+    pub const BLOCK_ICE_CRYSTAL_AMBIENT: u16 = 1409;
+    pub const BLOCK_ICICLE_LAND: u16 = 1410;
+    pub const ENTITY_ICE_BALL_BREAK: u16 = 1411;
+    pub const ENTITY_ICE_BALL_THROW: u16 = 1412;
+    pub const BLOCK_BRITTLE_ICE_CRACK: u16 = 1413;
+    pub const ENTITY_ZOMBIE_CONVERTED_TO_FROSTBITE: u16 = 1414;
+    pub const ENTITY_FROSTBITE_CONVERTED_TO_ZOMBIE: u16 = 1415;
+    pub const EVENT_MOB_EFFECT_FREEZING: u16 = 1416;
+    pub const BLOCK_WOOD_BREAK: u16 = 1417;
+    pub const BLOCK_WOOD_STEP: u16 = 1418;
+    pub const BLOCK_WOOD_PLACE: u16 = 1419;
+    pub const BLOCK_WOOD_HIT: u16 = 1420;
+    pub const BLOCK_WOOD_FALL: u16 = 1421;
+    pub const BLOCK_GRAVEL_BREAK: u16 = 1422;
+    pub const BLOCK_GRAVEL_STEP: u16 = 1423;
+    pub const BLOCK_GRAVEL_PLACE: u16 = 1424;
+    pub const BLOCK_GRAVEL_HIT: u16 = 1425;
+    pub const BLOCK_GRAVEL_FALL: u16 = 1426;
+    pub const BLOCK_GRASS_BREAK: u16 = 1427;
+    pub const BLOCK_GRASS_STEP: u16 = 1428;
+    pub const BLOCK_GRASS_PLACE: u16 = 1429;
+    pub const BLOCK_GRASS_HIT: u16 = 1430;
+    pub const BLOCK_GRASS_FALL: u16 = 1431;
+    pub const BLOCK_STONE_BREAK: u16 = 1432;
+    pub const BLOCK_STONE_STEP: u16 = 1433;
+    pub const BLOCK_STONE_PLACE: u16 = 1434;
+    pub const BLOCK_STONE_HIT: u16 = 1435;
+    pub const BLOCK_STONE_FALL: u16 = 1436;
+    pub const BLOCK_METAL_BREAK: u16 = 1437;
+    pub const BLOCK_METAL_STEP: u16 = 1438;
+    pub const BLOCK_METAL_PLACE: u16 = 1439;
+    pub const BLOCK_METAL_HIT: u16 = 1440;
+    pub const BLOCK_METAL_FALL: u16 = 1441;
+    pub const BLOCK_GLASS_BREAK: u16 = 1442;
+    pub const BLOCK_GLASS_STEP: u16 = 1443;
+    pub const BLOCK_GLASS_PLACE: u16 = 1444;
+    pub const BLOCK_GLASS_HIT: u16 = 1445;
+    pub const BLOCK_GLASS_FALL: u16 = 1446;
+    pub const BLOCK_WOOL_BREAK: u16 = 1447;
+    pub const BLOCK_WOOL_STEP: u16 = 1448;
+    pub const BLOCK_WOOL_PLACE: u16 = 1449;
+    pub const BLOCK_WOOL_HIT: u16 = 1450;
+    pub const BLOCK_WOOL_FALL: u16 = 1451;
+    pub const BLOCK_SAND_BREAK: u16 = 1452;
+    pub const BLOCK_SAND_STEP: u16 = 1453;
+    pub const BLOCK_SAND_PLACE: u16 = 1454;
+    pub const BLOCK_SAND_HIT: u16 = 1455;
+    pub const BLOCK_SAND_FALL: u16 = 1456;
+    pub const BLOCK_SNOW_BREAK: u16 = 1457;
+    pub const BLOCK_SNOW_STEP: u16 = 1458;
+    pub const BLOCK_SNOW_PLACE: u16 = 1459;
+    pub const BLOCK_SNOW_HIT: u16 = 1460;
+    pub const BLOCK_SNOW_FALL: u16 = 1461;
+    pub const BLOCK_POWDER_SNOW_BREAK: u16 = 1462;
+    pub const BLOCK_POWDER_SNOW_STEP: u16 = 1463;
+    pub const BLOCK_POWDER_SNOW_PLACE: u16 = 1464;
+    pub const BLOCK_POWDER_SNOW_HIT: u16 = 1465;
+    pub const BLOCK_POWDER_SNOW_FALL: u16 = 1466;
+    pub const BLOCK_LADDER_BREAK: u16 = 1467;
+    pub const BLOCK_LADDER_STEP: u16 = 1468;
+    pub const BLOCK_LADDER_PLACE: u16 = 1469;
+    pub const BLOCK_LADDER_HIT: u16 = 1470;
+    pub const BLOCK_LADDER_FALL: u16 = 1471;
+    pub const BLOCK_ANVIL_BREAK: u16 = 1472;
+    pub const BLOCK_ANVIL_STEP: u16 = 1473;
+    pub const BLOCK_ANVIL_PLACE: u16 = 1474;
+    pub const BLOCK_ANVIL_HIT: u16 = 1475;
+    pub const BLOCK_ANVIL_FALL: u16 = 1476;
+    pub const BLOCK_SLIME_BLOCK_BREAK: u16 = 1477;
+    pub const BLOCK_SLIME_BLOCK_STEP: u16 = 1478;
+    pub const BLOCK_SLIME_BLOCK_PLACE: u16 = 1479;
+    pub const BLOCK_SLIME_BLOCK_HIT: u16 = 1480;
+    pub const BLOCK_SLIME_BLOCK_FALL: u16 = 1481;
+    pub const BLOCK_HONEY_BLOCK_BREAK: u16 = 1482;
+    pub const BLOCK_HONEY_BLOCK_STEP: u16 = 1483;
+    pub const BLOCK_HONEY_BLOCK_PLACE: u16 = 1484;
+    pub const BLOCK_HONEY_BLOCK_HIT: u16 = 1485;
+    pub const BLOCK_HONEY_BLOCK_FALL: u16 = 1486;
+    pub const BLOCK_WET_GRASS_BREAK: u16 = 1487;
+    pub const BLOCK_WET_GRASS_STEP: u16 = 1488;
+    pub const BLOCK_WET_GRASS_PLACE: u16 = 1489;
+    pub const BLOCK_WET_GRASS_HIT: u16 = 1490;
+    pub const BLOCK_WET_GRASS_FALL: u16 = 1491;
+    pub const BLOCK_CORAL_BLOCK_BREAK: u16 = 1492;
+    pub const BLOCK_CORAL_BLOCK_STEP: u16 = 1493;
+    pub const BLOCK_CORAL_BLOCK_PLACE: u16 = 1494;
+    pub const BLOCK_CORAL_BLOCK_HIT: u16 = 1495;
+    pub const BLOCK_CORAL_BLOCK_FALL: u16 = 1496;
+    pub const BLOCK_BAMBOO_BREAK: u16 = 1497;
+    pub const BLOCK_BAMBOO_STEP: u16 = 1498;
+    pub const BLOCK_BAMBOO_PLACE: u16 = 1499;
+    pub const BLOCK_BAMBOO_HIT: u16 = 1500;
+    pub const BLOCK_BAMBOO_FALL: u16 = 1501;
+    pub const BLOCK_SCAFFOLDING_BREAK: u16 = 1502;
+    pub const BLOCK_SCAFFOLDING_STEP: u16 = 1503;
+    pub const BLOCK_SCAFFOLDING_PLACE: u16 = 1504;
+    pub const BLOCK_SCAFFOLDING_HIT: u16 = 1505;
+    pub const BLOCK_SCAFFOLDING_FALL: u16 = 1506;
+    pub const BLOCK_VINE_BREAK: u16 = 1507;
+    pub const BLOCK_VINE_STEP: u16 = 1508;
+    pub const BLOCK_VINE_PLACE: u16 = 1509;
+    pub const BLOCK_VINE_HIT: u16 = 1510;
+    pub const BLOCK_VINE_FALL: u16 = 1511;
+    pub const BLOCK_LANTERN_BREAK: u16 = 1512;
+    pub const BLOCK_LANTERN_STEP: u16 = 1513;
+    pub const BLOCK_LANTERN_PLACE: u16 = 1514;
+    pub const BLOCK_LANTERN_HIT: u16 = 1515;
+    pub const BLOCK_LANTERN_FALL: u16 = 1516;
+    pub const BLOCK_STEM_BREAK: u16 = 1517;
+    pub const BLOCK_STEM_STEP: u16 = 1518;
+    pub const BLOCK_STEM_PLACE: u16 = 1519;
+    pub const BLOCK_STEM_HIT: u16 = 1520;
+    pub const BLOCK_STEM_FALL: u16 = 1521;
+    pub const BLOCK_NYLIUM_BREAK: u16 = 1522;
+    pub const BLOCK_NYLIUM_STEP: u16 = 1523;
+    pub const BLOCK_NYLIUM_PLACE: u16 = 1524;
+    pub const BLOCK_NYLIUM_HIT: u16 = 1525;
+    pub const BLOCK_NYLIUM_FALL: u16 = 1526;
+    pub const BLOCK_FUNGUS_BREAK: u16 = 1527;
+    pub const BLOCK_FUNGUS_STEP: u16 = 1528;
+    pub const BLOCK_FUNGUS_PLACE: u16 = 1529;
+    pub const BLOCK_FUNGUS_HIT: u16 = 1530;
+    pub const BLOCK_FUNGUS_FALL: u16 = 1531;
+    pub const BLOCK_ROOTS_BREAK: u16 = 1532;
+    pub const BLOCK_ROOTS_STEP: u16 = 1533;
+    pub const BLOCK_ROOTS_PLACE: u16 = 1534;
+    pub const BLOCK_ROOTS_HIT: u16 = 1535;
+    pub const BLOCK_ROOTS_FALL: u16 = 1536;
+    pub const BLOCK_SHROOMLIGHT_BREAK: u16 = 1537;
+    pub const BLOCK_SHROOMLIGHT_STEP: u16 = 1538;
+    pub const BLOCK_SHROOMLIGHT_PLACE: u16 = 1539;
+    pub const BLOCK_SHROOMLIGHT_HIT: u16 = 1540;
+    pub const BLOCK_SHROOMLIGHT_FALL: u16 = 1541;
+    pub const BLOCK_WEEPING_VINES_BREAK: u16 = 1542;
+    pub const BLOCK_WEEPING_VINES_STEP: u16 = 1543;
+    pub const BLOCK_WEEPING_VINES_PLACE: u16 = 1544;
+    pub const BLOCK_WEEPING_VINES_HIT: u16 = 1545;
+    pub const BLOCK_WEEPING_VINES_FALL: u16 = 1546;
+    pub const BLOCK_SOUL_SAND_BREAK: u16 = 1547;
+    pub const BLOCK_SOUL_SAND_STEP: u16 = 1548;
+    pub const BLOCK_SOUL_SAND_PLACE: u16 = 1549;
+    pub const BLOCK_SOUL_SAND_HIT: u16 = 1550;
+    pub const BLOCK_SOUL_SAND_FALL: u16 = 1551;
+    pub const BLOCK_SOUL_SOIL_BREAK: u16 = 1552;
+    pub const BLOCK_SOUL_SOIL_STEP: u16 = 1553;
+    pub const BLOCK_SOUL_SOIL_PLACE: u16 = 1554;
+    pub const BLOCK_SOUL_SOIL_HIT: u16 = 1555;
+    pub const BLOCK_SOUL_SOIL_FALL: u16 = 1556;
+    pub const BLOCK_BASALT_BREAK: u16 = 1557;
+    pub const BLOCK_BASALT_STEP: u16 = 1558;
+    pub const BLOCK_BASALT_PLACE: u16 = 1559;
+    pub const BLOCK_BASALT_HIT: u16 = 1560;
+    pub const BLOCK_BASALT_FALL: u16 = 1561;
+    pub const BLOCK_WART_BLOCK_BREAK: u16 = 1562;
+    pub const BLOCK_WART_BLOCK_STEP: u16 = 1563;
+    pub const BLOCK_WART_BLOCK_PLACE: u16 = 1564;
+    pub const BLOCK_WART_BLOCK_HIT: u16 = 1565;
+    pub const BLOCK_WART_BLOCK_FALL: u16 = 1566;
+    pub const BLOCK_NETHERRACK_BREAK: u16 = 1567;
+    pub const BLOCK_NETHERRACK_STEP: u16 = 1568;
+    pub const BLOCK_NETHERRACK_PLACE: u16 = 1569;
+    pub const BLOCK_NETHERRACK_HIT: u16 = 1570;
+    pub const BLOCK_NETHERRACK_FALL: u16 = 1571;
+    pub const BLOCK_NETHER_BRICKS_BREAK: u16 = 1572;
+    pub const BLOCK_NETHER_BRICKS_STEP: u16 = 1573;
+    pub const BLOCK_NETHER_BRICKS_PLACE: u16 = 1574;
+    pub const BLOCK_NETHER_BRICKS_HIT: u16 = 1575;
+    pub const BLOCK_NETHER_BRICKS_FALL: u16 = 1576;
+    pub const BLOCK_NETHER_SPROUTS_BREAK: u16 = 1577;
+    pub const BLOCK_NETHER_SPROUTS_STEP: u16 = 1578;
+    pub const BLOCK_NETHER_SPROUTS_PLACE: u16 = 1579;
+    pub const BLOCK_NETHER_SPROUTS_HIT: u16 = 1580;
+    pub const BLOCK_NETHER_SPROUTS_FALL: u16 = 1581;
+    pub const BLOCK_NETHER_ORE_BREAK: u16 = 1582;
+    pub const BLOCK_NETHER_ORE_STEP: u16 = 1583;
+    pub const BLOCK_NETHER_ORE_PLACE: u16 = 1584;
+    pub const BLOCK_NETHER_ORE_HIT: u16 = 1585;
+    pub const BLOCK_NETHER_ORE_FALL: u16 = 1586;
+    pub const BLOCK_BONE_BLOCK_BREAK: u16 = 1587;
+    pub const BLOCK_BONE_BLOCK_STEP: u16 = 1588;
+    pub const BLOCK_BONE_BLOCK_PLACE: u16 = 1589;
+    pub const BLOCK_BONE_BLOCK_HIT: u16 = 1590;
+    pub const BLOCK_BONE_BLOCK_FALL: u16 = 1591;
+    pub const BLOCK_NETHERITE_BLOCK_BREAK: u16 = 1592;
+    pub const BLOCK_NETHERITE_BLOCK_STEP: u16 = 1593;
+    pub const BLOCK_NETHERITE_BLOCK_PLACE: u16 = 1594;
+    pub const BLOCK_NETHERITE_BLOCK_HIT: u16 = 1595;
+    pub const BLOCK_NETHERITE_BLOCK_FALL: u16 = 1596;
+    pub const BLOCK_ANCIENT_DEBRIS_BREAK: u16 = 1597;
+    pub const BLOCK_ANCIENT_DEBRIS_STEP: u16 = 1598;
+    pub const BLOCK_ANCIENT_DEBRIS_PLACE: u16 = 1599;
+    pub const BLOCK_ANCIENT_DEBRIS_HIT: u16 = 1600;
+    pub const BLOCK_ANCIENT_DEBRIS_FALL: u16 = 1601;
+    pub const BLOCK_LODESTONE_BREAK: u16 = 1602;
+    pub const BLOCK_LODESTONE_STEP: u16 = 1603;
+    pub const BLOCK_LODESTONE_PLACE: u16 = 1604;
+    pub const BLOCK_LODESTONE_HIT: u16 = 1605;
+    pub const BLOCK_LODESTONE_FALL: u16 = 1606;
+    pub const BLOCK_CHAIN_BREAK: u16 = 1607;
+    pub const BLOCK_CHAIN_STEP: u16 = 1608;
+    pub const BLOCK_CHAIN_PLACE: u16 = 1609;
+    pub const BLOCK_CHAIN_HIT: u16 = 1610;
+    pub const BLOCK_CHAIN_FALL: u16 = 1611;
+    pub const BLOCK_NETHER_GOLD_ORE_BREAK: u16 = 1612;
+    pub const BLOCK_NETHER_GOLD_ORE_STEP: u16 = 1613;
+    pub const BLOCK_NETHER_GOLD_ORE_PLACE: u16 = 1614;
+    pub const BLOCK_NETHER_GOLD_ORE_HIT: u16 = 1615;
+    pub const BLOCK_NETHER_GOLD_ORE_FALL: u16 = 1616;
+    pub const BLOCK_GILDED_BLACKSTONE_BREAK: u16 = 1617;
+    pub const BLOCK_GILDED_BLACKSTONE_STEP: u16 = 1618;
+    pub const BLOCK_GILDED_BLACKSTONE_PLACE: u16 = 1619;
+    pub const BLOCK_GILDED_BLACKSTONE_HIT: u16 = 1620;
+    pub const BLOCK_GILDED_BLACKSTONE_FALL: u16 = 1621;
+    pub const BLOCK_CANDLE_BREAK: u16 = 1622;
+    pub const BLOCK_CANDLE_STEP: u16 = 1623;
+    pub const BLOCK_CANDLE_PLACE: u16 = 1624;
+    pub const BLOCK_CANDLE_HIT: u16 = 1625;
+    pub const BLOCK_CANDLE_FALL: u16 = 1626;
+    pub const BLOCK_AMETHYST_BLOCK_BREAK: u16 = 1627;
+    pub const BLOCK_AMETHYST_BLOCK_STEP: u16 = 1628;
+    pub const BLOCK_AMETHYST_BLOCK_PLACE: u16 = 1629;
+    pub const BLOCK_AMETHYST_BLOCK_HIT: u16 = 1630;
+    pub const BLOCK_AMETHYST_BLOCK_FALL: u16 = 1631;
+    pub const BLOCK_AMETHYST_CLUSTER_BREAK: u16 = 1632;
+    pub const BLOCK_AMETHYST_CLUSTER_STEP: u16 = 1633;
+    pub const BLOCK_AMETHYST_CLUSTER_PLACE: u16 = 1634;
+    pub const BLOCK_AMETHYST_CLUSTER_HIT: u16 = 1635;
+    pub const BLOCK_AMETHYST_CLUSTER_FALL: u16 = 1636;
+    pub const BLOCK_TUFF_BREAK: u16 = 1637;
+    pub const BLOCK_TUFF_STEP: u16 = 1638;
+    pub const BLOCK_TUFF_PLACE: u16 = 1639;
+    pub const BLOCK_TUFF_HIT: u16 = 1640;
+    pub const BLOCK_TUFF_FALL: u16 = 1641;
+    pub const BLOCK_TUFF_BRICKS_BREAK: u16 = 1642;
+    pub const BLOCK_TUFF_BRICKS_STEP: u16 = 1643;
+    pub const BLOCK_TUFF_BRICKS_PLACE: u16 = 1644;
+    pub const BLOCK_TUFF_BRICKS_HIT: u16 = 1645;
+    pub const BLOCK_TUFF_BRICKS_FALL: u16 = 1646;
+    pub const BLOCK_POLISHED_TUFF_BREAK: u16 = 1647;
+    pub const BLOCK_POLISHED_TUFF_STEP: u16 = 1648;
+    pub const BLOCK_POLISHED_TUFF_PLACE: u16 = 1649;
+    pub const BLOCK_POLISHED_TUFF_HIT: u16 = 1650;
+    pub const BLOCK_POLISHED_TUFF_FALL: u16 = 1651;
+    pub const BLOCK_CALCITE_BREAK: u16 = 1652;
+    pub const BLOCK_CALCITE_STEP: u16 = 1653;
+    pub const BLOCK_CALCITE_PLACE: u16 = 1654;
+    pub const BLOCK_CALCITE_HIT: u16 = 1655;
+    pub const BLOCK_CALCITE_FALL: u16 = 1656;
+    pub const BLOCK_DRIPSTONE_BLOCK_BREAK: u16 = 1657;
+    pub const BLOCK_DRIPSTONE_BLOCK_STEP: u16 = 1658;
+    pub const BLOCK_DRIPSTONE_BLOCK_PLACE: u16 = 1659;
+    pub const BLOCK_DRIPSTONE_BLOCK_HIT: u16 = 1660;
+    pub const BLOCK_DRIPSTONE_BLOCK_FALL: u16 = 1661;
+    pub const BLOCK_POINTED_DRIPSTONE_BREAK: u16 = 1662;
+    pub const BLOCK_POINTED_DRIPSTONE_STEP: u16 = 1663;
+    pub const BLOCK_POINTED_DRIPSTONE_PLACE: u16 = 1664;
+    pub const BLOCK_POINTED_DRIPSTONE_HIT: u16 = 1665;
+    pub const BLOCK_POINTED_DRIPSTONE_FALL: u16 = 1666;
+    pub const BLOCK_COPPER_BREAK: u16 = 1667;
+    pub const BLOCK_COPPER_STEP: u16 = 1668;
+    pub const BLOCK_COPPER_PLACE: u16 = 1669;
+    pub const BLOCK_COPPER_HIT: u16 = 1670;
+    pub const BLOCK_COPPER_FALL: u16 = 1671;
+    pub const BLOCK_COPPER_BULB_BREAK: u16 = 1672;
+    pub const BLOCK_COPPER_BULB_STEP: u16 = 1673;
+    pub const BLOCK_COPPER_BULB_PLACE: u16 = 1674;
+    pub const BLOCK_COPPER_BULB_HIT: u16 = 1675;
+    pub const BLOCK_COPPER_BULB_FALL: u16 = 1676;
+    pub const BLOCK_COPPER_GRATE_BREAK: u16 = 1677;
+    pub const BLOCK_COPPER_GRATE_STEP: u16 = 1678;
+    pub const BLOCK_COPPER_GRATE_PLACE: u16 = 1679;
+    pub const BLOCK_COPPER_GRATE_HIT: u16 = 1680;
+    pub const BLOCK_COPPER_GRATE_FALL: u16 = 1681;
+    pub const BLOCK_COPPER_GOLEM_STATUE_BREAK: u16 = 1682;
+    pub const BLOCK_COPPER_GOLEM_STATUE_STEP: u16 = 1683;
+    pub const BLOCK_COPPER_GOLEM_STATUE_PLACE: u16 = 1684;
+    pub const BLOCK_COPPER_GOLEM_STATUE_HIT: u16 = 1685;
+    pub const BLOCK_COPPER_GOLEM_STATUE_FALL: u16 = 1686;
+    pub const BLOCK_CAVE_VINES_BREAK: u16 = 1687;
+    pub const BLOCK_CAVE_VINES_STEP: u16 = 1688;
+    pub const BLOCK_CAVE_VINES_PLACE: u16 = 1689;
+    pub const BLOCK_CAVE_VINES_HIT: u16 = 1690;
+    pub const BLOCK_CAVE_VINES_FALL: u16 = 1691;
+    pub const BLOCK_SPORE_BLOSSOM_BREAK: u16 = 1692;
+    pub const BLOCK_SPORE_BLOSSOM_STEP: u16 = 1693;
+    pub const BLOCK_SPORE_BLOSSOM_PLACE: u16 = 1694;
+    pub const BLOCK_SPORE_BLOSSOM_HIT: u16 = 1695;
+    pub const BLOCK_SPORE_BLOSSOM_FALL: u16 = 1696;
+    pub const BLOCK_AZALEA_BREAK: u16 = 1697;
+    pub const BLOCK_AZALEA_STEP: u16 = 1698;
+    pub const BLOCK_AZALEA_PLACE: u16 = 1699;
+    pub const BLOCK_AZALEA_HIT: u16 = 1700;
+    pub const BLOCK_AZALEA_FALL: u16 = 1701;
+    pub const BLOCK_FLOWERING_AZALEA_BREAK: u16 = 1702;
+    pub const BLOCK_FLOWERING_AZALEA_STEP: u16 = 1703;
+    pub const BLOCK_FLOWERING_AZALEA_PLACE: u16 = 1704;
+    pub const BLOCK_FLOWERING_AZALEA_HIT: u16 = 1705;
+    pub const BLOCK_FLOWERING_AZALEA_FALL: u16 = 1706;
+    pub const BLOCK_MOSS_CARPET_BREAK: u16 = 1707;
+    pub const BLOCK_MOSS_CARPET_STEP: u16 = 1708;
+    pub const BLOCK_MOSS_CARPET_PLACE: u16 = 1709;
+    pub const BLOCK_MOSS_CARPET_HIT: u16 = 1710;
+    pub const BLOCK_MOSS_CARPET_FALL: u16 = 1711;
+    pub const BLOCK_PINK_PETALS_BREAK: u16 = 1712;
+    pub const BLOCK_PINK_PETALS_STEP: u16 = 1713;
+    pub const BLOCK_PINK_PETALS_PLACE: u16 = 1714;
+    pub const BLOCK_PINK_PETALS_HIT: u16 = 1715;
+    pub const BLOCK_PINK_PETALS_FALL: u16 = 1716;
+    pub const BLOCK_LEAF_LITTER_BREAK: u16 = 1717;
+    pub const BLOCK_LEAF_LITTER_STEP: u16 = 1718;
+    pub const BLOCK_LEAF_LITTER_PLACE: u16 = 1719;
+    pub const BLOCK_LEAF_LITTER_HIT: u16 = 1720;
+    pub const BLOCK_LEAF_LITTER_FALL: u16 = 1721;
+    pub const BLOCK_MOSS_BREAK: u16 = 1722;
+    pub const BLOCK_MOSS_STEP: u16 = 1723;
+    pub const BLOCK_MOSS_PLACE: u16 = 1724;
+    pub const BLOCK_MOSS_HIT: u16 = 1725;
+    pub const BLOCK_MOSS_FALL: u16 = 1726;
+    pub const BLOCK_BIG_DRIPLEAF_BREAK: u16 = 1727;
+    pub const BLOCK_BIG_DRIPLEAF_STEP: u16 = 1728;
+    pub const BLOCK_BIG_DRIPLEAF_PLACE: u16 = 1729;
+    pub const BLOCK_BIG_DRIPLEAF_HIT: u16 = 1730;
+    pub const BLOCK_BIG_DRIPLEAF_FALL: u16 = 1731;
+    pub const BLOCK_SMALL_DRIPLEAF_BREAK: u16 = 1732;
+    pub const BLOCK_SMALL_DRIPLEAF_STEP: u16 = 1733;
+    pub const BLOCK_SMALL_DRIPLEAF_PLACE: u16 = 1734;
+    pub const BLOCK_SMALL_DRIPLEAF_HIT: u16 = 1735;
+    pub const BLOCK_SMALL_DRIPLEAF_FALL: u16 = 1736;
+    pub const BLOCK_ROOTED_DIRT_BREAK: u16 = 1737;
+    pub const BLOCK_ROOTED_DIRT_STEP: u16 = 1738;
+    pub const BLOCK_ROOTED_DIRT_PLACE: u16 = 1739;
+    pub const BLOCK_ROOTED_DIRT_HIT: u16 = 1740;
+    pub const BLOCK_ROOTED_DIRT_FALL: u16 = 1741;
+    pub const BLOCK_HANGING_ROOTS_BREAK: u16 = 1742;
+    pub const BLOCK_HANGING_ROOTS_STEP: u16 = 1743;
+    pub const BLOCK_HANGING_ROOTS_PLACE: u16 = 1744;
+    pub const BLOCK_HANGING_ROOTS_HIT: u16 = 1745;
+    pub const BLOCK_HANGING_ROOTS_FALL: u16 = 1746;
+    pub const BLOCK_AZALEA_LEAVES_BREAK: u16 = 1747;
+    pub const BLOCK_AZALEA_LEAVES_STEP: u16 = 1748;
+    pub const BLOCK_AZALEA_LEAVES_PLACE: u16 = 1749;
+    pub const BLOCK_AZALEA_LEAVES_HIT: u16 = 1750;
+    pub const BLOCK_AZALEA_LEAVES_FALL: u16 = 1751;
+    pub const BLOCK_SCULK_SENSOR_BREAK: u16 = 1752;
+    pub const BLOCK_SCULK_SENSOR_STEP: u16 = 1753;
+    pub const BLOCK_SCULK_SENSOR_PLACE: u16 = 1754;
+    pub const BLOCK_SCULK_SENSOR_HIT: u16 = 1755;
+    pub const BLOCK_SCULK_SENSOR_FALL: u16 = 1756;
+    pub const BLOCK_SCULK_CATALYST_BREAK: u16 = 1757;
+    pub const BLOCK_SCULK_CATALYST_STEP: u16 = 1758;
+    pub const BLOCK_SCULK_CATALYST_PLACE: u16 = 1759;
+    pub const BLOCK_SCULK_CATALYST_HIT: u16 = 1760;
+    pub const BLOCK_SCULK_CATALYST_FALL: u16 = 1761;
+    pub const BLOCK_SCULK_BREAK: u16 = 1762;
+    pub const BLOCK_SCULK_STEP: u16 = 1763;
+    pub const BLOCK_SCULK_PLACE: u16 = 1764;
+    pub const BLOCK_SCULK_HIT: u16 = 1765;
+    pub const BLOCK_SCULK_FALL: u16 = 1766;
+    pub const BLOCK_SCULK_VEIN_BREAK: u16 = 1767;
+    pub const BLOCK_SCULK_VEIN_STEP: u16 = 1768;
+    pub const BLOCK_SCULK_VEIN_PLACE: u16 = 1769;
+    pub const BLOCK_SCULK_VEIN_HIT: u16 = 1770;
+    pub const BLOCK_SCULK_VEIN_FALL: u16 = 1771;
+    pub const BLOCK_SCULK_SHRIEKER_BREAK: u16 = 1772;
+    pub const BLOCK_SCULK_SHRIEKER_STEP: u16 = 1773;
+    pub const BLOCK_SCULK_SHRIEKER_PLACE: u16 = 1774;
+    pub const BLOCK_SCULK_SHRIEKER_HIT: u16 = 1775;
+    pub const BLOCK_SCULK_SHRIEKER_FALL: u16 = 1776;
+    pub const BLOCK_DEEPSLATE_BREAK: u16 = 1777;
+    pub const BLOCK_DEEPSLATE_STEP: u16 = 1778;
+    pub const BLOCK_DEEPSLATE_PLACE: u16 = 1779;
+    pub const BLOCK_DEEPSLATE_HIT: u16 = 1780;
+    pub const BLOCK_DEEPSLATE_FALL: u16 = 1781;
+    pub const BLOCK_DEEPSLATE_BRICKS_BREAK: u16 = 1782;
+    pub const BLOCK_DEEPSLATE_BRICKS_STEP: u16 = 1783;
+    pub const BLOCK_DEEPSLATE_BRICKS_PLACE: u16 = 1784;
+    pub const BLOCK_DEEPSLATE_BRICKS_HIT: u16 = 1785;
+    pub const BLOCK_DEEPSLATE_BRICKS_FALL: u16 = 1786;
+    pub const BLOCK_DEEPSLATE_TILES_BREAK: u16 = 1787;
+    pub const BLOCK_DEEPSLATE_TILES_STEP: u16 = 1788;
+    pub const BLOCK_DEEPSLATE_TILES_PLACE: u16 = 1789;
+    pub const BLOCK_DEEPSLATE_TILES_HIT: u16 = 1790;
+    pub const BLOCK_DEEPSLATE_TILES_FALL: u16 = 1791;
+    pub const BLOCK_POLISHED_DEEPSLATE_BREAK: u16 = 1792;
+    pub const BLOCK_POLISHED_DEEPSLATE_STEP: u16 = 1793;
+    pub const BLOCK_POLISHED_DEEPSLATE_PLACE: u16 = 1794;
+    pub const BLOCK_POLISHED_DEEPSLATE_HIT: u16 = 1795;
+    pub const BLOCK_POLISHED_DEEPSLATE_FALL: u16 = 1796;
+    pub const BLOCK_FROGLIGHT_BREAK: u16 = 1797;
+    pub const BLOCK_FROGLIGHT_STEP: u16 = 1798;
+    pub const BLOCK_FROGLIGHT_PLACE: u16 = 1799;
+    pub const BLOCK_FROGLIGHT_HIT: u16 = 1800;
+    pub const BLOCK_FROGLIGHT_FALL: u16 = 1801;
+    pub const BLOCK_FROGSPAWN_BREAK: u16 = 1802;
+    pub const BLOCK_FROGSPAWN_STEP: u16 = 1803;
+    pub const BLOCK_FROGSPAWN_PLACE: u16 = 1804;
+    pub const BLOCK_FROGSPAWN_HIT: u16 = 1805;
+    pub const BLOCK_FROGSPAWN_FALL: u16 = 1806;
+    pub const BLOCK_MANGROVE_ROOTS_BREAK: u16 = 1807;
+    pub const BLOCK_MANGROVE_ROOTS_STEP: u16 = 1808;
+    pub const BLOCK_MANGROVE_ROOTS_PLACE: u16 = 1809;
+    pub const BLOCK_MANGROVE_ROOTS_HIT: u16 = 1810;
+    pub const BLOCK_MANGROVE_ROOTS_FALL: u16 = 1811;
+    pub const BLOCK_MUDDY_MANGROVE_ROOTS_BREAK: u16 = 1812;
+    pub const BLOCK_MUDDY_MANGROVE_ROOTS_STEP: u16 = 1813;
+    pub const BLOCK_MUDDY_MANGROVE_ROOTS_PLACE: u16 = 1814;
+    pub const BLOCK_MUDDY_MANGROVE_ROOTS_HIT: u16 = 1815;
+    pub const BLOCK_MUDDY_MANGROVE_ROOTS_FALL: u16 = 1816;
+    pub const BLOCK_MUD_BREAK: u16 = 1817;
+    pub const BLOCK_MUD_STEP: u16 = 1818;
+    pub const BLOCK_MUD_PLACE: u16 = 1819;
+    pub const BLOCK_MUD_HIT: u16 = 1820;
+    pub const BLOCK_MUD_FALL: u16 = 1821;
+    pub const BLOCK_MUD_BRICKS_BREAK: u16 = 1822;
+    pub const BLOCK_MUD_BRICKS_STEP: u16 = 1823;
+    pub const BLOCK_MUD_BRICKS_PLACE: u16 = 1824;
+    pub const BLOCK_MUD_BRICKS_HIT: u16 = 1825;
+    pub const BLOCK_MUD_BRICKS_FALL: u16 = 1826;
+    pub const BLOCK_PACKED_MUD_BREAK: u16 = 1827;
+    pub const BLOCK_PACKED_MUD_STEP: u16 = 1828;
+    pub const BLOCK_PACKED_MUD_PLACE: u16 = 1829;
+    pub const BLOCK_PACKED_MUD_HIT: u16 = 1830;
+    pub const BLOCK_PACKED_MUD_FALL: u16 = 1831;
+    pub const BLOCK_HANGING_SIGN_BREAK: u16 = 1832;
+    pub const BLOCK_HANGING_SIGN_STEP: u16 = 1833;
+    pub const BLOCK_HANGING_SIGN_PLACE: u16 = 1834;
+    pub const BLOCK_HANGING_SIGN_HIT: u16 = 1835;
+    pub const BLOCK_HANGING_SIGN_FALL: u16 = 1836;
+    pub const BLOCK_NETHER_WOOD_HANGING_SIGN_BREAK: u16 = 1837;
+    pub const BLOCK_NETHER_WOOD_HANGING_SIGN_STEP: u16 = 1838;
+    pub const BLOCK_NETHER_WOOD_HANGING_SIGN_PLACE: u16 = 1839;
+    pub const BLOCK_NETHER_WOOD_HANGING_SIGN_HIT: u16 = 1840;
+    pub const BLOCK_NETHER_WOOD_HANGING_SIGN_FALL: u16 = 1841;
+    pub const BLOCK_BAMBOO_WOOD_HANGING_SIGN_BREAK: u16 = 1842;
+    pub const BLOCK_BAMBOO_WOOD_HANGING_SIGN_STEP: u16 = 1843;
+    pub const BLOCK_BAMBOO_WOOD_HANGING_SIGN_PLACE: u16 = 1844;
+    pub const BLOCK_BAMBOO_WOOD_HANGING_SIGN_HIT: u16 = 1845;
+    pub const BLOCK_BAMBOO_WOOD_HANGING_SIGN_FALL: u16 = 1846;
+    pub const BLOCK_BAMBOO_WOOD_BREAK: u16 = 1847;
+    pub const BLOCK_BAMBOO_WOOD_STEP: u16 = 1848;
+    pub const BLOCK_BAMBOO_WOOD_PLACE: u16 = 1849;
+    pub const BLOCK_BAMBOO_WOOD_HIT: u16 = 1850;
+    pub const BLOCK_BAMBOO_WOOD_FALL: u16 = 1851;
+    pub const BLOCK_NETHER_WOOD_BREAK: u16 = 1852;
+    pub const BLOCK_NETHER_WOOD_STEP: u16 = 1853;
+    pub const BLOCK_NETHER_WOOD_PLACE: u16 = 1854;
+    pub const BLOCK_NETHER_WOOD_HIT: u16 = 1855;
+    pub const BLOCK_NETHER_WOOD_FALL: u16 = 1856;
+    pub const BLOCK_CHERRY_WOOD_BREAK: u16 = 1857;
+    pub const BLOCK_CHERRY_WOOD_STEP: u16 = 1858;
+    pub const BLOCK_CHERRY_WOOD_PLACE: u16 = 1859;
+    pub const BLOCK_CHERRY_WOOD_HIT: u16 = 1860;
+    pub const BLOCK_CHERRY_WOOD_FALL: u16 = 1861;
+    pub const BLOCK_CHERRY_SAPLING_BREAK: u16 = 1862;
+    pub const BLOCK_CHERRY_SAPLING_STEP: u16 = 1863;
+    pub const BLOCK_CHERRY_SAPLING_PLACE: u16 = 1864;
+    pub const BLOCK_CHERRY_SAPLING_HIT: u16 = 1865;
+    pub const BLOCK_CHERRY_SAPLING_FALL: u16 = 1866;
+    pub const BLOCK_CHERRY_LEAVES_BREAK: u16 = 1867;
+    pub const BLOCK_CHERRY_LEAVES_STEP: u16 = 1868;
+    pub const BLOCK_CHERRY_LEAVES_PLACE: u16 = 1869;
+    pub const BLOCK_CHERRY_LEAVES_HIT: u16 = 1870;
+    pub const BLOCK_CHERRY_LEAVES_FALL: u16 = 1871;
+    pub const BLOCK_CHERRY_WOOD_HANGING_SIGN_BREAK: u16 = 1872;
+    pub const BLOCK_CHERRY_WOOD_HANGING_SIGN_STEP: u16 = 1873;
+    pub const BLOCK_CHERRY_WOOD_HANGING_SIGN_PLACE: u16 = 1874;
+    pub const BLOCK_CHERRY_WOOD_HANGING_SIGN_HIT: u16 = 1875;
+    pub const BLOCK_CHERRY_WOOD_HANGING_SIGN_FALL: u16 = 1876;
+    pub const BLOCK_CHISELED_BOOKSHELF_BREAK: u16 = 1877;
+    pub const BLOCK_CHISELED_BOOKSHELF_STEP: u16 = 1878;
+    pub const BLOCK_CHISELED_BOOKSHELF_PLACE: u16 = 1879;
+    pub const BLOCK_CHISELED_BOOKSHELF_HIT: u16 = 1880;
+    pub const BLOCK_CHISELED_BOOKSHELF_FALL: u16 = 1881;
+    pub const BLOCK_SHELF_BREAK: u16 = 1882;
+    pub const BLOCK_SHELF_STEP: u16 = 1883;
+    pub const BLOCK_SHELF_PLACE: u16 = 1884;
+    pub const BLOCK_SHELF_HIT: u16 = 1885;
+    pub const BLOCK_SHELF_FALL: u16 = 1886;
+    pub const BLOCK_SUSPICIOUS_SAND_BREAK: u16 = 1887;
+    pub const BLOCK_SUSPICIOUS_SAND_STEP: u16 = 1888;
+    pub const BLOCK_SUSPICIOUS_SAND_PLACE: u16 = 1889;
+    pub const BLOCK_SUSPICIOUS_SAND_HIT: u16 = 1890;
+    pub const BLOCK_SUSPICIOUS_SAND_FALL: u16 = 1891;
+    pub const BLOCK_SUSPICIOUS_GRAVEL_BREAK: u16 = 1892;
+    pub const BLOCK_SUSPICIOUS_GRAVEL_STEP: u16 = 1893;
+    pub const BLOCK_SUSPICIOUS_GRAVEL_PLACE: u16 = 1894;
+    pub const BLOCK_SUSPICIOUS_GRAVEL_HIT: u16 = 1895;
+    pub const BLOCK_SUSPICIOUS_GRAVEL_FALL: u16 = 1896;
+    pub const BLOCK_DECORATED_POT_BREAK: u16 = 1897;
+    pub const BLOCK_DECORATED_POT_STEP: u16 = 1898;
+    pub const BLOCK_DECORATED_POT_PLACE: u16 = 1899;
+    pub const BLOCK_DECORATED_POT_HIT: u16 = 1900;
+    pub const BLOCK_DECORATED_POT_FALL: u16 = 1901;
+    pub const BLOCK_TRIAL_SPAWNER_BREAK: u16 = 1902;
+    pub const BLOCK_TRIAL_SPAWNER_STEP: u16 = 1903;
+    pub const BLOCK_TRIAL_SPAWNER_PLACE: u16 = 1904;
+    pub const BLOCK_TRIAL_SPAWNER_HIT: u16 = 1905;
+    pub const BLOCK_TRIAL_SPAWNER_FALL: u16 = 1906;
+    pub const BLOCK_SPONGE_BREAK: u16 = 1907;
+    pub const BLOCK_SPONGE_STEP: u16 = 1908;
+    pub const BLOCK_SPONGE_PLACE: u16 = 1909;
+    pub const BLOCK_SPONGE_HIT: u16 = 1910;
+    pub const BLOCK_SPONGE_FALL: u16 = 1911;
+    pub const BLOCK_WET_SPONGE_BREAK: u16 = 1912;
+    pub const BLOCK_WET_SPONGE_STEP: u16 = 1913;
+    pub const BLOCK_WET_SPONGE_PLACE: u16 = 1914;
+    pub const BLOCK_WET_SPONGE_HIT: u16 = 1915;
+    pub const BLOCK_WET_SPONGE_FALL: u16 = 1916;
+    pub const BLOCK_VAULT_BREAK: u16 = 1917;
+    pub const BLOCK_VAULT_STEP: u16 = 1918;
+    pub const BLOCK_VAULT_PLACE: u16 = 1919;
+    pub const BLOCK_VAULT_HIT: u16 = 1920;
+    pub const BLOCK_VAULT_FALL: u16 = 1921;
+    pub const BLOCK_CREAKING_HEART_BREAK: u16 = 1922;
+    pub const BLOCK_CREAKING_HEART_STEP: u16 = 1923;
+    pub const BLOCK_CREAKING_HEART_PLACE: u16 = 1924;
+    pub const BLOCK_CREAKING_HEART_HIT: u16 = 1925;
+    pub const BLOCK_CREAKING_HEART_FALL: u16 = 1926;
+    pub const BLOCK_HEAVY_CORE_BREAK: u16 = 1927;
+    pub const BLOCK_HEAVY_CORE_STEP: u16 = 1928;
+    pub const BLOCK_HEAVY_CORE_PLACE: u16 = 1929;
+    pub const BLOCK_HEAVY_CORE_HIT: u16 = 1930;
+    pub const BLOCK_HEAVY_CORE_FALL: u16 = 1931;
+    pub const BLOCK_COBWEB_BREAK: u16 = 1932;
+    pub const BLOCK_COBWEB_STEP: u16 = 1933;
+    pub const BLOCK_COBWEB_PLACE: u16 = 1934;
+    pub const BLOCK_COBWEB_HIT: u16 = 1935;
+    pub const BLOCK_COBWEB_FALL: u16 = 1936;
+    pub const BLOCK_SPAWNER_BREAK: u16 = 1937;
+    pub const BLOCK_SPAWNER_STEP: u16 = 1938;
+    pub const BLOCK_SPAWNER_PLACE: u16 = 1939;
+    pub const BLOCK_SPAWNER_HIT: u16 = 1940;
+    pub const BLOCK_SPAWNER_FALL: u16 = 1941;
+    pub const BLOCK_RESIN_BRICKS_BREAK: u16 = 1942;
+    pub const BLOCK_RESIN_BRICKS_STEP: u16 = 1943;
+    pub const BLOCK_RESIN_BRICKS_PLACE: u16 = 1944;
+    pub const BLOCK_RESIN_BRICKS_HIT: u16 = 1945;
+    pub const BLOCK_RESIN_BRICKS_FALL: u16 = 1946;
+    pub const BLOCK_IRON_BREAK: u16 = 1947;
+    pub const BLOCK_IRON_STEP: u16 = 1948;
+    pub const BLOCK_IRON_PLACE: u16 = 1949;
+    pub const BLOCK_IRON_HIT: u16 = 1950;
+    pub const BLOCK_IRON_FALL: u16 = 1951;
+    pub const BLOCK_SULFUR_BREAK: u16 = 1952;
+    pub const BLOCK_SULFUR_STEP: u16 = 1953;
+    pub const BLOCK_SULFUR_PLACE: u16 = 1954;
+    pub const BLOCK_SULFUR_HIT: u16 = 1955;
+    pub const BLOCK_SULFUR_FALL: u16 = 1956;
+    pub const BLOCK_POTENT_SULFUR_BREAK: u16 = 1957;
+    pub const BLOCK_POTENT_SULFUR_STEP: u16 = 1958;
+    pub const BLOCK_POTENT_SULFUR_PLACE: u16 = 1959;
+    pub const BLOCK_POTENT_SULFUR_HIT: u16 = 1960;
+    pub const BLOCK_POTENT_SULFUR_FALL: u16 = 1961;
+    pub const BLOCK_SULFUR_SPIKE_BREAK: u16 = 1962;
+    pub const BLOCK_SULFUR_SPIKE_STEP: u16 = 1963;
+    pub const BLOCK_SULFUR_SPIKE_PLACE: u16 = 1964;
+    pub const BLOCK_SULFUR_SPIKE_HIT: u16 = 1965;
+    pub const BLOCK_SULFUR_SPIKE_FALL: u16 = 1966;
+    pub const BLOCK_CINNABAR_BREAK: u16 = 1967;
+    pub const BLOCK_CINNABAR_STEP: u16 = 1968;
+    pub const BLOCK_CINNABAR_PLACE: u16 = 1969;
+    pub const BLOCK_CINNABAR_HIT: u16 = 1970;
+    pub const BLOCK_CINNABAR_FALL: u16 = 1971;
+    pub const BLOCK_POPLAR_LEAVES_BREAK: u16 = 1972;
+    pub const BLOCK_POPLAR_LEAVES_STEP: u16 = 1973;
+    pub const BLOCK_POPLAR_LEAVES_PLACE: u16 = 1974;
+    pub const BLOCK_POPLAR_LEAVES_HIT: u16 = 1975;
+    pub const BLOCK_POPLAR_LEAVES_FALL: u16 = 1976;
+    pub const BLOCK_STRAW_BED_BREAK: u16 = 1977;
+    pub const BLOCK_STRAW_BED_STEP: u16 = 1978;
+    pub const BLOCK_STRAW_BED_PLACE: u16 = 1979;
+    pub const BLOCK_STRAW_BED_HIT: u16 = 1980;
+    pub const BLOCK_STRAW_BED_FALL: u16 = 1981;
+    pub const BLOCK_ICE_BREAK: u16 = 1982;
+    pub const BLOCK_ICE_STEP: u16 = 1983;
+    pub const BLOCK_ICE_PLACE: u16 = 1984;
+    pub const BLOCK_ICE_HIT: u16 = 1985;
+    pub const BLOCK_ICE_FALL: u16 = 1986;
+    pub const BLOCK_BLUE_ICE_BREAK: u16 = 1987;
+    pub const BLOCK_BLUE_ICE_STEP: u16 = 1988;
+    pub const BLOCK_BLUE_ICE_PLACE: u16 = 1989;
+    pub const BLOCK_BLUE_ICE_HIT: u16 = 1990;
+    pub const BLOCK_BLUE_ICE_FALL: u16 = 1991;
+    pub const BLOCK_BRITTLE_ICE_BREAK: u16 = 1992;
+    pub const BLOCK_BRITTLE_ICE_STEP: u16 = 1993;
+    pub const BLOCK_BRITTLE_ICE_PLACE: u16 = 1994;
+    pub const BLOCK_BRITTLE_ICE_HIT: u16 = 1995;
+    pub const BLOCK_BRITTLE_ICE_FALL: u16 = 1996;
+    pub const BLOCK_FROSTED_ICE_BREAK: u16 = 1997;
+    pub const BLOCK_FROSTED_ICE_STEP: u16 = 1998;
+    pub const BLOCK_FROSTED_ICE_PLACE: u16 = 1999;
+    pub const BLOCK_FROSTED_ICE_HIT: u16 = 2000;
+    pub const BLOCK_FROSTED_ICE_FALL: u16 = 2001;
+    pub const BLOCK_PACKED_ICE_BREAK: u16 = 2002;
+    pub const BLOCK_PACKED_ICE_STEP: u16 = 2003;
+    pub const BLOCK_PACKED_ICE_PLACE: u16 = 2004;
+    pub const BLOCK_PACKED_ICE_HIT: u16 = 2005;
+    pub const BLOCK_PACKED_ICE_FALL: u16 = 2006;
+    pub const BLOCK_ICICLE_BREAK: u16 = 2007;
+    pub const BLOCK_ICICLE_STEP: u16 = 2008;
+    pub const BLOCK_ICICLE_PLACE: u16 = 2009;
+    pub const BLOCK_ICICLE_HIT: u16 = 2010;
+    pub const BLOCK_ICICLE_FALL: u16 = 2011;
+    pub const BLOCK_ICE_CRYSTAL_BREAK: u16 = 2012;
+    pub const BLOCK_ICE_CRYSTAL_STEP: u16 = 2013;
+    pub const BLOCK_ICE_CRYSTAL_PLACE: u16 = 2014;
+    pub const BLOCK_ICE_CRYSTAL_HIT: u16 = 2015;
+    pub const BLOCK_ICE_CRYSTAL_FALL: u16 = 2016;
+    pub const BLOCK_CHISELED_SOULSHALE_BREAK: u16 = 2017;
+    pub const BLOCK_CHISELED_SOULSHALE_STEP: u16 = 2018;
+    pub const BLOCK_CHISELED_SOULSHALE_PLACE: u16 = 2019;
+    pub const BLOCK_CHISELED_SOULSHALE_HIT: u16 = 2020;
+    pub const BLOCK_CHISELED_SOULSHALE_FALL: u16 = 2021;
+    pub const BLOCK_LILY_PAD_PLACE: u16 = 2022;
+    pub const BLOCK_BAMBOO_SAPLING_BREAK: u16 = 2023;
+    pub const BLOCK_BAMBOO_SAPLING_PLACE: u16 = 2024;
+    pub const BLOCK_BAMBOO_SAPLING_HIT: u16 = 2025;
+    pub const BLOCK_SWEET_BERRY_BUSH_BREAK: u16 = 2026;
+    pub const BLOCK_SWEET_BERRY_BUSH_PLACE: u16 = 2027;
+    pub const BLOCK_SMALL_AMETHYST_BUD_BREAK: u16 = 2028;
+    pub const BLOCK_SMALL_AMETHYST_BUD_PLACE: u16 = 2029;
+    pub const BLOCK_MEDIUM_AMETHYST_BUD_BREAK: u16 = 2030;
+    pub const BLOCK_MEDIUM_AMETHYST_BUD_PLACE: u16 = 2031;
+    pub const BLOCK_LARGE_AMETHYST_BUD_BREAK: u16 = 2032;
+    pub const BLOCK_LARGE_AMETHYST_BUD_PLACE: u16 = 2033;
+    pub const BLOCK_RESIN_BREAK: u16 = 2034;
+    pub const BLOCK_RESIN_STEP: u16 = 2035;
+    pub const BLOCK_RESIN_PLACE: u16 = 2036;
+    pub const BLOCK_RESIN_FALL: u16 = 2037;
+    pub const BLOCK_DRIED_GHAST_BREAK: u16 = 2038;
+    pub const BLOCK_DRIED_GHAST_STEP: u16 = 2039;
+    pub const BLOCK_DRIED_GHAST_FALL: u16 = 2040;
+    pub const BLOCK_SHELF_MUSHROOM_BREAK: u16 = 2041;
+    pub const BLOCK_SHELF_MUSHROOM_STEP: u16 = 2042;
+    pub const BLOCK_SHELF_MUSHROOM_PLACE: u16 = 2043;
+    pub const BLOCK_SHELF_MUSHROOM_FALL: u16 = 2044;
+    pub const BLOCK_RED_SHRUB_BREAK: u16 = 2045;
+    pub const BLOCK_RED_SHRUB_PLACE: u16 = 2046;
+    pub const BLOCK_CACTUS_FLOWER_BREAK: u16 = 2047;
+    pub const BLOCK_CACTUS_FLOWER_PLACE: u16 = 2048;
 }
 
 pub mod block_entity {
@@ -5170,23 +5283,24 @@ pub mod menu {
     pub const GENERIC_9X6: u8 = 5;
     pub const GENERIC_3X3: u8 = 6;
     pub const CRAFTER_3X3: u8 = 7;
-    pub const ANVIL: u8 = 8;
-    pub const BEACON: u8 = 9;
-    pub const BLAST_FURNACE: u8 = 10;
-    pub const BREWING_STAND: u8 = 11;
-    pub const CRAFTING: u8 = 12;
-    pub const ENCHANTMENT: u8 = 13;
-    pub const FURNACE: u8 = 14;
-    pub const GRINDSTONE: u8 = 15;
-    pub const HOPPER: u8 = 16;
-    pub const LECTERN: u8 = 17;
-    pub const LOOM: u8 = 18;
-    pub const MERCHANT: u8 = 19;
-    pub const SHULKER_BOX: u8 = 20;
-    pub const SMITHING: u8 = 21;
-    pub const SMOKER: u8 = 22;
-    pub const CARTOGRAPHY_TABLE: u8 = 23;
-    pub const STONECUTTER: u8 = 24;
+    pub const JUKEBOX: u8 = 8;
+    pub const ANVIL: u8 = 9;
+    pub const BEACON: u8 = 10;
+    pub const BLAST_FURNACE: u8 = 11;
+    pub const BREWING_STAND: u8 = 12;
+    pub const CRAFTING: u8 = 13;
+    pub const ENCHANTMENT: u8 = 14;
+    pub const FURNACE: u8 = 15;
+    pub const GRINDSTONE: u8 = 16;
+    pub const HOPPER: u8 = 17;
+    pub const LECTERN: u8 = 18;
+    pub const LOOM: u8 = 19;
+    pub const MERCHANT: u8 = 20;
+    pub const SHULKER_BOX: u8 = 21;
+    pub const SMITHING: u8 = 22;
+    pub const SMOKER: u8 = 23;
+    pub const CARTOGRAPHY_TABLE: u8 = 24;
+    pub const STONECUTTER: u8 = 25;
 }
 
 pub mod effect {
@@ -5230,6 +5344,7 @@ pub mod effect {
     pub const OOZING: u8 = 37;
     pub const INFESTED: u8 = 38;
     pub const BREATH_OF_THE_NAUTILUS: u8 = 39;
+    pub const FREEZING: u8 = 40;
 }
 
 pub mod attribute {
@@ -5307,40 +5422,40 @@ pub mod particle {
     pub const ENTITY_EFFECT: u8 = 28;
     pub const EXPLOSION_EMITTER: u8 = 29;
     pub const EXPLOSION: u8 = 30;
-    pub const GUST: u8 = 31;
-    pub const SMALL_GUST: u8 = 32;
-    pub const GUST_EMITTER_LARGE: u8 = 33;
-    pub const GUST_EMITTER_SMALL: u8 = 34;
-    pub const SONIC_BOOM: u8 = 35;
-    pub const FALLING_DUST: u8 = 36;
-    pub const FIREWORK: u8 = 37;
-    pub const FISHING: u8 = 38;
-    pub const FLAME: u8 = 39;
-    pub const INFESTED: u8 = 40;
-    pub const CHERRY_LEAVES: u8 = 41;
-    pub const PALE_OAK_LEAVES: u8 = 42;
-    pub const RED_POPLAR_LEAVES: u8 = 43;
-    pub const ORANGE_POPLAR_LEAVES: u8 = 44;
-    pub const YELLOW_POPLAR_LEAVES: u8 = 45;
-    pub const TINTED_LEAVES: u8 = 46;
-    pub const SCULK_SOUL: u8 = 47;
-    pub const SCULK_CHARGE: u8 = 48;
-    pub const SCULK_CHARGE_POP: u8 = 49;
-    pub const SOUL_FIRE_FLAME: u8 = 50;
-    pub const SOUL: u8 = 51;
-    pub const FLASH: u8 = 52;
-    pub const HAPPY_VILLAGER: u8 = 53;
-    pub const COMPOSTER: u8 = 54;
-    pub const HEART: u8 = 55;
-    pub const INSTANT_EFFECT: u8 = 56;
-    pub const ITEM: u8 = 57;
-    pub const VIBRATION: u8 = 58;
-    pub const TRAIL: u8 = 59;
-    pub const PAUSE_MOB_GROWTH: u8 = 60;
-    pub const RESET_MOB_GROWTH: u8 = 61;
-    pub const ITEM_SLIME: u8 = 62;
-    pub const ITEM_COBWEB: u8 = 63;
-    pub const ITEM_SNOWBALL: u8 = 64;
+    pub const FREEZING: u8 = 31;
+    pub const GUST: u8 = 32;
+    pub const SMALL_GUST: u8 = 33;
+    pub const GUST_EMITTER_LARGE: u8 = 34;
+    pub const GUST_EMITTER_SMALL: u8 = 35;
+    pub const SONIC_BOOM: u8 = 36;
+    pub const FALLING_DUST: u8 = 37;
+    pub const FIREWORK: u8 = 38;
+    pub const FISHING: u8 = 39;
+    pub const FLAME: u8 = 40;
+    pub const INFESTED: u8 = 41;
+    pub const CHERRY_LEAVES: u8 = 42;
+    pub const PALE_OAK_LEAVES: u8 = 43;
+    pub const RED_POPLAR_LEAVES: u8 = 44;
+    pub const ORANGE_POPLAR_LEAVES: u8 = 45;
+    pub const YELLOW_POPLAR_LEAVES: u8 = 46;
+    pub const TINTED_LEAVES: u8 = 47;
+    pub const SCULK_SOUL: u8 = 48;
+    pub const SCULK_CHARGE: u8 = 49;
+    pub const SCULK_CHARGE_POP: u8 = 50;
+    pub const SOUL_FIRE_FLAME: u8 = 51;
+    pub const SOUL: u8 = 52;
+    pub const FLASH: u8 = 53;
+    pub const HAPPY_VILLAGER: u8 = 54;
+    pub const COMPOSTER: u8 = 55;
+    pub const HEART: u8 = 56;
+    pub const INSTANT_EFFECT: u8 = 57;
+    pub const ITEM: u8 = 58;
+    pub const VIBRATION: u8 = 59;
+    pub const TRAIL: u8 = 60;
+    pub const PAUSE_MOB_GROWTH: u8 = 61;
+    pub const RESET_MOB_GROWTH: u8 = 62;
+    pub const ITEM_SLIME: u8 = 63;
+    pub const ITEM_COBWEB: u8 = 64;
     pub const LARGE_SMOKE: u8 = 65;
     pub const LAVA: u8 = 66;
     pub const MYCELIUM: u8 = 67;
@@ -5452,91 +5567,90 @@ pub mod component {
     pub const ADDITIONAL_TRADE_COST: u8 = 42;
     pub const BLOCK_TRANSFORMER: u8 = 43;
     pub const VILLAGER_FOOD: u8 = 44;
-    pub const STORED_ENCHANTMENTS: u8 = 45;
-    pub const DYE: u8 = 46;
-    pub const DYED_COLOR: u8 = 47;
-    pub const MAP_ID: u8 = 48;
-    pub const MAP_DECORATIONS: u8 = 49;
-    pub const MAP_POST_PROCESSING: u8 = 50;
-    pub const CHARGED_PROJECTILES: u8 = 51;
-    pub const BUNDLE_CONTENTS: u8 = 52;
-    pub const POTION_CONTENTS: u8 = 53;
-    pub const POTION_DURATION_SCALE: u8 = 54;
-    pub const SUSPICIOUS_STEW_EFFECTS: u8 = 55;
-    pub const WRITABLE_BOOK_CONTENT: u8 = 56;
-    pub const WRITTEN_BOOK_CONTENT: u8 = 57;
-    pub const TRIM: u8 = 58;
-    pub const DEBUG_STICK_STATE: u8 = 59;
-    pub const ENTITY_DATA: u8 = 60;
-    pub const BUCKET_ENTITY_DATA: u8 = 61;
-    pub const BLOCK_ENTITY_DATA: u8 = 62;
-    pub const INSTRUMENT: u8 = 63;
-    pub const PROVIDES_TRIM_MATERIAL: u8 = 64;
-    pub const OMINOUS_BOTTLE_AMPLIFIER: u8 = 65;
-    pub const JUKEBOX_PLAYABLE: u8 = 66;
-    pub const PROVIDES_BANNER_PATTERNS: u8 = 67;
-    pub const RECIPES: u8 = 68;
-    pub const LODESTONE_TRACKER: u8 = 69;
-    pub const FIREWORK_EXPLOSION: u8 = 70;
-    pub const FIREWORKS: u8 = 71;
-    pub const PROFILE: u8 = 72;
-    pub const NOTE_BLOCK_SOUND: u8 = 73;
-    pub const BANNER_PATTERNS: u8 = 74;
-    pub const BASE_COLOR: u8 = 75;
-    pub const POT_DECORATIONS: u8 = 76;
-    pub const CONTAINER: u8 = 77;
-    pub const BLOCK_STATE: u8 = 78;
-    pub const BEES: u8 = 79;
-    pub const SULFUR_CUBE_CONTENT: u8 = 80;
-    pub const LOCK: u8 = 81;
-    pub const CONTAINER_LOOT: u8 = 82;
-    pub const BREAK_SOUND: u8 = 83;
-    pub const COMPOSTABLE: u8 = 84;
-    pub const COOKING_FUEL: u8 = 85;
-    pub const BREWING_FUEL: u8 = 86;
-    pub const MOB_VISIBILITY: u8 = 87;
-    pub const VILLAGER_VARIANT: u8 = 88;
-    pub const WOLF_VARIANT: u8 = 89;
-    pub const WOLF_SOUND_VARIANT: u8 = 90;
-    pub const WOLF_COLLAR: u8 = 91;
-    pub const FOX_VARIANT: u8 = 92;
-    pub const SALMON_SIZE: u8 = 93;
-    pub const PARROT_VARIANT: u8 = 94;
-    pub const TROPICAL_FISH_PATTERN: u8 = 95;
-    pub const TROPICAL_FISH_BASE_COLOR: u8 = 96;
-    pub const TROPICAL_FISH_PATTERN_COLOR: u8 = 97;
-    pub const MOOSHROOM_VARIANT: u8 = 98;
-    pub const RABBIT_VARIANT: u8 = 99;
-    pub const PIG_VARIANT: u8 = 100;
-    pub const PIG_SOUND_VARIANT: u8 = 101;
-    pub const COW_VARIANT: u8 = 102;
-    pub const COW_SOUND_VARIANT: u8 = 103;
-    pub const CHICKEN_VARIANT: u8 = 104;
-    pub const CHICKEN_SOUND_VARIANT: u8 = 105;
-    pub const ZOMBIE_NAUTILUS_VARIANT: u8 = 106;
-    pub const FROG_VARIANT: u8 = 107;
-    pub const HORSE_VARIANT: u8 = 108;
-    pub const PAINTING_VARIANT: u8 = 109;
-    pub const LLAMA_VARIANT: u8 = 110;
-    pub const AXOLOTL_VARIANT: u8 = 111;
-    pub const CAT_VARIANT: u8 = 112;
-    pub const CAT_SOUND_VARIANT: u8 = 113;
-    pub const CAT_COLLAR: u8 = 114;
-    pub const SHEEP_COLOR: u8 = 115;
-    pub const SHULKER_COLOR: u8 = 116;
-    pub const PROVIDES_POTTERY_PATTERN: u8 = 117;
-    pub const SIGN_TEXT_FRONT: u8 = 118;
-    pub const SIGN_TEXT_BACK: u8 = 119;
-    pub const WAXED: u8 = 120;
-    pub const CUSHION_COLOR: u8 = 121;
+    pub const DISPENSE_BEHAVIOR: u8 = 45;
+    pub const STORED_ENCHANTMENTS: u8 = 46;
+    pub const DYE: u8 = 47;
+    pub const DYED_COLOR: u8 = 48;
+    pub const MAP_ID: u8 = 49;
+    pub const MAP_DECORATIONS: u8 = 50;
+    pub const MAP_POST_PROCESSING: u8 = 51;
+    pub const CHARGED_PROJECTILES: u8 = 52;
+    pub const BUNDLE_CONTENTS: u8 = 53;
+    pub const POTION_CONTENTS: u8 = 54;
+    pub const POTION_DURATION_SCALE: u8 = 55;
+    pub const SUSPICIOUS_STEW_EFFECTS: u8 = 56;
+    pub const WRITABLE_BOOK_CONTENT: u8 = 57;
+    pub const WRITTEN_BOOK_CONTENT: u8 = 58;
+    pub const TRIM: u8 = 59;
+    pub const DEBUG_STICK_STATE: u8 = 60;
+    pub const ENTITY_DATA: u8 = 61;
+    pub const BUCKET_ENTITY_DATA: u8 = 62;
+    pub const BLOCK_ENTITY_DATA: u8 = 63;
+    pub const INSTRUMENT: u8 = 64;
+    pub const PROVIDES_TRIM_MATERIAL: u8 = 65;
+    pub const OMINOUS_BOTTLE_AMPLIFIER: u8 = 66;
+    pub const JUKEBOX_PLAYABLE: u8 = 67;
+    pub const PROVIDES_BANNER_PATTERNS: u8 = 68;
+    pub const RECIPES: u8 = 69;
+    pub const LODESTONE_TRACKER: u8 = 70;
+    pub const FIREWORK_EXPLOSION: u8 = 71;
+    pub const FIREWORKS: u8 = 72;
+    pub const PROFILE: u8 = 73;
+    pub const NOTE_BLOCK_SOUND: u8 = 74;
+    pub const BANNER_PATTERNS: u8 = 75;
+    pub const BASE_COLOR: u8 = 76;
+    pub const POT_DECORATIONS: u8 = 77;
+    pub const CONTAINER: u8 = 78;
+    pub const BLOCK_STATE: u8 = 79;
+    pub const BEES: u8 = 80;
+    pub const SULFUR_CUBE_CONTENT: u8 = 81;
+    pub const LOCK: u8 = 82;
+    pub const CONTAINER_LOOT: u8 = 83;
+    pub const BREAK_SOUND: u8 = 84;
+    pub const COMPOSTABLE: u8 = 85;
+    pub const COOKING_FUEL: u8 = 86;
+    pub const BREWING_FUEL: u8 = 87;
+    pub const MOB_VISIBILITY: u8 = 88;
+    pub const VILLAGER_VARIANT: u8 = 89;
+    pub const WOLF_VARIANT: u8 = 90;
+    pub const WOLF_SOUND_VARIANT: u8 = 91;
+    pub const WOLF_COLLAR: u8 = 92;
+    pub const FOX_VARIANT: u8 = 93;
+    pub const SALMON_SIZE: u8 = 94;
+    pub const PARROT_VARIANT: u8 = 95;
+    pub const TROPICAL_FISH_PATTERN: u8 = 96;
+    pub const TROPICAL_FISH_BASE_COLOR: u8 = 97;
+    pub const TROPICAL_FISH_PATTERN_COLOR: u8 = 98;
+    pub const MOOSHROOM_VARIANT: u8 = 99;
+    pub const RABBIT_VARIANT: u8 = 100;
+    pub const PIG_VARIANT: u8 = 101;
+    pub const PIG_SOUND_VARIANT: u8 = 102;
+    pub const COW_VARIANT: u8 = 103;
+    pub const COW_SOUND_VARIANT: u8 = 104;
+    pub const CHICKEN_VARIANT: u8 = 105;
+    pub const CHICKEN_SOUND_VARIANT: u8 = 106;
+    pub const ZOMBIE_NAUTILUS_VARIANT: u8 = 107;
+    pub const FROG_VARIANT: u8 = 108;
+    pub const HORSE_VARIANT: u8 = 109;
+    pub const PAINTING_VARIANT: u8 = 110;
+    pub const LLAMA_VARIANT: u8 = 111;
+    pub const AXOLOTL_VARIANT: u8 = 112;
+    pub const CAT_VARIANT: u8 = 113;
+    pub const CAT_SOUND_VARIANT: u8 = 114;
+    pub const CAT_COLLAR: u8 = 115;
+    pub const SHEEP_COLOR: u8 = 116;
+    pub const SHULKER_COLOR: u8 = 117;
+    pub const PROVIDES_POTTERY_PATTERN: u8 = 118;
+    pub const SIGN_TEXT_FRONT: u8 = 119;
+    pub const SIGN_TEXT_BACK: u8 = 120;
+    pub const WAXED: u8 = 121;
+    pub const CUSHION_COLOR: u8 = 122;
 }
 
 pub mod fluid {
     pub const EMPTY: u8 = 0;
-    pub const FLOWING_WATER: u8 = 1;
-    pub const WATER: u8 = 2;
-    pub const FLOWING_LAVA: u8 = 3;
-    pub const LAVA: u8 = 4;
+    pub const WATER: u8 = 1;
+    pub const LAVA: u8 = 2;
 }
 
 pub mod game_event {
@@ -5603,7 +5717,88 @@ pub mod game_event {
     pub const RESONATE_15: u8 = 60;
 }
 
-pub const SOUND_NAMES: [&str; 1991] = [
+pub mod custom_stat {
+    pub const LEAVE_GAME: u8 = 0;
+    pub const PLAY_TIME: u8 = 1;
+    pub const TOTAL_WORLD_TIME: u8 = 2;
+    pub const TIME_SINCE_DEATH: u8 = 3;
+    pub const TIME_SINCE_REST: u8 = 4;
+    pub const SNEAK_TIME: u8 = 5;
+    pub const WALK_ONE_CM: u8 = 6;
+    pub const CROUCH_ONE_CM: u8 = 7;
+    pub const SPRINT_ONE_CM: u8 = 8;
+    pub const WALK_ON_WATER_ONE_CM: u8 = 9;
+    pub const FALL_ONE_CM: u8 = 10;
+    pub const CLIMB_ONE_CM: u8 = 11;
+    pub const FLY_ONE_CM: u8 = 12;
+    pub const WALK_UNDER_WATER_ONE_CM: u8 = 13;
+    pub const MINECART_ONE_CM: u8 = 14;
+    pub const BOAT_ONE_CM: u8 = 15;
+    pub const PIG_ONE_CM: u8 = 16;
+    pub const HAPPY_GHAST_ONE_CM: u8 = 17;
+    pub const HORSE_ONE_CM: u8 = 18;
+    pub const AVIATE_ONE_CM: u8 = 19;
+    pub const SWIM_ONE_CM: u8 = 20;
+    pub const STRIDER_ONE_CM: u8 = 21;
+    pub const NAUTILUS_ONE_CM: u8 = 22;
+    pub const JUMP: u8 = 23;
+    pub const DROP: u8 = 24;
+    pub const DAMAGE_DEALT: u8 = 25;
+    pub const DAMAGE_DEALT_ABSORBED: u8 = 26;
+    pub const DAMAGE_DEALT_RESISTED: u8 = 27;
+    pub const DAMAGE_TAKEN: u8 = 28;
+    pub const DAMAGE_BLOCKED_BY_SHIELD: u8 = 29;
+    pub const DAMAGE_ABSORBED: u8 = 30;
+    pub const DAMAGE_RESISTED: u8 = 31;
+    pub const DEATHS: u8 = 32;
+    pub const MOB_KILLS: u8 = 33;
+    pub const ANIMALS_BRED: u8 = 34;
+    pub const PLAYER_KILLS: u8 = 35;
+    pub const FISH_CAUGHT: u8 = 36;
+    pub const TALKED_TO_VILLAGER: u8 = 37;
+    pub const TRADED_WITH_VILLAGER: u8 = 38;
+    pub const EAT_CAKE_SLICE: u8 = 39;
+    pub const FILL_CAULDRON: u8 = 40;
+    pub const USE_CAULDRON: u8 = 41;
+    pub const CLEAN_ARMOR: u8 = 42;
+    pub const CLEAN_BANNER: u8 = 43;
+    pub const CLEAN_SHULKER_BOX: u8 = 44;
+    pub const INTERACT_WITH_BREWINGSTAND: u8 = 45;
+    pub const INTERACT_WITH_BEACON: u8 = 46;
+    pub const INSPECT_DROPPER: u8 = 47;
+    pub const INSPECT_HOPPER: u8 = 48;
+    pub const INSPECT_DISPENSER: u8 = 49;
+    pub const PLAY_NOTEBLOCK: u8 = 50;
+    pub const TUNE_NOTEBLOCK: u8 = 51;
+    pub const POT_FLOWER: u8 = 52;
+    pub const TRIGGER_TRAPPED_CHEST: u8 = 53;
+    pub const OPEN_ENDERCHEST: u8 = 54;
+    pub const ENCHANT_ITEM: u8 = 55;
+    pub const PLAY_RECORD: u8 = 56;
+    pub const INTERACT_WITH_FURNACE: u8 = 57;
+    pub const INTERACT_WITH_CRAFTING_TABLE: u8 = 58;
+    pub const OPEN_CHEST: u8 = 59;
+    pub const SLEEP_IN_BED: u8 = 60;
+    pub const SLEEP_IN_STRAW_BED: u8 = 61;
+    pub const OPEN_SHULKER_BOX: u8 = 62;
+    pub const OPEN_BARREL: u8 = 63;
+    pub const INTERACT_WITH_BLAST_FURNACE: u8 = 64;
+    pub const INTERACT_WITH_SMOKER: u8 = 65;
+    pub const INTERACT_WITH_LECTERN: u8 = 66;
+    pub const INTERACT_WITH_CAMPFIRE: u8 = 67;
+    pub const INTERACT_WITH_CARTOGRAPHY_TABLE: u8 = 68;
+    pub const INTERACT_WITH_LOOM: u8 = 69;
+    pub const INTERACT_WITH_STONECUTTER: u8 = 70;
+    pub const BELL_RING: u8 = 71;
+    pub const RAID_TRIGGER: u8 = 72;
+    pub const RAID_WIN: u8 = 73;
+    pub const INTERACT_WITH_ANVIL: u8 = 74;
+    pub const INTERACT_WITH_GRINDSTONE: u8 = 75;
+    pub const TARGET_HIT: u8 = 76;
+    pub const INTERACT_WITH_SMITHING_TABLE: u8 = 77;
+}
+
+pub const SOUND_NAMES: [&str; 2049] = [
     "entity.allay.ambient_with_item",
     "entity.allay.ambient_without_item",
     "entity.allay.death",
@@ -5633,30 +5828,10 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "ambient.underwater.loop.additions",
     "ambient.underwater.loop.additions.rare",
     "ambient.underwater.loop.additions.ultra_rare",
-    "block.amethyst_block.break",
     "block.amethyst_block.chime",
-    "block.amethyst_block.fall",
-    "block.amethyst_block.hit",
-    "block.amethyst_block.place",
     "block.amethyst_block.resonate",
-    "block.amethyst_block.step",
-    "block.amethyst_cluster.break",
-    "block.amethyst_cluster.fall",
-    "block.amethyst_cluster.hit",
-    "block.amethyst_cluster.place",
-    "block.amethyst_cluster.step",
-    "block.ancient_debris.break",
-    "block.ancient_debris.step",
-    "block.ancient_debris.place",
-    "block.ancient_debris.hit",
-    "block.ancient_debris.fall",
-    "block.anvil.break",
     "block.anvil.destroy",
-    "block.anvil.fall",
-    "block.anvil.hit",
     "block.anvil.land",
-    "block.anvil.place",
-    "block.anvil.step",
     "block.anvil.use",
     "entity.armadillo.eat",
     "entity.armadillo.hurt",
@@ -5702,16 +5877,6 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "entity.axolotl.idle_water",
     "entity.axolotl.splash",
     "entity.axolotl.swim",
-    "block.azalea.break",
-    "block.azalea.fall",
-    "block.azalea.hit",
-    "block.azalea.place",
-    "block.azalea.step",
-    "block.azalea_leaves.break",
-    "block.azalea_leaves.fall",
-    "block.azalea_leaves.hit",
-    "block.azalea_leaves.place",
-    "block.azalea_leaves.step",
     "entity.baby_nautilus.ambient",
     "entity.baby_nautilus.ambient_land",
     "entity.baby_nautilus.death",
@@ -5721,19 +5886,6 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "entity.baby_nautilus.hurt_land",
     "entity.nautilus.riding",
     "entity.baby_nautilus.swim",
-    "block.bamboo.break",
-    "block.bamboo.fall",
-    "block.bamboo.hit",
-    "block.bamboo.place",
-    "block.bamboo.step",
-    "block.bamboo_sapling.break",
-    "block.bamboo_sapling.hit",
-    "block.bamboo_sapling.place",
-    "block.bamboo_wood.break",
-    "block.bamboo_wood.fall",
-    "block.bamboo_wood.hit",
-    "block.bamboo_wood.place",
-    "block.bamboo_wood.step",
     "block.bamboo_wood_door.close",
     "block.bamboo_wood_door.open",
     "block.bamboo_wood_trapdoor.close",
@@ -5746,11 +5898,6 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "block.bamboo_wood_fence_gate.open",
     "block.barrel.close",
     "block.barrel.open",
-    "block.basalt.break",
-    "block.basalt.step",
-    "block.basalt.place",
-    "block.basalt.hit",
-    "block.basalt.fall",
     "entity.bat.ambient",
     "entity.bat.death",
     "entity.bat.hurt",
@@ -5773,11 +5920,6 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "block.beehive.work",
     "block.bell.use",
     "block.bell.resonate",
-    "block.big_dripleaf.break",
-    "block.big_dripleaf.fall",
-    "block.big_dripleaf.hit",
-    "block.big_dripleaf.place",
-    "block.big_dripleaf.step",
     "entity.blaze.ambient",
     "entity.blaze.burn",
     "entity.blaze.death",
@@ -5790,11 +5932,6 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "entity.bogged.hurt",
     "entity.bogged.shear",
     "entity.bogged.step",
-    "block.bone_block.break",
-    "block.bone_block.fall",
-    "block.bone_block.hit",
-    "block.bone_block.place",
-    "block.bone_block.step",
     "item.bone_meal.use",
     "item.book.page_turn",
     "item.book.put",
@@ -5826,7 +5963,6 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "block.bubble_column.upwards_inside",
     "block.bubble_column.whirlpool_ambient",
     "block.bubble_column.whirlpool_inside",
-    "ui.hud.bubble_pop",
     "item.bucket.empty",
     "item.bucket.empty_axolotl",
     "item.bucket.empty_fish",
@@ -5845,14 +5981,7 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "item.bundle.insert",
     "item.bundle.insert_fail",
     "item.bundle.remove_one",
-    "block.cactus_flower.break",
-    "block.cactus_flower.place",
     "block.cake.add_candle",
-    "block.calcite.break",
-    "block.calcite.step",
-    "block.calcite.place",
-    "block.calcite.hit",
-    "block.calcite.fall",
     "entity.camel_husk.ambient",
     "entity.camel_husk.dash",
     "entity.camel_husk.dash_ready",
@@ -5877,19 +6006,14 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "entity.camel.step_sand",
     "block.campfire.crackle",
     "block.candle.ambient",
-    "block.candle.break",
     "block.candle.extinguish",
-    "block.candle.fall",
-    "block.candle.hit",
-    "block.candle.place",
-    "block.candle.step",
     "entity.baby_cat.ambient",
     "entity.baby_cat.stray_ambient",
+    "entity.baby_cat.hiss",
+    "entity.baby_cat.hurt",
     "entity.baby_cat.death",
     "entity.baby_cat.eat",
-    "entity.baby_cat.hiss",
     "entity.baby_cat.beg_for_food",
-    "entity.baby_cat.hurt",
     "entity.baby_cat.purr",
     "entity.baby_cat.purreow",
     "entity.cat.ambient",
@@ -5910,37 +6034,7 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "entity.cat_royal.beg_for_food",
     "entity.cat_royal.purr",
     "entity.cat_royal.purreow",
-    "block.cave_vines.break",
-    "block.cave_vines.fall",
-    "block.cave_vines.hit",
-    "block.cave_vines.place",
-    "block.cave_vines.step",
     "block.cave_vines.pick_berries",
-    "block.chain.break",
-    "block.chain.fall",
-    "block.chain.hit",
-    "block.chain.place",
-    "block.chain.step",
-    "block.cherry_wood.break",
-    "block.cherry_wood.fall",
-    "block.cherry_wood.hit",
-    "block.cherry_wood.place",
-    "block.cherry_wood.step",
-    "block.cherry_sapling.break",
-    "block.cherry_sapling.fall",
-    "block.cherry_sapling.hit",
-    "block.cherry_sapling.place",
-    "block.cherry_sapling.step",
-    "block.cherry_leaves.break",
-    "block.cherry_leaves.fall",
-    "block.cherry_leaves.hit",
-    "block.cherry_leaves.place",
-    "block.cherry_leaves.step",
-    "block.cherry_wood_hanging_sign.step",
-    "block.cherry_wood_hanging_sign.break",
-    "block.cherry_wood_hanging_sign.fall",
-    "block.cherry_wood_hanging_sign.hit",
-    "block.cherry_wood_hanging_sign.place",
     "block.cherry_wood_door.close",
     "block.cherry_wood_door.open",
     "block.cherry_wood_trapdoor.close",
@@ -5954,35 +6048,26 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "block.chest.close",
     "block.chest.locked",
     "block.chest.open",
-    "entity.baby_chicken.ambient",
-    "entity.baby_chicken.death",
     "entity.chicken.egg",
+    "entity.baby_chicken.ambient",
     "entity.baby_chicken.hurt",
-    "entity.chicken.step",
+    "entity.baby_chicken.death",
     "entity.baby_chicken.step",
     "entity.chicken.ambient",
     "entity.chicken.hurt",
     "entity.chicken.death",
+    "entity.chicken.step",
     "entity.chicken_picky.ambient",
     "entity.chicken_picky.hurt",
     "entity.chicken_picky.death",
-    "block.chiseled_bookshelf.break",
-    "block.chiseled_bookshelf.fall",
-    "block.chiseled_bookshelf.hit",
+    "entity.chicken_picky.step",
     "block.chiseled_bookshelf.insert",
     "block.chiseled_bookshelf.insert.enchanted",
-    "block.chiseled_bookshelf.step",
     "block.chiseled_bookshelf.pickup",
     "block.chiseled_bookshelf.pickup.enchanted",
-    "block.chiseled_bookshelf.place",
     "block.chorus_flower.death",
     "block.chorus_flower.grow",
     "item.chorus_fruit.teleport",
-    "block.cobweb.break",
-    "block.cobweb.step",
-    "block.cobweb.place",
-    "block.cobweb.hit",
-    "block.cobweb.fall",
     "entity.cod.ambient",
     "entity.cod.death",
     "entity.cod.flop",
@@ -5997,18 +6082,8 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "block.conduit.ambient.short",
     "block.conduit.attack.target",
     "block.conduit.deactivate",
-    "block.copper_bulb.break",
-    "block.copper_bulb.step",
-    "block.copper_bulb.place",
-    "block.copper_bulb.hit",
-    "block.copper_bulb.fall",
     "block.copper_bulb.turn_on",
     "block.copper_bulb.turn_off",
-    "block.copper.break",
-    "block.copper.step",
-    "block.copper.place",
-    "block.copper.hit",
-    "block.copper.fall",
     "block.copper_chest.close",
     "block.copper_chest.open",
     "block.copper_chest_weathered.close",
@@ -6034,25 +6109,10 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "entity.copper_golem.item_drop",
     "entity.copper_golem.item_no_drop",
     "entity.copper_golem_become_statue",
-    "block.copper_golem_statue.break",
-    "block.copper_golem_statue.place",
-    "block.copper_golem_statue.hit",
-    "block.copper_golem_statue.step",
-    "block.copper_golem_statue.fall",
     "entity.copper_golem.spawn",
     "entity.copper_golem.shear",
-    "block.copper_grate.break",
-    "block.copper_grate.step",
-    "block.copper_grate.place",
-    "block.copper_grate.hit",
-    "block.copper_grate.fall",
     "block.copper_trapdoor.close",
     "block.copper_trapdoor.open",
-    "block.coral_block.break",
-    "block.coral_block.fall",
-    "block.coral_block.hit",
-    "block.coral_block.place",
-    "block.coral_block.step",
     "entity.cow.milk",
     "entity.cow.ambient",
     "entity.cow.hurt",
@@ -6075,12 +6135,7 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "entity.creaking.spawn",
     "entity.creaking.sway",
     "entity.creaking.twitch",
-    "block.creaking_heart.break",
-    "block.creaking_heart.fall",
-    "block.creaking_heart.hit",
     "block.creaking_heart.hurt",
-    "block.creaking_heart.place",
-    "block.creaking_heart.step",
     "block.creaking_heart.idle",
     "block.creaking_heart.spawn",
     "entity.creeper.death",
@@ -6101,29 +6156,9 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "entity.cushion.sit",
     "entity.cushion.get_up",
     "block.deadbush.idle",
-    "block.decorated_pot.break",
-    "block.decorated_pot.fall",
-    "block.decorated_pot.hit",
     "block.decorated_pot.insert",
     "block.decorated_pot.insert_fail",
-    "block.decorated_pot.step",
-    "block.decorated_pot.place",
     "block.decorated_pot.shatter",
-    "block.deepslate_bricks.break",
-    "block.deepslate_bricks.fall",
-    "block.deepslate_bricks.hit",
-    "block.deepslate_bricks.place",
-    "block.deepslate_bricks.step",
-    "block.deepslate.break",
-    "block.deepslate.fall",
-    "block.deepslate.hit",
-    "block.deepslate.place",
-    "block.deepslate.step",
-    "block.deepslate_tiles.break",
-    "block.deepslate_tiles.fall",
-    "block.deepslate_tiles.hit",
-    "block.deepslate_tiles.place",
-    "block.deepslate_tiles.step",
     "block.dispenser.dispense",
     "block.dispenser.fail",
     "block.dispenser.launch",
@@ -6144,25 +6179,12 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "entity.donkey.eat",
     "entity.donkey.hurt",
     "entity.donkey.jump",
-    "block.dried_ghast.break",
-    "block.dried_ghast.step",
-    "block.dried_ghast.fall",
     "block.dried_ghast.ambient",
     "block.dried_ghast.ambient_water",
     "block.dried_ghast.place",
     "block.dried_ghast.place_in_water",
     "block.dried_ghast.transition",
-    "block.dripstone_block.break",
-    "block.dripstone_block.step",
-    "block.dripstone_block.place",
-    "block.dripstone_block.hit",
-    "block.dripstone_block.fall",
     "block.dry_grass.ambient",
-    "block.pointed_dripstone.break",
-    "block.pointed_dripstone.step",
-    "block.pointed_dripstone.place",
-    "block.pointed_dripstone.hit",
-    "block.pointed_dripstone.fall",
     "block.pointed_dripstone.land",
     "block.pointed_dripstone.drip_lava",
     "block.pointed_dripstone.drip_water",
@@ -6172,6 +6194,7 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "block.big_dripleaf.tilt_up",
     "entity.drowned.ambient",
     "entity.drowned.ambient_water",
+    "entity.drowned.converted_to_zombie",
     "entity.drowned.death",
     "entity.drowned.death_water",
     "entity.drowned.hurt",
@@ -6251,11 +6274,6 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "entity.fishing_bobber.splash",
     "entity.fishing_bobber.throw",
     "item.flintandsteel.use",
-    "block.flowering_azalea.break",
-    "block.flowering_azalea.fall",
-    "block.flowering_azalea.hit",
-    "block.flowering_azalea.place",
-    "block.flowering_azalea.step",
     "entity.fox.aggro",
     "entity.fox.ambient",
     "entity.fox.bite",
@@ -6267,27 +6285,7 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "entity.fox.sniff",
     "entity.fox.spit",
     "entity.fox.teleport",
-    "block.suspicious_sand.break",
-    "block.suspicious_sand.step",
-    "block.suspicious_sand.place",
-    "block.suspicious_sand.hit",
-    "block.suspicious_sand.fall",
-    "block.suspicious_gravel.break",
-    "block.suspicious_gravel.step",
-    "block.suspicious_gravel.place",
-    "block.suspicious_gravel.hit",
-    "block.suspicious_gravel.fall",
-    "block.froglight.break",
-    "block.froglight.fall",
-    "block.froglight.hit",
-    "block.froglight.place",
-    "block.froglight.step",
-    "block.frogspawn.step",
-    "block.frogspawn.break",
-    "block.frogspawn.fall",
     "block.frogspawn.hatch",
-    "block.frogspawn.hit",
-    "block.frogspawn.place",
     "entity.frog.ambient",
     "entity.frog.death",
     "entity.frog.eat",
@@ -6296,11 +6294,6 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "entity.frog.long_jump",
     "entity.frog.step",
     "entity.frog.tongue",
-    "block.roots.break",
-    "block.roots.step",
-    "block.roots.place",
-    "block.roots.hit",
-    "block.roots.fall",
     "block.furnace.fire_crackle",
     "entity.generic.big_fall",
     "entity.generic.burn",
@@ -6323,16 +6316,6 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "entity.ghastling.death",
     "entity.ghastling.hurt",
     "entity.ghastling.spawn",
-    "block.gilded_blackstone.break",
-    "block.gilded_blackstone.fall",
-    "block.gilded_blackstone.hit",
-    "block.gilded_blackstone.place",
-    "block.gilded_blackstone.step",
-    "block.glass.break",
-    "block.glass.fall",
-    "block.glass.hit",
-    "block.glass.place",
-    "block.glass.step",
     "item.glow_ink_sac.use",
     "entity.glow_item_frame.add_item",
     "entity.glow_item_frame.break",
@@ -6363,16 +6346,6 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "entity.goat.step",
     "item.golden_dandelion.use",
     "item.golden_dandelion.unuse",
-    "block.grass.break",
-    "block.grass.fall",
-    "block.grass.hit",
-    "block.grass.place",
-    "block.grass.step",
-    "block.gravel.break",
-    "block.gravel.fall",
-    "block.gravel.hit",
-    "block.gravel.place",
-    "block.gravel.step",
     "block.grindstone.use",
     "block.growing_plant.crop",
     "entity.guardian.ambient",
@@ -6383,40 +6356,11 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "entity.guardian.flop",
     "entity.guardian.hurt",
     "entity.guardian.hurt_land",
-    "block.hanging_roots.break",
-    "block.hanging_roots.fall",
-    "block.hanging_roots.hit",
-    "block.hanging_roots.place",
-    "block.hanging_roots.step",
-    "block.hanging_sign.step",
-    "block.hanging_sign.break",
-    "block.hanging_sign.fall",
-    "block.hanging_sign.hit",
-    "block.hanging_sign.place",
     "entity.happy_ghast.ambient",
     "entity.happy_ghast.death",
     "entity.happy_ghast.hurt",
     "entity.happy_ghast.riding",
-    "block.heavy_core.break",
-    "block.heavy_core.fall",
-    "block.heavy_core.hit",
-    "block.heavy_core.place",
-    "block.heavy_core.step",
-    "block.nether_wood_hanging_sign.step",
-    "block.nether_wood_hanging_sign.break",
-    "block.nether_wood_hanging_sign.fall",
-    "block.nether_wood_hanging_sign.hit",
-    "block.nether_wood_hanging_sign.place",
-    "block.bamboo_wood_hanging_sign.step",
-    "block.bamboo_wood_hanging_sign.break",
-    "block.bamboo_wood_hanging_sign.fall",
-    "block.bamboo_wood_hanging_sign.hit",
-    "block.bamboo_wood_hanging_sign.place",
-    "block.trial_spawner.break",
-    "block.trial_spawner.step",
-    "block.trial_spawner.place",
-    "block.trial_spawner.hit",
-    "block.trial_spawner.fall",
+    "ui.hud.bubble_pop",
     "block.trial_spawner.spawn_mob",
     "block.trial_spawner.about_to_spawn_item",
     "block.trial_spawner.spawn_item",
@@ -6441,12 +6385,7 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "entity.hoglin.hurt",
     "entity.hoglin.retreat",
     "entity.hoglin.step",
-    "block.honey_block.break",
-    "block.honey_block.fall",
-    "block.honey_block.hit",
-    "block.honey_block.place",
     "block.honey_block.slide",
-    "block.honey_block.step",
     "item.honeycomb.wax_on",
     "item.honey_bottle.drink",
     "item.goat_horn.sound.0",
@@ -6498,11 +6437,6 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "entity.illusioner.prepare_blindness",
     "entity.illusioner.prepare_mirror",
     "item.ink_sac.use",
-    "block.iron.break",
-    "block.iron.step",
-    "block.iron.place",
-    "block.iron.hit",
-    "block.iron.fall",
     "block.iron_door.close",
     "block.iron_door.open",
     "entity.iron_golem.attack",
@@ -6520,26 +6454,9 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "entity.item_frame.rotate_item",
     "entity.item.break",
     "entity.item.pickup",
-    "block.ladder.break",
-    "block.ladder.fall",
-    "block.ladder.hit",
-    "block.ladder.place",
-    "block.ladder.step",
-    "block.lantern.break",
-    "block.lantern.fall",
-    "block.lantern.hit",
-    "block.lantern.place",
-    "block.lantern.step",
-    "block.large_amethyst_bud.break",
-    "block.large_amethyst_bud.place",
     "block.lava.ambient",
     "block.lava.extinguish",
     "block.lava.pop",
-    "block.leaf_litter.break",
-    "block.leaf_litter.step",
-    "block.leaf_litter.place",
-    "block.leaf_litter.hit",
-    "block.leaf_litter.fall",
     "item.lead.untied",
     "item.lead.tied",
     "item.lead.break",
@@ -6558,11 +6475,6 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "entity.llama.swag",
     "item.llama_carpet.unequip",
     "entity.magma_cube.death_small",
-    "block.lodestone.break",
-    "block.lodestone.step",
-    "block.lodestone.place",
-    "block.lodestone.hit",
-    "block.lodestone.fall",
     "item.lodestone_compass.lock",
     "item.spear.lunge_1",
     "item.spear.lunge_2",
@@ -6576,20 +6488,8 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "entity.magma_cube.jump",
     "entity.magma_cube.squish",
     "entity.magma_cube.squish_small",
-    "block.mangrove_roots.break",
-    "block.mangrove_roots.fall",
-    "block.mangrove_roots.hit",
-    "block.mangrove_roots.place",
-    "block.mangrove_roots.step",
-    "block.medium_amethyst_bud.break",
-    "block.medium_amethyst_bud.place",
-    "block.metal.break",
-    "block.metal.fall",
-    "block.metal.hit",
-    "block.metal.place",
     "block.metal_pressure_plate.click_off",
     "block.metal_pressure_plate.click_on",
-    "block.metal.step",
     "entity.minecart.inside.underwater",
     "entity.minecart.inside",
     "entity.minecart.riding",
@@ -6598,36 +6498,6 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "entity.mooshroom.milk",
     "entity.mooshroom.suspicious_milk",
     "entity.mooshroom.shear",
-    "block.moss_carpet.break",
-    "block.moss_carpet.fall",
-    "block.moss_carpet.hit",
-    "block.moss_carpet.place",
-    "block.moss_carpet.step",
-    "block.pink_petals.break",
-    "block.pink_petals.fall",
-    "block.pink_petals.hit",
-    "block.pink_petals.place",
-    "block.pink_petals.step",
-    "block.moss.break",
-    "block.moss.fall",
-    "block.moss.hit",
-    "block.moss.place",
-    "block.moss.step",
-    "block.mud.break",
-    "block.mud.fall",
-    "block.mud.hit",
-    "block.mud.place",
-    "block.mud.step",
-    "block.mud_bricks.break",
-    "block.mud_bricks.fall",
-    "block.mud_bricks.hit",
-    "block.mud_bricks.place",
-    "block.mud_bricks.step",
-    "block.muddy_mangrove_roots.break",
-    "block.muddy_mangrove_roots.fall",
-    "block.muddy_mangrove_roots.hit",
-    "block.muddy_mangrove_roots.place",
-    "block.muddy_mangrove_roots.step",
     "entity.mule.ambient",
     "entity.mule.angry",
     "entity.mule.chest",
@@ -6645,6 +6515,7 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "music_disc.cat",
     "music_disc.chirp",
     "music_disc.far",
+    "music_disc.flurry",
     "music_disc.lava_chicken",
     "music_disc.mall",
     "music_disc.mellohi",
@@ -6701,18 +6572,8 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "entity.nautilus.hurt",
     "entity.nautilus.hurt_land",
     "entity.nautilus.swim",
-    "block.nether_bricks.break",
-    "block.nether_bricks.step",
-    "block.nether_bricks.place",
-    "block.nether_bricks.hit",
-    "block.nether_bricks.fall",
     "block.nether_wart.break",
     "item.nether_wart.plant",
-    "block.nether_wood.break",
-    "block.nether_wood.fall",
-    "block.nether_wood.hit",
-    "block.nether_wood.place",
-    "block.nether_wood.step",
     "block.nether_wood_door.close",
     "block.nether_wood_door.open",
     "block.nether_wood_trapdoor.close",
@@ -6723,52 +6584,6 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "block.nether_wood_pressure_plate.click_on",
     "block.nether_wood_fence_gate.close",
     "block.nether_wood_fence_gate.open",
-    "intentionally_empty",
-    "block.packed_mud.break",
-    "block.packed_mud.fall",
-    "block.packed_mud.hit",
-    "block.packed_mud.place",
-    "block.packed_mud.step",
-    "block.stem.break",
-    "block.stem.step",
-    "block.stem.place",
-    "block.stem.hit",
-    "block.stem.fall",
-    "block.nylium.break",
-    "block.nylium.step",
-    "block.nylium.place",
-    "block.nylium.hit",
-    "block.nylium.fall",
-    "block.nether_sprouts.break",
-    "block.nether_sprouts.step",
-    "block.nether_sprouts.place",
-    "block.nether_sprouts.hit",
-    "block.nether_sprouts.fall",
-    "block.fungus.break",
-    "block.fungus.step",
-    "block.fungus.place",
-    "block.fungus.hit",
-    "block.fungus.fall",
-    "block.weeping_vines.break",
-    "block.weeping_vines.step",
-    "block.weeping_vines.place",
-    "block.weeping_vines.hit",
-    "block.weeping_vines.fall",
-    "block.wart_block.break",
-    "block.wart_block.step",
-    "block.wart_block.place",
-    "block.wart_block.hit",
-    "block.wart_block.fall",
-    "block.netherite_block.break",
-    "block.netherite_block.step",
-    "block.netherite_block.place",
-    "block.netherite_block.hit",
-    "block.netherite_block.fall",
-    "block.netherrack.break",
-    "block.netherrack.step",
-    "block.netherrack.place",
-    "block.netherrack.hit",
-    "block.netherrack.fall",
     "block.note_block.basedrum",
     "block.note_block.bass",
     "block.note_block.bell",
@@ -6833,6 +6648,7 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "entity.parrot.imitate.ender_dragon",
     "entity.parrot.imitate.endermite",
     "entity.parrot.imitate.evoker",
+    "entity.parrot.imitate.frostbite",
     "entity.parrot.imitate.ghast",
     "entity.parrot.imitate.guardian",
     "entity.parrot.imitate.hoglin",
@@ -6871,11 +6687,11 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "entity.phantom.swoop",
     "entity.pig.saddle",
     "entity.pig.step",
-    "entity.baby_pig.step",
     "entity.baby_pig.ambient",
-    "entity.baby_pig.eat",
     "entity.baby_pig.hurt",
     "entity.baby_pig.death",
+    "entity.baby_pig.step",
+    "entity.baby_pig.eat",
     "entity.pig.ambient",
     "entity.pig.hurt",
     "entity.pig.death",
@@ -6937,19 +6753,9 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "entity.polar_bear.hurt",
     "entity.polar_bear.step",
     "entity.polar_bear.warning",
-    "block.polished_deepslate.break",
-    "block.polished_deepslate.fall",
-    "block.polished_deepslate.hit",
-    "block.polished_deepslate.place",
-    "block.polished_deepslate.step",
     "block.portal.ambient",
     "block.portal.travel",
     "block.portal.trigger",
-    "block.powder_snow.break",
-    "block.powder_snow.fall",
-    "block.powder_snow.hit",
-    "block.powder_snow.place",
-    "block.powder_snow.step",
     "entity.puffer_fish.blow_out",
     "entity.puffer_fish.blow_up",
     "entity.puffer_fish.death",
@@ -6971,81 +6777,22 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "entity.ravager.step",
     "entity.ravager.stunned",
     "entity.ravager.roar",
-    "block.nether_gold_ore.break",
-    "block.nether_gold_ore.fall",
-    "block.nether_gold_ore.hit",
-    "block.nether_gold_ore.place",
-    "block.nether_gold_ore.step",
-    "block.nether_ore.break",
-    "block.nether_ore.fall",
-    "block.nether_ore.hit",
-    "block.nether_ore.place",
-    "block.nether_ore.step",
     "block.redstone_torch.burnout",
-    "block.resin.break",
-    "block.resin.fall",
-    "block.resin.place",
-    "block.resin.step",
-    "block.resin_bricks.break",
-    "block.resin_bricks.fall",
-    "block.resin_bricks.hit",
-    "block.resin_bricks.place",
-    "block.resin_bricks.step",
     "block.respawn_anchor.ambient",
     "block.respawn_anchor.charge",
     "block.respawn_anchor.deplete",
     "block.respawn_anchor.set_spawn",
-    "block.rooted_dirt.break",
-    "block.rooted_dirt.fall",
-    "block.rooted_dirt.hit",
-    "block.rooted_dirt.place",
-    "block.rooted_dirt.step",
     "entity.salmon.ambient",
     "entity.salmon.death",
     "entity.salmon.flop",
     "entity.salmon.hurt",
-    "block.sand.break",
-    "block.sand.fall",
-    "block.sand.hit",
-    "block.sand.place",
-    "block.sand.step",
     "block.sand.idle",
-    "block.scaffolding.break",
-    "block.scaffolding.fall",
-    "block.scaffolding.hit",
-    "block.scaffolding.place",
-    "block.scaffolding.step",
     "block.sculk.spread",
     "block.sculk.charge",
-    "block.sculk.break",
-    "block.sculk.fall",
-    "block.sculk.hit",
-    "block.sculk.place",
-    "block.sculk.step",
     "block.sculk_catalyst.bloom",
-    "block.sculk_catalyst.break",
-    "block.sculk_catalyst.fall",
-    "block.sculk_catalyst.hit",
-    "block.sculk_catalyst.place",
-    "block.sculk_catalyst.step",
     "block.sculk_sensor.clicking",
     "block.sculk_sensor.clicking_stop",
-    "block.sculk_sensor.break",
-    "block.sculk_sensor.fall",
-    "block.sculk_sensor.hit",
-    "block.sculk_sensor.place",
-    "block.sculk_sensor.step",
-    "block.sculk_shrieker.break",
-    "block.sculk_shrieker.fall",
-    "block.sculk_shrieker.hit",
-    "block.sculk_shrieker.place",
     "block.sculk_shrieker.shriek",
-    "block.sculk_shrieker.step",
-    "block.sculk_vein.break",
-    "block.sculk_vein.fall",
-    "block.sculk_vein.hit",
-    "block.sculk_vein.place",
-    "block.sculk_vein.step",
     "entity.sheep.ambient",
     "entity.sheep.death",
     "entity.sheep.hurt",
@@ -7053,23 +6800,13 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "entity.sheep.step",
     "item.shears.snip",
     "block.shelf.activate",
-    "block.shelf.break",
     "block.shelf.deactivate",
-    "block.shelf.fall",
-    "block.shelf.hit",
     "block.shelf.multi_swap",
-    "block.shelf.place",
     "block.shelf.place_item",
     "block.shelf.single_swap",
-    "block.shelf.step",
     "block.shelf.take_item",
     "item.shield.block",
     "item.shield.break",
-    "block.shroomlight.break",
-    "block.shroomlight.step",
-    "block.shroomlight.place",
-    "block.shroomlight.hit",
-    "block.shroomlight.fall",
     "item.shovel.flatten",
     "entity.shulker.ambient",
     "block.shulker_box.close",
@@ -7106,45 +6843,13 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "entity.slime.hurt",
     "entity.slime.jump",
     "entity.slime.squish",
-    "block.slime_block.break",
-    "block.slime_block.fall",
-    "block.slime_block.hit",
-    "block.slime_block.place",
-    "block.slime_block.step",
-    "block.small_amethyst_bud.break",
-    "block.small_amethyst_bud.place",
-    "block.small_dripleaf.break",
-    "block.small_dripleaf.fall",
-    "block.small_dripleaf.hit",
-    "block.small_dripleaf.place",
-    "block.small_dripleaf.step",
-    "block.soul_sand.break",
-    "block.soul_sand.step",
-    "block.soul_sand.place",
-    "block.soul_sand.hit",
-    "block.soul_sand.fall",
-    "block.soul_soil.break",
-    "block.soul_soil.step",
-    "block.soul_soil.place",
-    "block.soul_soil.hit",
-    "block.soul_soil.fall",
     "particle.soul_escape",
-    "block.spawner.break",
-    "block.spawner.fall",
-    "block.spawner.hit",
-    "block.spawner.place",
-    "block.spawner.step",
     "item.spear.use",
     "item.spear.hit",
     "item.spear.attack",
     "item.spear_wood.use",
     "item.spear_wood.hit",
     "item.spear_wood.attack",
-    "block.spore_blossom.break",
-    "block.spore_blossom.fall",
-    "block.spore_blossom.hit",
-    "block.spore_blossom.place",
-    "block.spore_blossom.step",
     "entity.strider.ambient",
     "entity.strider.happy",
     "entity.strider.retreat",
@@ -7176,27 +6881,17 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "block.sniffer_egg.crack",
     "block.sniffer_egg.hatch",
     "entity.snowball.throw",
-    "block.snow.break",
-    "block.snow.fall",
     "entity.snow_golem.ambient",
     "entity.snow_golem.death",
     "entity.snow_golem.hurt",
     "entity.snow_golem.shoot",
     "entity.snow_golem.shear",
-    "block.snow.hit",
-    "block.snow.place",
-    "block.snow.step",
     "entity.spider.ambient",
     "entity.spider.death",
     "entity.spider.hurt",
     "entity.spider.step",
     "entity.splash_potion.break",
     "entity.splash_potion.throw",
-    "block.sponge.break",
-    "block.sponge.fall",
-    "block.sponge.hit",
-    "block.sponge.place",
-    "block.sponge.step",
     "block.sponge.absorb",
     "item.spyglass.use",
     "item.spyglass.stop_using",
@@ -7204,27 +6899,15 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "entity.squid.death",
     "entity.squid.hurt",
     "entity.squid.squirt",
-    "block.stone.break",
     "block.stone_button.click_off",
     "block.stone_button.click_on",
-    "block.stone.fall",
-    "block.stone.hit",
-    "block.stone.place",
     "block.stone_pressure_plate.click_off",
     "block.stone_pressure_plate.click_on",
-    "block.stone.step",
     "entity.stray.ambient",
     "entity.stray.death",
     "entity.stray.hurt",
     "entity.stray.step",
-    "block.sulfur_spike.break",
-    "block.sulfur_spike.step",
-    "block.sulfur_spike.place",
-    "block.sulfur_spike.hit",
-    "block.sulfur_spike.fall",
     "block.sulfur_spike.land",
-    "block.sweet_berry_bush.break",
-    "block.sweet_berry_bush.place",
     "block.sweet_berry_bush.pick_berries",
     "entity.tadpole.death",
     "entity.tadpole.flop",
@@ -7249,21 +6932,6 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "entity.tropical_fish.death",
     "entity.tropical_fish.flop",
     "entity.tropical_fish.hurt",
-    "block.tuff.break",
-    "block.tuff.step",
-    "block.tuff.place",
-    "block.tuff.hit",
-    "block.tuff.fall",
-    "block.tuff_bricks.break",
-    "block.tuff_bricks.fall",
-    "block.tuff_bricks.hit",
-    "block.tuff_bricks.place",
-    "block.tuff_bricks.step",
-    "block.polished_tuff.break",
-    "block.polished_tuff.fall",
-    "block.polished_tuff.hit",
-    "block.polished_tuff.place",
-    "block.polished_tuff.step",
     "entity.turtle.ambient_land",
     "entity.turtle.death",
     "entity.turtle.death_baby",
@@ -7287,18 +6955,13 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "ui.toast.out",
     "block.vault.activate",
     "block.vault.ambient",
-    "block.vault.break",
     "block.vault.close_shutter",
     "block.vault.deactivate",
     "block.vault.eject_item",
     "block.vault.reject_rewarded_player",
-    "block.vault.fall",
-    "block.vault.hit",
     "block.vault.insert_item",
     "block.vault.insert_item_fail",
     "block.vault.open_shutter",
-    "block.vault.place",
-    "block.vault.step",
     "entity.vex.ambient",
     "entity.vex.charge",
     "entity.vex.death",
@@ -7327,12 +6990,6 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "entity.vindicator.celebrate",
     "entity.vindicator.death",
     "entity.vindicator.hurt",
-    "block.vine.break",
-    "block.vine.fall",
-    "block.vine.hit",
-    "block.vine.place",
-    "block.vine.step",
-    "block.lily_pad.place",
     "entity.wandering_trader.ambient",
     "entity.wandering_trader.death",
     "entity.wandering_trader.disappeared",
@@ -7369,17 +7026,7 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "weather.end_flash",
     "weather.rain",
     "weather.rain.above",
-    "block.wet_grass.break",
-    "block.wet_grass.fall",
-    "block.wet_grass.hit",
-    "block.wet_grass.place",
-    "block.wet_grass.step",
-    "block.wet_sponge.break",
     "block.wet_sponge.dries",
-    "block.wet_sponge.fall",
-    "block.wet_sponge.hit",
-    "block.wet_sponge.place",
-    "block.wet_sponge.step",
     "entity.wind_charge.wind_burst",
     "entity.wind_charge.throw",
     "entity.witch.ambient",
@@ -7399,18 +7046,18 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "entity.wither_skeleton.step",
     "entity.wither.spawn",
     "item.wolf_armor.break",
-    "entity.baby_wolf.ambient",
     "item.wolf_armor.crack",
     "item.wolf_armor.damage",
     "item.wolf_armor.repair",
+    "entity.wolf.shake",
+    "entity.wolf.step",
+    "entity.baby_wolf.ambient",
     "entity.baby_wolf.death",
     "entity.baby_wolf.growl",
     "entity.baby_wolf.hurt",
     "entity.baby_wolf.pant",
-    "entity.wolf.shake",
-    "entity.wolf.step",
-    "entity.baby_wolf.step",
     "entity.baby_wolf.whine",
+    "entity.baby_wolf.step",
     "entity.wolf.ambient",
     "entity.wolf.death",
     "entity.wolf.growl",
@@ -7461,16 +7108,6 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "block.wooden_button.click_on",
     "block.wooden_pressure_plate.click_off",
     "block.wooden_pressure_plate.click_on",
-    "block.wood.break",
-    "block.wood.fall",
-    "block.wood.hit",
-    "block.wood.place",
-    "block.wood.step",
-    "block.wool.break",
-    "block.wool.fall",
-    "block.wool.hit",
-    "block.wool.place",
-    "block.wool.step",
     "entity.zoglin.ambient",
     "entity.zoglin.angry",
     "entity.zoglin.attack",
@@ -7502,6 +7139,7 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "entity.zombie_nautilus.eat",
     "entity.zombie_nautilus.hurt",
     "entity.zombie_nautilus.hurt_land",
+    "entity.zombie_nautilus.riding",
     "entity.zombie_nautilus.swim",
     "entity.zombified_piglin.ambient",
     "entity.zombified_piglin.angry",
@@ -7520,25 +7158,10 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "item.saddle.unequip",
     "item.nautilus_saddle_underwater_equip",
     "item.nautilus_saddle_equip",
-    "block.sulfur.break",
-    "block.sulfur.step",
-    "block.sulfur.place",
-    "block.sulfur.hit",
-    "block.sulfur.fall",
-    "block.potent_sulfur.break",
-    "block.potent_sulfur.step",
-    "block.potent_sulfur.place",
-    "block.potent_sulfur.hit",
-    "block.potent_sulfur.fall",
     "block.potent_sulfur.geyser_eruption",
     "block.potent_sulfur.geyser_eruption_active",
     "block.potent_sulfur.geyser_continuous_eruption",
     "block.potent_sulfur.geyser_continuous_eruption_active",
-    "block.cinnabar.break",
-    "block.cinnabar.step",
-    "block.cinnabar.place",
-    "block.cinnabar.hit",
-    "block.cinnabar.fall",
     "entity.sulfur_cube.absorb",
     "entity.sulfur_cube.bounce",
     "entity.sulfur_cube.death",
@@ -7576,25 +7199,655 @@ pub const SOUND_NAMES: [&str; 1991] = [
     "entity.small_sulfur_cube.jump",
     "entity.small_sulfur_cube.squish",
     "entity.small_sulfur_cube.eat",
-    "block.shelf_mushroom.break",
-    "block.shelf_mushroom.fall",
-    "block.shelf_mushroom.place",
-    "block.shelf_mushroom.step",
     "block.shelf_mushroom.bounce",
+    "block.poplar_leaves.ambient",
+    "block.straw_bed.break_leave",
+    "block.ice.ambient",
+    "entity.frostbite.ambient",
+    "entity.frostbite.death",
+    "entity.frostbite.hurt",
+    "entity.frostbite.step",
+    "entity.frostbite.throw",
+    "block.ice_crystal.ambient",
+    "block.icicle.land",
+    "entity.ice_ball.break",
+    "entity.ice_ball.throw",
+    "block.brittle_ice.crack",
+    "entity.zombie.converted_to_frostbite",
+    "entity.frostbite.converted_to_zombie",
+    "event.mob_effect.freezing",
+    "block.wood.break",
+    "block.wood.step",
+    "block.wood.place",
+    "block.wood.hit",
+    "block.wood.fall",
+    "block.gravel.break",
+    "block.gravel.step",
+    "block.gravel.place",
+    "block.gravel.hit",
+    "block.gravel.fall",
+    "block.grass.break",
+    "block.grass.step",
+    "block.grass.place",
+    "block.grass.hit",
+    "block.grass.fall",
+    "block.stone.break",
+    "block.stone.step",
+    "block.stone.place",
+    "block.stone.hit",
+    "block.stone.fall",
+    "block.metal.break",
+    "block.metal.step",
+    "block.metal.place",
+    "block.metal.hit",
+    "block.metal.fall",
+    "block.glass.break",
+    "block.glass.step",
+    "block.glass.place",
+    "block.glass.hit",
+    "block.glass.fall",
+    "block.wool.break",
+    "block.wool.step",
+    "block.wool.place",
+    "block.wool.hit",
+    "block.wool.fall",
+    "block.sand.break",
+    "block.sand.step",
+    "block.sand.place",
+    "block.sand.hit",
+    "block.sand.fall",
+    "block.snow.break",
+    "block.snow.step",
+    "block.snow.place",
+    "block.snow.hit",
+    "block.snow.fall",
+    "block.powder_snow.break",
+    "block.powder_snow.step",
+    "block.powder_snow.place",
+    "block.powder_snow.hit",
+    "block.powder_snow.fall",
+    "block.ladder.break",
+    "block.ladder.step",
+    "block.ladder.place",
+    "block.ladder.hit",
+    "block.ladder.fall",
+    "block.anvil.break",
+    "block.anvil.step",
+    "block.anvil.place",
+    "block.anvil.hit",
+    "block.anvil.fall",
+    "block.slime_block.break",
+    "block.slime_block.step",
+    "block.slime_block.place",
+    "block.slime_block.hit",
+    "block.slime_block.fall",
+    "block.honey_block.break",
+    "block.honey_block.step",
+    "block.honey_block.place",
+    "block.honey_block.hit",
+    "block.honey_block.fall",
+    "block.wet_grass.break",
+    "block.wet_grass.step",
+    "block.wet_grass.place",
+    "block.wet_grass.hit",
+    "block.wet_grass.fall",
+    "block.coral_block.break",
+    "block.coral_block.step",
+    "block.coral_block.place",
+    "block.coral_block.hit",
+    "block.coral_block.fall",
+    "block.bamboo.break",
+    "block.bamboo.step",
+    "block.bamboo.place",
+    "block.bamboo.hit",
+    "block.bamboo.fall",
+    "block.scaffolding.break",
+    "block.scaffolding.step",
+    "block.scaffolding.place",
+    "block.scaffolding.hit",
+    "block.scaffolding.fall",
+    "block.vine.break",
+    "block.vine.step",
+    "block.vine.place",
+    "block.vine.hit",
+    "block.vine.fall",
+    "block.lantern.break",
+    "block.lantern.step",
+    "block.lantern.place",
+    "block.lantern.hit",
+    "block.lantern.fall",
+    "block.stem.break",
+    "block.stem.step",
+    "block.stem.place",
+    "block.stem.hit",
+    "block.stem.fall",
+    "block.nylium.break",
+    "block.nylium.step",
+    "block.nylium.place",
+    "block.nylium.hit",
+    "block.nylium.fall",
+    "block.fungus.break",
+    "block.fungus.step",
+    "block.fungus.place",
+    "block.fungus.hit",
+    "block.fungus.fall",
+    "block.roots.break",
+    "block.roots.step",
+    "block.roots.place",
+    "block.roots.hit",
+    "block.roots.fall",
+    "block.shroomlight.break",
+    "block.shroomlight.step",
+    "block.shroomlight.place",
+    "block.shroomlight.hit",
+    "block.shroomlight.fall",
+    "block.weeping_vines.break",
+    "block.weeping_vines.step",
+    "block.weeping_vines.place",
+    "block.weeping_vines.hit",
+    "block.weeping_vines.fall",
+    "block.soul_sand.break",
+    "block.soul_sand.step",
+    "block.soul_sand.place",
+    "block.soul_sand.hit",
+    "block.soul_sand.fall",
+    "block.soul_soil.break",
+    "block.soul_soil.step",
+    "block.soul_soil.place",
+    "block.soul_soil.hit",
+    "block.soul_soil.fall",
+    "block.basalt.break",
+    "block.basalt.step",
+    "block.basalt.place",
+    "block.basalt.hit",
+    "block.basalt.fall",
+    "block.wart_block.break",
+    "block.wart_block.step",
+    "block.wart_block.place",
+    "block.wart_block.hit",
+    "block.wart_block.fall",
+    "block.netherrack.break",
+    "block.netherrack.step",
+    "block.netherrack.place",
+    "block.netherrack.hit",
+    "block.netherrack.fall",
+    "block.nether_bricks.break",
+    "block.nether_bricks.step",
+    "block.nether_bricks.place",
+    "block.nether_bricks.hit",
+    "block.nether_bricks.fall",
+    "block.nether_sprouts.break",
+    "block.nether_sprouts.step",
+    "block.nether_sprouts.place",
+    "block.nether_sprouts.hit",
+    "block.nether_sprouts.fall",
+    "block.nether_ore.break",
+    "block.nether_ore.step",
+    "block.nether_ore.place",
+    "block.nether_ore.hit",
+    "block.nether_ore.fall",
+    "block.bone_block.break",
+    "block.bone_block.step",
+    "block.bone_block.place",
+    "block.bone_block.hit",
+    "block.bone_block.fall",
+    "block.netherite_block.break",
+    "block.netherite_block.step",
+    "block.netherite_block.place",
+    "block.netherite_block.hit",
+    "block.netherite_block.fall",
+    "block.ancient_debris.break",
+    "block.ancient_debris.step",
+    "block.ancient_debris.place",
+    "block.ancient_debris.hit",
+    "block.ancient_debris.fall",
+    "block.lodestone.break",
+    "block.lodestone.step",
+    "block.lodestone.place",
+    "block.lodestone.hit",
+    "block.lodestone.fall",
+    "block.chain.break",
+    "block.chain.step",
+    "block.chain.place",
+    "block.chain.hit",
+    "block.chain.fall",
+    "block.nether_gold_ore.break",
+    "block.nether_gold_ore.step",
+    "block.nether_gold_ore.place",
+    "block.nether_gold_ore.hit",
+    "block.nether_gold_ore.fall",
+    "block.gilded_blackstone.break",
+    "block.gilded_blackstone.step",
+    "block.gilded_blackstone.place",
+    "block.gilded_blackstone.hit",
+    "block.gilded_blackstone.fall",
+    "block.candle.break",
+    "block.candle.step",
+    "block.candle.place",
+    "block.candle.hit",
+    "block.candle.fall",
+    "block.amethyst_block.break",
+    "block.amethyst_block.step",
+    "block.amethyst_block.place",
+    "block.amethyst_block.hit",
+    "block.amethyst_block.fall",
+    "block.amethyst_cluster.break",
+    "block.amethyst_cluster.step",
+    "block.amethyst_cluster.place",
+    "block.amethyst_cluster.hit",
+    "block.amethyst_cluster.fall",
+    "block.tuff.break",
+    "block.tuff.step",
+    "block.tuff.place",
+    "block.tuff.hit",
+    "block.tuff.fall",
+    "block.tuff_bricks.break",
+    "block.tuff_bricks.step",
+    "block.tuff_bricks.place",
+    "block.tuff_bricks.hit",
+    "block.tuff_bricks.fall",
+    "block.polished_tuff.break",
+    "block.polished_tuff.step",
+    "block.polished_tuff.place",
+    "block.polished_tuff.hit",
+    "block.polished_tuff.fall",
+    "block.calcite.break",
+    "block.calcite.step",
+    "block.calcite.place",
+    "block.calcite.hit",
+    "block.calcite.fall",
+    "block.dripstone_block.break",
+    "block.dripstone_block.step",
+    "block.dripstone_block.place",
+    "block.dripstone_block.hit",
+    "block.dripstone_block.fall",
+    "block.pointed_dripstone.break",
+    "block.pointed_dripstone.step",
+    "block.pointed_dripstone.place",
+    "block.pointed_dripstone.hit",
+    "block.pointed_dripstone.fall",
+    "block.copper.break",
+    "block.copper.step",
+    "block.copper.place",
+    "block.copper.hit",
+    "block.copper.fall",
+    "block.copper_bulb.break",
+    "block.copper_bulb.step",
+    "block.copper_bulb.place",
+    "block.copper_bulb.hit",
+    "block.copper_bulb.fall",
+    "block.copper_grate.break",
+    "block.copper_grate.step",
+    "block.copper_grate.place",
+    "block.copper_grate.hit",
+    "block.copper_grate.fall",
+    "block.copper_golem_statue.break",
+    "block.copper_golem_statue.step",
+    "block.copper_golem_statue.place",
+    "block.copper_golem_statue.hit",
+    "block.copper_golem_statue.fall",
+    "block.cave_vines.break",
+    "block.cave_vines.step",
+    "block.cave_vines.place",
+    "block.cave_vines.hit",
+    "block.cave_vines.fall",
+    "block.spore_blossom.break",
+    "block.spore_blossom.step",
+    "block.spore_blossom.place",
+    "block.spore_blossom.hit",
+    "block.spore_blossom.fall",
+    "block.azalea.break",
+    "block.azalea.step",
+    "block.azalea.place",
+    "block.azalea.hit",
+    "block.azalea.fall",
+    "block.flowering_azalea.break",
+    "block.flowering_azalea.step",
+    "block.flowering_azalea.place",
+    "block.flowering_azalea.hit",
+    "block.flowering_azalea.fall",
+    "block.moss_carpet.break",
+    "block.moss_carpet.step",
+    "block.moss_carpet.place",
+    "block.moss_carpet.hit",
+    "block.moss_carpet.fall",
+    "block.pink_petals.break",
+    "block.pink_petals.step",
+    "block.pink_petals.place",
+    "block.pink_petals.hit",
+    "block.pink_petals.fall",
+    "block.leaf_litter.break",
+    "block.leaf_litter.step",
+    "block.leaf_litter.place",
+    "block.leaf_litter.hit",
+    "block.leaf_litter.fall",
+    "block.moss.break",
+    "block.moss.step",
+    "block.moss.place",
+    "block.moss.hit",
+    "block.moss.fall",
+    "block.big_dripleaf.break",
+    "block.big_dripleaf.step",
+    "block.big_dripleaf.place",
+    "block.big_dripleaf.hit",
+    "block.big_dripleaf.fall",
+    "block.small_dripleaf.break",
+    "block.small_dripleaf.step",
+    "block.small_dripleaf.place",
+    "block.small_dripleaf.hit",
+    "block.small_dripleaf.fall",
+    "block.rooted_dirt.break",
+    "block.rooted_dirt.step",
+    "block.rooted_dirt.place",
+    "block.rooted_dirt.hit",
+    "block.rooted_dirt.fall",
+    "block.hanging_roots.break",
+    "block.hanging_roots.step",
+    "block.hanging_roots.place",
+    "block.hanging_roots.hit",
+    "block.hanging_roots.fall",
+    "block.azalea_leaves.break",
+    "block.azalea_leaves.step",
+    "block.azalea_leaves.place",
+    "block.azalea_leaves.hit",
+    "block.azalea_leaves.fall",
+    "block.sculk_sensor.break",
+    "block.sculk_sensor.step",
+    "block.sculk_sensor.place",
+    "block.sculk_sensor.hit",
+    "block.sculk_sensor.fall",
+    "block.sculk_catalyst.break",
+    "block.sculk_catalyst.step",
+    "block.sculk_catalyst.place",
+    "block.sculk_catalyst.hit",
+    "block.sculk_catalyst.fall",
+    "block.sculk.break",
+    "block.sculk.step",
+    "block.sculk.place",
+    "block.sculk.hit",
+    "block.sculk.fall",
+    "block.sculk_vein.break",
+    "block.sculk_vein.step",
+    "block.sculk_vein.place",
+    "block.sculk_vein.hit",
+    "block.sculk_vein.fall",
+    "block.sculk_shrieker.break",
+    "block.sculk_shrieker.step",
+    "block.sculk_shrieker.place",
+    "block.sculk_shrieker.hit",
+    "block.sculk_shrieker.fall",
+    "block.deepslate.break",
+    "block.deepslate.step",
+    "block.deepslate.place",
+    "block.deepslate.hit",
+    "block.deepslate.fall",
+    "block.deepslate_bricks.break",
+    "block.deepslate_bricks.step",
+    "block.deepslate_bricks.place",
+    "block.deepslate_bricks.hit",
+    "block.deepslate_bricks.fall",
+    "block.deepslate_tiles.break",
+    "block.deepslate_tiles.step",
+    "block.deepslate_tiles.place",
+    "block.deepslate_tiles.hit",
+    "block.deepslate_tiles.fall",
+    "block.polished_deepslate.break",
+    "block.polished_deepslate.step",
+    "block.polished_deepslate.place",
+    "block.polished_deepslate.hit",
+    "block.polished_deepslate.fall",
+    "block.froglight.break",
+    "block.froglight.step",
+    "block.froglight.place",
+    "block.froglight.hit",
+    "block.froglight.fall",
+    "block.frogspawn.break",
+    "block.frogspawn.step",
+    "block.frogspawn.place",
+    "block.frogspawn.hit",
+    "block.frogspawn.fall",
+    "block.mangrove_roots.break",
+    "block.mangrove_roots.step",
+    "block.mangrove_roots.place",
+    "block.mangrove_roots.hit",
+    "block.mangrove_roots.fall",
+    "block.muddy_mangrove_roots.break",
+    "block.muddy_mangrove_roots.step",
+    "block.muddy_mangrove_roots.place",
+    "block.muddy_mangrove_roots.hit",
+    "block.muddy_mangrove_roots.fall",
+    "block.mud.break",
+    "block.mud.step",
+    "block.mud.place",
+    "block.mud.hit",
+    "block.mud.fall",
+    "block.mud_bricks.break",
+    "block.mud_bricks.step",
+    "block.mud_bricks.place",
+    "block.mud_bricks.hit",
+    "block.mud_bricks.fall",
+    "block.packed_mud.break",
+    "block.packed_mud.step",
+    "block.packed_mud.place",
+    "block.packed_mud.hit",
+    "block.packed_mud.fall",
+    "block.hanging_sign.break",
+    "block.hanging_sign.step",
+    "block.hanging_sign.place",
+    "block.hanging_sign.hit",
+    "block.hanging_sign.fall",
+    "block.nether_wood_hanging_sign.break",
+    "block.nether_wood_hanging_sign.step",
+    "block.nether_wood_hanging_sign.place",
+    "block.nether_wood_hanging_sign.hit",
+    "block.nether_wood_hanging_sign.fall",
+    "block.bamboo_wood_hanging_sign.break",
+    "block.bamboo_wood_hanging_sign.step",
+    "block.bamboo_wood_hanging_sign.place",
+    "block.bamboo_wood_hanging_sign.hit",
+    "block.bamboo_wood_hanging_sign.fall",
+    "block.bamboo_wood.break",
+    "block.bamboo_wood.step",
+    "block.bamboo_wood.place",
+    "block.bamboo_wood.hit",
+    "block.bamboo_wood.fall",
+    "block.nether_wood.break",
+    "block.nether_wood.step",
+    "block.nether_wood.place",
+    "block.nether_wood.hit",
+    "block.nether_wood.fall",
+    "block.cherry_wood.break",
+    "block.cherry_wood.step",
+    "block.cherry_wood.place",
+    "block.cherry_wood.hit",
+    "block.cherry_wood.fall",
+    "block.cherry_sapling.break",
+    "block.cherry_sapling.step",
+    "block.cherry_sapling.place",
+    "block.cherry_sapling.hit",
+    "block.cherry_sapling.fall",
+    "block.cherry_leaves.break",
+    "block.cherry_leaves.step",
+    "block.cherry_leaves.place",
+    "block.cherry_leaves.hit",
+    "block.cherry_leaves.fall",
+    "block.cherry_wood_hanging_sign.break",
+    "block.cherry_wood_hanging_sign.step",
+    "block.cherry_wood_hanging_sign.place",
+    "block.cherry_wood_hanging_sign.hit",
+    "block.cherry_wood_hanging_sign.fall",
+    "block.chiseled_bookshelf.break",
+    "block.chiseled_bookshelf.step",
+    "block.chiseled_bookshelf.place",
+    "block.chiseled_bookshelf.hit",
+    "block.chiseled_bookshelf.fall",
+    "block.shelf.break",
+    "block.shelf.step",
+    "block.shelf.place",
+    "block.shelf.hit",
+    "block.shelf.fall",
+    "block.suspicious_sand.break",
+    "block.suspicious_sand.step",
+    "block.suspicious_sand.place",
+    "block.suspicious_sand.hit",
+    "block.suspicious_sand.fall",
+    "block.suspicious_gravel.break",
+    "block.suspicious_gravel.step",
+    "block.suspicious_gravel.place",
+    "block.suspicious_gravel.hit",
+    "block.suspicious_gravel.fall",
+    "block.decorated_pot.break",
+    "block.decorated_pot.step",
+    "block.decorated_pot.place",
+    "block.decorated_pot.hit",
+    "block.decorated_pot.fall",
+    "block.trial_spawner.break",
+    "block.trial_spawner.step",
+    "block.trial_spawner.place",
+    "block.trial_spawner.hit",
+    "block.trial_spawner.fall",
+    "block.sponge.break",
+    "block.sponge.step",
+    "block.sponge.place",
+    "block.sponge.hit",
+    "block.sponge.fall",
+    "block.wet_sponge.break",
+    "block.wet_sponge.step",
+    "block.wet_sponge.place",
+    "block.wet_sponge.hit",
+    "block.wet_sponge.fall",
+    "block.vault.break",
+    "block.vault.step",
+    "block.vault.place",
+    "block.vault.hit",
+    "block.vault.fall",
+    "block.creaking_heart.break",
+    "block.creaking_heart.step",
+    "block.creaking_heart.place",
+    "block.creaking_heart.hit",
+    "block.creaking_heart.fall",
+    "block.heavy_core.break",
+    "block.heavy_core.step",
+    "block.heavy_core.place",
+    "block.heavy_core.hit",
+    "block.heavy_core.fall",
+    "block.cobweb.break",
+    "block.cobweb.step",
+    "block.cobweb.place",
+    "block.cobweb.hit",
+    "block.cobweb.fall",
+    "block.spawner.break",
+    "block.spawner.step",
+    "block.spawner.place",
+    "block.spawner.hit",
+    "block.spawner.fall",
+    "block.resin_bricks.break",
+    "block.resin_bricks.step",
+    "block.resin_bricks.place",
+    "block.resin_bricks.hit",
+    "block.resin_bricks.fall",
+    "block.iron.break",
+    "block.iron.step",
+    "block.iron.place",
+    "block.iron.hit",
+    "block.iron.fall",
+    "block.sulfur.break",
+    "block.sulfur.step",
+    "block.sulfur.place",
+    "block.sulfur.hit",
+    "block.sulfur.fall",
+    "block.potent_sulfur.break",
+    "block.potent_sulfur.step",
+    "block.potent_sulfur.place",
+    "block.potent_sulfur.hit",
+    "block.potent_sulfur.fall",
+    "block.sulfur_spike.break",
+    "block.sulfur_spike.step",
+    "block.sulfur_spike.place",
+    "block.sulfur_spike.hit",
+    "block.sulfur_spike.fall",
+    "block.cinnabar.break",
+    "block.cinnabar.step",
+    "block.cinnabar.place",
+    "block.cinnabar.hit",
+    "block.cinnabar.fall",
     "block.poplar_leaves.break",
+    "block.poplar_leaves.step",
+    "block.poplar_leaves.place",
     "block.poplar_leaves.hit",
     "block.poplar_leaves.fall",
-    "block.poplar_leaves.place",
-    "block.poplar_leaves.step",
-    "block.poplar_leaves.ambient",
     "block.straw_bed.break",
-    "block.straw_bed.break_leave",
     "block.straw_bed.step",
     "block.straw_bed.place",
     "block.straw_bed.hit",
     "block.straw_bed.fall",
+    "block.ice.break",
+    "block.ice.step",
+    "block.ice.place",
+    "block.ice.hit",
+    "block.ice.fall",
+    "block.blue_ice.break",
+    "block.blue_ice.step",
+    "block.blue_ice.place",
+    "block.blue_ice.hit",
+    "block.blue_ice.fall",
+    "block.brittle_ice.break",
+    "block.brittle_ice.step",
+    "block.brittle_ice.place",
+    "block.brittle_ice.hit",
+    "block.brittle_ice.fall",
+    "block.frosted_ice.break",
+    "block.frosted_ice.step",
+    "block.frosted_ice.place",
+    "block.frosted_ice.hit",
+    "block.frosted_ice.fall",
+    "block.packed_ice.break",
+    "block.packed_ice.step",
+    "block.packed_ice.place",
+    "block.packed_ice.hit",
+    "block.packed_ice.fall",
+    "block.icicle.break",
+    "block.icicle.step",
+    "block.icicle.place",
+    "block.icicle.hit",
+    "block.icicle.fall",
+    "block.ice_crystal.break",
+    "block.ice_crystal.step",
+    "block.ice_crystal.place",
+    "block.ice_crystal.hit",
+    "block.ice_crystal.fall",
+    "block.chiseled_soulshale.break",
+    "block.chiseled_soulshale.step",
+    "block.chiseled_soulshale.place",
+    "block.chiseled_soulshale.hit",
+    "block.chiseled_soulshale.fall",
+    "block.lily_pad.place",
+    "block.bamboo_sapling.break",
+    "block.bamboo_sapling.place",
+    "block.bamboo_sapling.hit",
+    "block.sweet_berry_bush.break",
+    "block.sweet_berry_bush.place",
+    "block.small_amethyst_bud.break",
+    "block.small_amethyst_bud.place",
+    "block.medium_amethyst_bud.break",
+    "block.medium_amethyst_bud.place",
+    "block.large_amethyst_bud.break",
+    "block.large_amethyst_bud.place",
+    "block.resin.break",
+    "block.resin.step",
+    "block.resin.place",
+    "block.resin.fall",
+    "block.dried_ghast.break",
+    "block.dried_ghast.step",
+    "block.dried_ghast.fall",
+    "block.shelf_mushroom.break",
+    "block.shelf_mushroom.step",
+    "block.shelf_mushroom.place",
+    "block.shelf_mushroom.fall",
     "block.red_shrub.break",
     "block.red_shrub.place",
+    "block.cactus_flower.break",
+    "block.cactus_flower.place",
 ];
 
 pub const ATTRIBUTE_NAMES: [&str; 40] = [
@@ -7640,7 +7893,7 @@ pub const ATTRIBUTE_NAMES: [&str; 40] = [
     "waypoint_receive_range",
 ];
 
-pub const EFFECT_NAMES: [&str; 40] = [
+pub const EFFECT_NAMES: [&str; 41] = [
     "speed",
     "slowness",
     "haste",
@@ -7681,9 +7934,10 @@ pub const EFFECT_NAMES: [&str; 40] = [
     "oozing",
     "infested",
     "breath_of_the_nautilus",
+    "freezing",
 ];
 
-pub const COMPONENT_NAMES: [&str; 122] = [
+pub const COMPONENT_NAMES: [&str; 123] = [
     "custom_data",
     "max_stack_size",
     "max_damage",
@@ -7729,6 +7983,7 @@ pub const COMPONENT_NAMES: [&str; 122] = [
     "additional_trade_cost",
     "block_transformer",
     "villager_food",
+    "dispense_behavior",
     "stored_enchantments",
     "dye",
     "dyed_color",
@@ -7860,7 +8115,7 @@ pub const BLOCK_ENTITY_NAMES: [&str; 49] = [
     "potent_sulfur",
 ];
 
-pub const POTION_NAMES: [&str; 46] = [
+pub const POTION_NAMES: [&str; 48] = [
     "water",
     "mundane",
     "thick",
@@ -7907,6 +8162,8 @@ pub const POTION_NAMES: [&str; 46] = [
     "weaving",
     "oozing",
     "infested",
+    "freezing",
+    "long_freezing",
 ];
 
 pub const PARTICLE_NAMES: [&str; 128] = [
@@ -7941,6 +8198,7 @@ pub const PARTICLE_NAMES: [&str; 128] = [
     "entity_effect",
     "explosion_emitter",
     "explosion",
+    "freezing",
     "gust",
     "small_gust",
     "gust_emitter_large",
@@ -7974,7 +8232,6 @@ pub const PARTICLE_NAMES: [&str; 128] = [
     "reset_mob_growth",
     "item_slime",
     "item_cobweb",
-    "item_snowball",
     "large_smoke",
     "lava",
     "mycelium",
@@ -8062,6 +8319,7 @@ pub mod configuration_out {
     pub const CLEAR_DIALOG: i32 = 18;
     pub const SHOW_DIALOG: i32 = 19;
     pub const CODE_OF_CONDUCT: i32 = 20;
+    pub const COMMANDS: i32 = 21;
 }
 
 pub mod configuration_in {
@@ -8083,11 +8341,12 @@ pub mod handshake_in {
 
 pub mod login_out {
     pub const LOGIN_DISCONNECT: i32 = 0;
-    pub const HELLO: i32 = 1;
+    pub const KEY: i32 = 1;
     pub const LOGIN_FINISHED: i32 = 2;
-    pub const LOGIN_COMPRESSION: i32 = 3;
+    pub const SETUP_COMPRESSION: i32 = 3;
     pub const CUSTOM_QUERY: i32 = 4;
     pub const COOKIE_REQUEST: i32 = 5;
+    pub const APPLY_OPTIONS: i32 = 6;
 }
 
 pub mod login_in {
@@ -8096,153 +8355,155 @@ pub mod login_in {
     pub const CUSTOM_QUERY_ANSWER: i32 = 2;
     pub const LOGIN_ACKNOWLEDGED: i32 = 3;
     pub const COOKIE_RESPONSE: i32 = 4;
+    pub const OPTIONS_APPLIED: i32 = 5;
 }
 
 pub mod play_out {
     pub const BUNDLE_DELIMITER: i32 = 0;
     pub const ADD_ENTITY: i32 = 1;
-    pub const ANIMATE: i32 = 2;
-    pub const AWARD_STATS: i32 = 3;
-    pub const BLOCK_CHANGED_ACK: i32 = 4;
-    pub const BLOCK_DESTRUCTION: i32 = 5;
-    pub const BLOCK_ENTITY_DATA: i32 = 6;
-    pub const BLOCK_EVENT: i32 = 7;
-    pub const BLOCK_UPDATE: i32 = 8;
-    pub const BOSS_EVENT: i32 = 9;
-    pub const CHANGE_DIFFICULTY: i32 = 10;
-    pub const CHUNK_BATCH_FINISHED: i32 = 11;
-    pub const CHUNK_BATCH_START: i32 = 12;
-    pub const CHUNKS_BIOMES: i32 = 13;
-    pub const CLEAR_TITLES: i32 = 14;
-    pub const COMMAND_SUGGESTIONS: i32 = 15;
-    pub const COMMANDS: i32 = 16;
-    pub const CONTAINER_CLOSE: i32 = 17;
-    pub const CONTAINER_SET_CONTENT: i32 = 18;
-    pub const CONTAINER_SET_DATA: i32 = 19;
-    pub const CONTAINER_SET_SLOT: i32 = 20;
-    pub const COOKIE_REQUEST: i32 = 21;
-    pub const COOLDOWN: i32 = 22;
-    pub const CUSTOM_CHAT_COMPLETIONS: i32 = 23;
-    pub const CUSTOM_PAYLOAD: i32 = 24;
-    pub const DAMAGE_EVENT: i32 = 25;
-    pub const DEBUG_BLOCK_VALUE: i32 = 26;
-    pub const DEBUG_CHUNK_VALUE: i32 = 27;
-    pub const DEBUG_ENTITY_VALUE: i32 = 28;
-    pub const DEBUG_EVENT: i32 = 29;
-    pub const DEBUG_SAMPLE: i32 = 30;
-    pub const DELETE_CHAT: i32 = 31;
-    pub const DISCONNECT: i32 = 32;
-    pub const DISGUISED_CHAT: i32 = 33;
-    pub const ENTITY_EVENT: i32 = 34;
-    pub const ENTITY_POSITION_SYNC: i32 = 35;
-    pub const EXPLODE: i32 = 36;
-    pub const ADD_TRANSIENT_BLOCK: i32 = 37;
-    pub const FORGET_LEVEL_CHUNK: i32 = 38;
-    pub const GAME_EVENT: i32 = 39;
-    pub const GAME_RULE_VALUES: i32 = 40;
-    pub const GAME_TEST_HIGHLIGHT_POS: i32 = 41;
-    pub const MOUNT_SCREEN_OPEN: i32 = 42;
-    pub const HURT_ANIMATION: i32 = 43;
-    pub const INITIALIZE_BORDER: i32 = 44;
-    pub const KEEP_ALIVE: i32 = 45;
-    pub const LEVEL_CHUNK_WITH_LIGHT: i32 = 46;
-    pub const LEVEL_EVENT: i32 = 47;
-    pub const LEVEL_PARTICLES: i32 = 48;
-    pub const LIGHT_UPDATE: i32 = 49;
-    pub const LOGIN: i32 = 50;
-    pub const LOW_DISK_SPACE_WARNING: i32 = 51;
-    pub const MAP_ITEM_DATA: i32 = 52;
-    pub const MERCHANT_OFFERS: i32 = 53;
-    pub const MOVE_ENTITY_POS: i32 = 54;
-    pub const MOVE_ENTITY_POS_ROT: i32 = 55;
-    pub const MOVE_MINECART_ALONG_TRACK: i32 = 56;
-    pub const MOVE_ENTITY_ROT: i32 = 57;
-    pub const MOVE_VEHICLE: i32 = 58;
-    pub const OPEN_BOOK: i32 = 59;
-    pub const OPEN_SCREEN: i32 = 60;
-    pub const OPEN_SIGN_EDITOR: i32 = 61;
-    pub const PING: i32 = 62;
-    pub const PONG_RESPONSE: i32 = 63;
-    pub const PLACE_GHOST_RECIPE: i32 = 64;
-    pub const PLAYER_ABILITIES: i32 = 65;
-    pub const PLAYER_CHAT: i32 = 66;
-    pub const PLAYER_COMBAT_END: i32 = 67;
-    pub const PLAYER_COMBAT_ENTER: i32 = 68;
-    pub const PLAYER_COMBAT_KILL: i32 = 69;
-    pub const PLAYER_INFO_REMOVE: i32 = 70;
-    pub const PLAYER_INFO_UPDATE: i32 = 71;
-    pub const PLAYER_LOOK_AT: i32 = 72;
-    pub const PLAYER_POSITION: i32 = 73;
-    pub const PLAYER_ROTATION: i32 = 74;
-    pub const RECIPE_BOOK_ADD: i32 = 75;
-    pub const RECIPE_BOOK_REMOVE: i32 = 76;
-    pub const RECIPE_BOOK_SETTINGS: i32 = 77;
-    pub const REMOVE_ENTITIES: i32 = 78;
-    pub const REMOVE_MOB_EFFECT: i32 = 79;
-    pub const RESET_SCORE: i32 = 80;
-    pub const RESOURCE_PACK_POP: i32 = 81;
-    pub const RESOURCE_PACK_PUSH: i32 = 82;
-    pub const POST_EFFECTS: i32 = 83;
-    pub const RESPAWN: i32 = 84;
-    pub const ROTATE_HEAD: i32 = 85;
-    pub const SECTION_BLOCKS_UPDATE: i32 = 86;
-    pub const SELECT_ADVANCEMENTS_TAB: i32 = 87;
-    pub const SERVER_DATA: i32 = 88;
-    pub const SET_ACTION_BAR_TEXT: i32 = 89;
-    pub const SET_BORDER_CENTER: i32 = 90;
-    pub const SET_BORDER_LERP_SIZE: i32 = 91;
-    pub const SET_BORDER_SIZE: i32 = 92;
-    pub const SET_BORDER_WARNING_DELAY: i32 = 93;
-    pub const SET_BORDER_WARNING_DISTANCE: i32 = 94;
-    pub const SET_CAMERA: i32 = 95;
-    pub const SET_CHUNK_CACHE_CENTER: i32 = 96;
-    pub const SET_CHUNK_CACHE_RADIUS: i32 = 97;
-    pub const SET_CURSOR_ITEM: i32 = 98;
-    pub const SET_DEFAULT_SPAWN_POSITION: i32 = 99;
-    pub const SET_DISPLAY_OBJECTIVE: i32 = 100;
-    pub const SET_ENTITY_DATA: i32 = 101;
-    pub const SET_ENTITY_LINK: i32 = 102;
-    pub const SET_ENTITY_MOTION: i32 = 103;
-    pub const SET_EQUIPMENT: i32 = 104;
-    pub const SET_EXPERIENCE: i32 = 105;
-    pub const SET_HEALTH: i32 = 106;
-    pub const SET_HELD_SLOT: i32 = 107;
-    pub const SET_OBJECTIVE: i32 = 108;
-    pub const SET_PASSENGERS: i32 = 109;
-    pub const SET_PLAYER_INVENTORY: i32 = 110;
-    pub const SET_PLAYER_TEAM: i32 = 111;
-    pub const SET_SCORE: i32 = 112;
-    pub const SET_SIMULATION_DISTANCE: i32 = 113;
-    pub const SET_SUBTITLE_TEXT: i32 = 114;
-    pub const SET_TIME: i32 = 115;
-    pub const SET_TITLE_TEXT: i32 = 116;
-    pub const SET_TITLES_ANIMATION: i32 = 117;
-    pub const SOUND_ENTITY: i32 = 118;
-    pub const SOUND: i32 = 119;
-    pub const START_CONFIGURATION: i32 = 120;
-    pub const STOP_SOUND: i32 = 121;
-    pub const STORE_COOKIE: i32 = 122;
-    pub const SWING_ANIMATION: i32 = 123;
-    pub const SYSTEM_CHAT: i32 = 124;
-    pub const TAB_LIST: i32 = 125;
-    pub const TAG_QUERY: i32 = 126;
-    pub const TAKE_ITEM_ENTITY: i32 = 127;
-    pub const TELEPORT_ENTITY: i32 = 128;
-    pub const TEST_INSTANCE_BLOCK_STATUS: i32 = 129;
-    pub const TICKING_STATE: i32 = 130;
-    pub const TICKING_STEP: i32 = 131;
-    pub const TRANSFER: i32 = 132;
-    pub const UPDATE_ADVANCEMENTS: i32 = 133;
-    pub const UPDATE_ATTRIBUTES: i32 = 134;
-    pub const UPDATE_MOB_EFFECT: i32 = 135;
-    pub const UPDATE_RECIPES: i32 = 136;
-    pub const UPDATE_TAGS: i32 = 137;
-    pub const PROJECTILE_POWER: i32 = 138;
-    pub const CUSTOM_REPORT_DETAILS: i32 = 139;
-    pub const SERVER_LINKS: i32 = 140;
-    pub const WAYPOINT: i32 = 141;
-    pub const CLEAR_DIALOG: i32 = 142;
-    pub const SHOW_DIALOG: i32 = 143;
+    pub const ADD_ENTITY_MOTION: i32 = 2;
+    pub const ANIMATE: i32 = 3;
+    pub const AWARD_STATS: i32 = 4;
+    pub const BLOCK_CHANGED_ACK: i32 = 5;
+    pub const BLOCK_DESTRUCTION: i32 = 6;
+    pub const BLOCK_ENTITY_DATA: i32 = 7;
+    pub const BLOCK_EVENT: i32 = 8;
+    pub const BLOCK_UPDATE: i32 = 9;
+    pub const BOSS_EVENT: i32 = 10;
+    pub const CHANGE_DIFFICULTY: i32 = 11;
+    pub const CHUNK_BATCH_FINISHED: i32 = 12;
+    pub const CHUNK_BATCH_START: i32 = 13;
+    pub const CHUNKS_BIOMES: i32 = 14;
+    pub const CLEAR_TITLES: i32 = 15;
+    pub const COMMAND_SUGGESTIONS: i32 = 16;
+    pub const COMMANDS: i32 = 17;
+    pub const CONTAINER_CLOSE: i32 = 18;
+    pub const CONTAINER_SET_CONTENT: i32 = 19;
+    pub const CONTAINER_SET_DATA: i32 = 20;
+    pub const CONTAINER_SET_SLOT: i32 = 21;
+    pub const COOKIE_REQUEST: i32 = 22;
+    pub const COOLDOWN: i32 = 23;
+    pub const CUSTOM_CHAT_COMPLETIONS: i32 = 24;
+    pub const CUSTOM_PAYLOAD: i32 = 25;
+    pub const DAMAGE_EVENT: i32 = 26;
+    pub const DEBUG_BLOCK_VALUE: i32 = 27;
+    pub const DEBUG_CHUNK_VALUE: i32 = 28;
+    pub const DEBUG_ENTITY_VALUE: i32 = 29;
+    pub const DEBUG_EVENT: i32 = 30;
+    pub const DEBUG_SAMPLE: i32 = 31;
+    pub const DELETE_CHAT: i32 = 32;
+    pub const DISCONNECT: i32 = 33;
+    pub const DISGUISED_CHAT: i32 = 34;
+    pub const ENTITY_EVENT: i32 = 35;
+    pub const ENTITY_POSITION_SYNC: i32 = 36;
+    pub const EXPLODE: i32 = 37;
+    pub const ADD_TRANSIENT_BLOCK: i32 = 38;
+    pub const FORGET_LEVEL_CHUNK: i32 = 39;
+    pub const GAME_EVENT: i32 = 40;
+    pub const GAME_RULE_VALUES: i32 = 41;
+    pub const GAME_TEST_HIGHLIGHT_POS: i32 = 42;
+    pub const MOUNT_SCREEN_OPEN: i32 = 43;
+    pub const HURT_ANIMATION: i32 = 44;
+    pub const INITIALIZE_BORDER: i32 = 45;
+    pub const KEEP_ALIVE: i32 = 46;
+    pub const LEVEL_CHUNK_WITH_LIGHT: i32 = 47;
+    pub const LEVEL_EVENT: i32 = 48;
+    pub const LEVEL_PARTICLES: i32 = 49;
+    pub const LIGHT_UPDATE: i32 = 50;
+    pub const LOGIN: i32 = 51;
+    pub const LOW_DISK_SPACE_WARNING: i32 = 52;
+    pub const MAP_ITEM_DATA: i32 = 53;
+    pub const MERCHANT_OFFERS: i32 = 54;
+    pub const MOVE_ENTITY_POS: i32 = 55;
+    pub const MOVE_ENTITY_POS_ROT: i32 = 56;
+    pub const MOVE_MINECART_ALONG_TRACK: i32 = 57;
+    pub const MOVE_ENTITY_ROT: i32 = 58;
+    pub const MOVE_VEHICLE: i32 = 59;
+    pub const OPEN_BOOK: i32 = 60;
+    pub const OPEN_SCREEN: i32 = 61;
+    pub const OPEN_SIGN_EDITOR: i32 = 62;
+    pub const PING: i32 = 63;
+    pub const PONG_RESPONSE: i32 = 64;
+    pub const PLACE_GHOST_RECIPE: i32 = 65;
+    pub const PLAYER_ABILITIES: i32 = 66;
+    pub const PLAYER_CHAT: i32 = 67;
+    pub const PLAYER_COMBAT_END: i32 = 68;
+    pub const PLAYER_COMBAT_ENTER: i32 = 69;
+    pub const PLAYER_COMBAT_KILL: i32 = 70;
+    pub const PLAYER_INFO_REMOVE: i32 = 71;
+    pub const PLAYER_INFO_UPDATE: i32 = 72;
+    pub const PLAYER_LOOK_AT: i32 = 73;
+    pub const PLAYER_POSITION: i32 = 74;
+    pub const PLAYER_ROTATION: i32 = 75;
+    pub const RECIPE_BOOK_ADD: i32 = 76;
+    pub const RECIPE_BOOK_REMOVE: i32 = 77;
+    pub const RECIPE_BOOK_SETTINGS: i32 = 78;
+    pub const REMOVE_ENTITIES: i32 = 79;
+    pub const REMOVE_MOB_EFFECT: i32 = 80;
+    pub const RESET_SCORE: i32 = 81;
+    pub const RESOURCE_PACK_POP: i32 = 82;
+    pub const RESOURCE_PACK_PUSH: i32 = 83;
+    pub const POST_EFFECTS: i32 = 84;
+    pub const RESPAWN: i32 = 85;
+    pub const ROTATE_HEAD: i32 = 86;
+    pub const SECTION_BLOCKS_UPDATE: i32 = 87;
+    pub const SELECT_ADVANCEMENTS_TAB: i32 = 88;
+    pub const SERVER_DATA: i32 = 89;
+    pub const SET_ACTION_BAR_TEXT: i32 = 90;
+    pub const SET_BORDER_CENTER: i32 = 91;
+    pub const SET_BORDER_LERP_SIZE: i32 = 92;
+    pub const SET_BORDER_SIZE: i32 = 93;
+    pub const SET_BORDER_WARNING_DELAY: i32 = 94;
+    pub const SET_BORDER_WARNING_DISTANCE: i32 = 95;
+    pub const SET_CAMERA: i32 = 96;
+    pub const SET_CHUNK_CACHE_CENTER: i32 = 97;
+    pub const SET_CHUNK_CACHE_RADIUS: i32 = 98;
+    pub const SET_CURSOR_ITEM: i32 = 99;
+    pub const SET_DEFAULT_SPAWN_POSITION: i32 = 100;
+    pub const SET_DISPLAY_OBJECTIVE: i32 = 101;
+    pub const SET_ENTITY_DATA: i32 = 102;
+    pub const SET_ENTITY_LINK: i32 = 103;
+    pub const SET_ENTITY_MOTION: i32 = 104;
+    pub const SET_EQUIPMENT: i32 = 105;
+    pub const SET_EXPERIENCE: i32 = 106;
+    pub const SET_HEALTH: i32 = 107;
+    pub const SET_HELD_SLOT: i32 = 108;
+    pub const SET_OBJECTIVE: i32 = 109;
+    pub const SET_PASSENGERS: i32 = 110;
+    pub const SET_PLAYER_INVENTORY: i32 = 111;
+    pub const SET_PLAYER_TEAM: i32 = 112;
+    pub const SET_SCORE: i32 = 113;
+    pub const SET_SIMULATION_DISTANCE: i32 = 114;
+    pub const SET_SUBTITLE_TEXT: i32 = 115;
+    pub const SET_TIME: i32 = 116;
+    pub const SET_TITLE_TEXT: i32 = 117;
+    pub const SET_TITLES_ANIMATION: i32 = 118;
+    pub const SOUND_ENTITY: i32 = 119;
+    pub const SOUND: i32 = 120;
+    pub const START_CONFIGURATION: i32 = 121;
+    pub const STOP_SOUND: i32 = 122;
+    pub const STORE_COOKIE: i32 = 123;
+    pub const SWING_ANIMATION: i32 = 124;
+    pub const SYSTEM_CHAT: i32 = 125;
+    pub const TAB_LIST: i32 = 126;
+    pub const TAG_QUERY: i32 = 127;
+    pub const TAKE_ITEM_ENTITY: i32 = 128;
+    pub const TELEPORT_ENTITY: i32 = 129;
+    pub const TEST_INSTANCE_BLOCK_STATUS: i32 = 130;
+    pub const TICKING_STATE: i32 = 131;
+    pub const TICKING_STEP: i32 = 132;
+    pub const TRANSFER: i32 = 133;
+    pub const UPDATE_ADVANCEMENTS: i32 = 134;
+    pub const UPDATE_ATTRIBUTES: i32 = 135;
+    pub const UPDATE_MOB_EFFECT: i32 = 136;
+    pub const UPDATE_RECIPES: i32 = 137;
+    pub const UPDATE_TAGS: i32 = 138;
+    pub const PROJECTILE_POWER: i32 = 139;
+    pub const CUSTOM_REPORT_DETAILS: i32 = 140;
+    pub const SERVER_LINKS: i32 = 141;
+    pub const WAYPOINT: i32 = 142;
+    pub const CLEAR_DIALOG: i32 = 143;
+    pub const SHOW_DIALOG: i32 = 144;
 }
 
 pub mod play_in {
@@ -8392,6 +8653,7 @@ pub enum Prop {
     Part,
     Persistent,
     Pickles,
+    PlaylistMode,
     PotentSulfurState,
     Power,
     Powered,
@@ -8427,7 +8689,7 @@ pub enum Prop {
 }
 
 impl Prop {
-    pub const NAMES: [&str; 93] = [
+    pub const NAMES: [&str; 94] = [
         "age",
         "attached",
         "attachment",
@@ -8489,6 +8751,7 @@ impl Prop {
         "part",
         "persistent",
         "pickles",
+        "playlist_mode",
         "potent_sulfur_state",
         "power",
         "powered",
@@ -8522,7 +8785,7 @@ impl Prop {
         "waterlogged",
         "west",
     ];
-    pub const ALL: [Prop; 93] = [
+    pub const ALL: [Prop; 94] = [
         Prop::Age,
         Prop::Attached,
         Prop::Attachment,
@@ -8584,6 +8847,7 @@ impl Prop {
         Prop::Part,
         Prop::Persistent,
         Prop::Pickles,
+        Prop::PlaylistMode,
         Prop::PotentSulfurState,
         Prop::Power,
         Prop::Powered,
@@ -8909,6 +9173,7 @@ pub enum Kind {
     Block,
     BonemealableFeaturePlacerBlock,
     BrewingStandBlock,
+    BrittleIceBlock,
     BrushableBlock,
     BubbleColumnBlock,
     BuddingAmethystBlock,
@@ -8995,6 +9260,8 @@ pub enum Kind {
     HopperBlock,
     HugeMushroomBlock,
     IceBlock,
+    IceCrystalBlock,
+    IcicleBlock,
     InfestedBlock,
     InfestedRotatedPillarBlock,
     IronBarsBlock,
@@ -9155,7 +9422,7 @@ pub enum Kind {
 }
 
 impl Kind {
-    pub const NAMES: [&str; 268] = [
+    pub const NAMES: [&str; 271] = [
         "AirBlock",
         "AmethystBlock",
         "AmethystClusterBlock",
@@ -9181,6 +9448,7 @@ impl Kind {
         "Block",
         "BonemealableFeaturePlacerBlock",
         "BrewingStandBlock",
+        "BrittleIceBlock",
         "BrushableBlock",
         "BubbleColumnBlock",
         "BuddingAmethystBlock",
@@ -9267,6 +9535,8 @@ impl Kind {
         "HopperBlock",
         "HugeMushroomBlock",
         "IceBlock",
+        "IceCrystalBlock",
+        "IcicleBlock",
         "InfestedBlock",
         "InfestedRotatedPillarBlock",
         "IronBarsBlock",
@@ -9425,7 +9695,7 @@ impl Kind {
         "WitherWallSkullBlock",
         "WoolCarpetBlock",
     ];
-    pub const ALL: [Kind; 268] = [
+    pub const ALL: [Kind; 271] = [
         Kind::AirBlock,
         Kind::AmethystBlock,
         Kind::AmethystClusterBlock,
@@ -9451,6 +9721,7 @@ impl Kind {
         Kind::Block,
         Kind::BonemealableFeaturePlacerBlock,
         Kind::BrewingStandBlock,
+        Kind::BrittleIceBlock,
         Kind::BrushableBlock,
         Kind::BubbleColumnBlock,
         Kind::BuddingAmethystBlock,
@@ -9537,6 +9808,8 @@ impl Kind {
         Kind::HopperBlock,
         Kind::HugeMushroomBlock,
         Kind::IceBlock,
+        Kind::IceCrystalBlock,
+        Kind::IcicleBlock,
         Kind::InfestedBlock,
         Kind::InfestedRotatedPillarBlock,
         Kind::IronBarsBlock,
@@ -9736,6 +10009,7 @@ pub enum ItemKind {
     HangingEntityItem,
     HangingSignItem,
     HoneycombItem,
+    IceBallItem,
     InkSacItem,
     InstrumentItem,
     Item,
@@ -9748,7 +10022,7 @@ pub enum ItemKind {
     MinecartItem,
     MobBucketItem,
     NameTagItem,
-    PlaceOnWaterBlockItem,
+    PlaceOnFluidBlockItem,
     PlayerHeadItem,
     PotionItem,
     ScaffoldingBlockItem,
@@ -9770,7 +10044,7 @@ pub enum ItemKind {
 }
 
 impl ItemKind {
-    pub const NAMES: [&str; 66] = [
+    pub const NAMES: [&str; 67] = [
         "AirItem",
         "ArmorStandItem",
         "ArrowItem",
@@ -9806,6 +10080,7 @@ impl ItemKind {
         "HangingEntityItem",
         "HangingSignItem",
         "HoneycombItem",
+        "IceBallItem",
         "InkSacItem",
         "InstrumentItem",
         "Item",
@@ -9818,7 +10093,7 @@ impl ItemKind {
         "MinecartItem",
         "MobBucketItem",
         "NameTagItem",
-        "PlaceOnWaterBlockItem",
+        "PlaceOnFluidBlockItem",
         "PlayerHeadItem",
         "PotionItem",
         "ScaffoldingBlockItem",
@@ -9838,7 +10113,7 @@ impl ItemKind {
         "WritableBookItem",
         "WrittenBookItem",
     ];
-    pub const ALL: [ItemKind; 66] = [
+    pub const ALL: [ItemKind; 67] = [
         ItemKind::AirItem,
         ItemKind::ArmorStandItem,
         ItemKind::ArrowItem,
@@ -9874,6 +10149,7 @@ impl ItemKind {
         ItemKind::HangingEntityItem,
         ItemKind::HangingSignItem,
         ItemKind::HoneycombItem,
+        ItemKind::IceBallItem,
         ItemKind::InkSacItem,
         ItemKind::InstrumentItem,
         ItemKind::Item,
@@ -9886,7 +10162,7 @@ impl ItemKind {
         ItemKind::MinecartItem,
         ItemKind::MobBucketItem,
         ItemKind::NameTagItem,
-        ItemKind::PlaceOnWaterBlockItem,
+        ItemKind::PlaceOnFluidBlockItem,
         ItemKind::PlayerHeadItem,
         ItemKind::PotionItem,
         ItemKind::ScaffoldingBlockItem,
@@ -10011,6 +10287,7 @@ pub enum BlockTag {
     EndermanDoesNotTeleportTo,
     EndermanHoldable,
     EntitiesCanTeleportTo,
+    FaceOccludingIceBlocks,
     FallDamageResetting,
     FeaturesCannotReplace,
     FenceGates,
@@ -10036,6 +10313,8 @@ pub enum BlockTag {
     HugeBrownMushroomCanPlaceOn,
     HugeRedMushroomCanPlaceOn,
     Ice,
+    IceCaveOreReplaceables,
+    IceCrevasseReplaceables,
     IceMeltsWhenDestroyedAbove,
     IceSpikeReplaceable,
     Impermeable,
@@ -10052,9 +10331,11 @@ pub enum BlockTag {
     InsideStepSoundBlocks,
     InvalidSpawnInside,
     IronOres,
+    JukeboxContainers,
     JungleLogs,
     Lanterns,
     LapisOres,
+    LargeIcicleReplaceable,
     LavaPoolStoneCannotReplace,
     Leaves,
     LightningRods,
@@ -10065,6 +10346,7 @@ pub enum BlockTag {
     MangroveLogs,
     MangroveLogsCanGrowThrough,
     MangroveRootsCanGrowThrough,
+    MeltsIcicleAbove,
     MineableAxe,
     MineableHoe,
     MineablePickaxe,
@@ -10086,6 +10368,15 @@ pub enum BlockTag {
     OverworldNaturalLogs,
     PaleOakLogs,
     ParrotsSpawnableOn,
+    PathfindingAvoidInAir,
+    PathfindingDamageCautious,
+    PathfindingDamaging,
+    PathfindingDropDown,
+    PathfindingLeaves,
+    PathfindingOpen,
+    PathfindingPowderSnow,
+    PathfindingRails,
+    PathfindingSticky,
     PiglinRepellents,
     Planks,
     PolarBearImmuneTo,
@@ -10178,6 +10469,8 @@ pub enum BlockTag {
     TriggersAmbientDesertDryVegetationBlockSounds,
     TriggersAmbientDesertSandBlockSounds,
     TriggersAmbientDriedGhastBlockSounds,
+    TriggersAmbientIceBlockSounds,
+    TriggersAmbientIceCrystalSounds,
     TurnsIntoDirtPath,
     TurnsIntoFarmland,
     Uncarvable,
@@ -10190,6 +10483,7 @@ pub enum BlockTag {
     WallCorals,
     WallHangingSigns,
     WallPostOverride,
+    WallSideShapeOverride,
     WallSigns,
     Walls,
     WarpedStems,
@@ -10215,7 +10509,7 @@ pub enum BlockTag {
 }
 
 impl BlockTag {
-    pub const NAMES: [&str; 300] = [
+    pub const NAMES: [&str; 318] = [
         "acacia_logs",
         "air",
         "all_hanging_signs",
@@ -10315,6 +10609,7 @@ impl BlockTag {
         "enderman_does_not_teleport_to",
         "enderman_holdable",
         "entities_can_teleport_to",
+        "face_occluding_ice_blocks",
         "fall_damage_resetting",
         "features_cannot_replace",
         "fence_gates",
@@ -10340,6 +10635,8 @@ impl BlockTag {
         "huge_brown_mushroom_can_place_on",
         "huge_red_mushroom_can_place_on",
         "ice",
+        "ice_cave_ore_replaceables",
+        "ice_crevasse_replaceables",
         "ice_melts_when_destroyed_above",
         "ice_spike_replaceable",
         "impermeable",
@@ -10356,9 +10653,11 @@ impl BlockTag {
         "inside_step_sound_blocks",
         "invalid_spawn_inside",
         "iron_ores",
+        "jukebox_containers",
         "jungle_logs",
         "lanterns",
         "lapis_ores",
+        "large_icicle_replaceable",
         "lava_pool_stone_cannot_replace",
         "leaves",
         "lightning_rods",
@@ -10369,6 +10668,7 @@ impl BlockTag {
         "mangrove_logs",
         "mangrove_logs_can_grow_through",
         "mangrove_roots_can_grow_through",
+        "melts_icicle_above",
         "mineable/axe",
         "mineable/hoe",
         "mineable/pickaxe",
@@ -10390,6 +10690,15 @@ impl BlockTag {
         "overworld_natural_logs",
         "pale_oak_logs",
         "parrots_spawnable_on",
+        "pathfinding/avoid_in_air",
+        "pathfinding/damage_cautious",
+        "pathfinding/damaging",
+        "pathfinding/drop_down",
+        "pathfinding/leaves",
+        "pathfinding/open",
+        "pathfinding/powder_snow",
+        "pathfinding/rails",
+        "pathfinding/sticky",
         "piglin_repellents",
         "planks",
         "polar_bear_immune_to",
@@ -10482,6 +10791,8 @@ impl BlockTag {
         "triggers_ambient_desert_dry_vegetation_block_sounds",
         "triggers_ambient_desert_sand_block_sounds",
         "triggers_ambient_dried_ghast_block_sounds",
+        "triggers_ambient_ice_block_sounds",
+        "triggers_ambient_ice_crystal_sounds",
         "turns_into_dirt_path",
         "turns_into_farmland",
         "uncarvable",
@@ -10494,6 +10805,7 @@ impl BlockTag {
         "wall_corals",
         "wall_hanging_signs",
         "wall_post_override",
+        "wall_side_shape_override",
         "wall_signs",
         "walls",
         "warped_stems",
@@ -10517,7 +10829,7 @@ impl BlockTag {
         "wool_slabs",
         "wool_stairs",
     ];
-    pub const ALL: [BlockTag; 300] = [
+    pub const ALL: [BlockTag; 318] = [
         BlockTag::AcaciaLogs,
         BlockTag::Air,
         BlockTag::AllHangingSigns,
@@ -10617,6 +10929,7 @@ impl BlockTag {
         BlockTag::EndermanDoesNotTeleportTo,
         BlockTag::EndermanHoldable,
         BlockTag::EntitiesCanTeleportTo,
+        BlockTag::FaceOccludingIceBlocks,
         BlockTag::FallDamageResetting,
         BlockTag::FeaturesCannotReplace,
         BlockTag::FenceGates,
@@ -10642,6 +10955,8 @@ impl BlockTag {
         BlockTag::HugeBrownMushroomCanPlaceOn,
         BlockTag::HugeRedMushroomCanPlaceOn,
         BlockTag::Ice,
+        BlockTag::IceCaveOreReplaceables,
+        BlockTag::IceCrevasseReplaceables,
         BlockTag::IceMeltsWhenDestroyedAbove,
         BlockTag::IceSpikeReplaceable,
         BlockTag::Impermeable,
@@ -10658,9 +10973,11 @@ impl BlockTag {
         BlockTag::InsideStepSoundBlocks,
         BlockTag::InvalidSpawnInside,
         BlockTag::IronOres,
+        BlockTag::JukeboxContainers,
         BlockTag::JungleLogs,
         BlockTag::Lanterns,
         BlockTag::LapisOres,
+        BlockTag::LargeIcicleReplaceable,
         BlockTag::LavaPoolStoneCannotReplace,
         BlockTag::Leaves,
         BlockTag::LightningRods,
@@ -10671,6 +10988,7 @@ impl BlockTag {
         BlockTag::MangroveLogs,
         BlockTag::MangroveLogsCanGrowThrough,
         BlockTag::MangroveRootsCanGrowThrough,
+        BlockTag::MeltsIcicleAbove,
         BlockTag::MineableAxe,
         BlockTag::MineableHoe,
         BlockTag::MineablePickaxe,
@@ -10692,6 +11010,15 @@ impl BlockTag {
         BlockTag::OverworldNaturalLogs,
         BlockTag::PaleOakLogs,
         BlockTag::ParrotsSpawnableOn,
+        BlockTag::PathfindingAvoidInAir,
+        BlockTag::PathfindingDamageCautious,
+        BlockTag::PathfindingDamaging,
+        BlockTag::PathfindingDropDown,
+        BlockTag::PathfindingLeaves,
+        BlockTag::PathfindingOpen,
+        BlockTag::PathfindingPowderSnow,
+        BlockTag::PathfindingRails,
+        BlockTag::PathfindingSticky,
         BlockTag::PiglinRepellents,
         BlockTag::Planks,
         BlockTag::PolarBearImmuneTo,
@@ -10784,6 +11111,8 @@ impl BlockTag {
         BlockTag::TriggersAmbientDesertDryVegetationBlockSounds,
         BlockTag::TriggersAmbientDesertSandBlockSounds,
         BlockTag::TriggersAmbientDriedGhastBlockSounds,
+        BlockTag::TriggersAmbientIceBlockSounds,
+        BlockTag::TriggersAmbientIceCrystalSounds,
         BlockTag::TurnsIntoDirtPath,
         BlockTag::TurnsIntoFarmland,
         BlockTag::Uncarvable,
@@ -10796,6 +11125,7 @@ impl BlockTag {
         BlockTag::WallCorals,
         BlockTag::WallHangingSigns,
         BlockTag::WallPostOverride,
+        BlockTag::WallSideShapeOverride,
         BlockTag::WallSigns,
         BlockTag::Walls,
         BlockTag::WarpedStems,
@@ -10920,6 +11250,7 @@ pub enum ItemTag {
     FoxFood,
     FreezeImmuneWearables,
     FrogFood,
+    FrostbitePreferredWeapons,
     FurnaceFuelBottomTakeable,
     FurnaceMinecartFuel,
     GazeDisguiseEquipment,
@@ -10940,7 +11271,9 @@ pub enum ItemTag {
     IgnoredByPiglinBabies,
     IronOres,
     IronToolMaterials,
+    JukeboxContainers,
     JungleLogs,
+    KnocksBackPlayersEvenWithZeroDamage,
     Lanterns,
     LapisOres,
     Leaves,
@@ -11000,6 +11333,7 @@ pub enum ItemTag {
     Saplings,
     ShearableFromCopperGolem,
     SheepFood,
+    SheepWoolDyes,
     Shovels,
     ShulkerBoxes,
     Signs,
@@ -11020,6 +11354,7 @@ pub enum ItemTag {
     StriderFood,
     StriderTemptItems,
     SulfurCubeArchetypeBouncy,
+    SulfurCubeArchetypeCold,
     SulfurCubeArchetypeExplosive,
     SulfurCubeArchetypeFastFlat,
     SulfurCubeArchetypeFastSliding,
@@ -11064,7 +11399,7 @@ pub enum ItemTag {
 }
 
 impl ItemTag {
-    pub const NAMES: [&str; 236] = [
+    pub const NAMES: [&str; 241] = [
         "acacia_logs",
         "anvil",
         "armadillo_food",
@@ -11160,6 +11495,7 @@ impl ItemTag {
         "fox_food",
         "freeze_immune_wearables",
         "frog_food",
+        "frostbite_preferred_weapons",
         "furnace_fuel_bottom_takeable",
         "furnace_minecart_fuel",
         "gaze_disguise_equipment",
@@ -11180,7 +11516,9 @@ impl ItemTag {
         "ignored_by_piglin_babies",
         "iron_ores",
         "iron_tool_materials",
+        "jukebox_containers",
         "jungle_logs",
+        "knocks_back_players_even_with_zero_damage",
         "lanterns",
         "lapis_ores",
         "leaves",
@@ -11240,6 +11578,7 @@ impl ItemTag {
         "saplings",
         "shearable_from_copper_golem",
         "sheep_food",
+        "sheep_wool_dyes",
         "shovels",
         "shulker_boxes",
         "signs",
@@ -11260,6 +11599,7 @@ impl ItemTag {
         "strider_food",
         "strider_tempt_items",
         "sulfur_cube_archetype/bouncy",
+        "sulfur_cube_archetype/cold",
         "sulfur_cube_archetype/explosive",
         "sulfur_cube_archetype/fast_flat",
         "sulfur_cube_archetype/fast_sliding",
@@ -11302,7 +11642,7 @@ impl ItemTag {
         "wool_stairs",
         "zombie_horse_food",
     ];
-    pub const ALL: [ItemTag; 236] = [
+    pub const ALL: [ItemTag; 241] = [
         ItemTag::AcaciaLogs,
         ItemTag::Anvil,
         ItemTag::ArmadilloFood,
@@ -11398,6 +11738,7 @@ impl ItemTag {
         ItemTag::FoxFood,
         ItemTag::FreezeImmuneWearables,
         ItemTag::FrogFood,
+        ItemTag::FrostbitePreferredWeapons,
         ItemTag::FurnaceFuelBottomTakeable,
         ItemTag::FurnaceMinecartFuel,
         ItemTag::GazeDisguiseEquipment,
@@ -11418,7 +11759,9 @@ impl ItemTag {
         ItemTag::IgnoredByPiglinBabies,
         ItemTag::IronOres,
         ItemTag::IronToolMaterials,
+        ItemTag::JukeboxContainers,
         ItemTag::JungleLogs,
+        ItemTag::KnocksBackPlayersEvenWithZeroDamage,
         ItemTag::Lanterns,
         ItemTag::LapisOres,
         ItemTag::Leaves,
@@ -11478,6 +11821,7 @@ impl ItemTag {
         ItemTag::Saplings,
         ItemTag::ShearableFromCopperGolem,
         ItemTag::SheepFood,
+        ItemTag::SheepWoolDyes,
         ItemTag::Shovels,
         ItemTag::ShulkerBoxes,
         ItemTag::Signs,
@@ -11498,6 +11842,7 @@ impl ItemTag {
         ItemTag::StriderFood,
         ItemTag::StriderTemptItems,
         ItemTag::SulfurCubeArchetypeBouncy,
+        ItemTag::SulfurCubeArchetypeCold,
         ItemTag::SulfurCubeArchetypeExplosive,
         ItemTag::SulfurCubeArchetypeFastFlat,
         ItemTag::SulfurCubeArchetypeFastSliding,
@@ -11568,16 +11913,20 @@ pub enum EntityTag {
     CannotBePushedOntoBoats,
     DeflectsProjectiles,
     DismountsUnderwater,
+    DoesNotBreakBrittleIce,
     FallDamageImmune,
     FollowableFriendlyMobs,
     FreezeHurtsExtraTypes,
-    FreezeImmuneEntityTypes,
     FrogFood,
-    IgnoresPoisonAndRegen,
     Illager,
     IllagerFriends,
+    ImmuneToFreezing,
     ImmuneToInfested,
     ImmuneToOozing,
+    ImmuneToPoison,
+    ImmuneToRegeneration,
+    ImmuneToWeakness,
+    ImmuneToWither,
     ImpactProjectiles,
     InvertedHealingAndHarm,
     NautilusHostiles,
@@ -11598,7 +11947,7 @@ pub enum EntityTag {
 }
 
 impl EntityTag {
-    pub const NAMES: [&str; 49] = [
+    pub const NAMES: [&str; 53] = [
         "accepts_iron_golem_gift",
         "aquatic",
         "arrows",
@@ -11621,16 +11970,20 @@ impl EntityTag {
         "cannot_be_pushed_onto_boats",
         "deflects_projectiles",
         "dismounts_underwater",
+        "does_not_break_brittle_ice",
         "fall_damage_immune",
         "followable_friendly_mobs",
         "freeze_hurts_extra_types",
-        "freeze_immune_entity_types",
         "frog_food",
-        "ignores_poison_and_regen",
         "illager",
         "illager_friends",
+        "immune_to_freezing",
         "immune_to_infested",
         "immune_to_oozing",
+        "immune_to_poison",
+        "immune_to_regeneration",
+        "immune_to_weakness",
+        "immune_to_wither",
         "impact_projectiles",
         "inverted_healing_and_harm",
         "nautilus_hostiles",
@@ -11649,7 +12002,7 @@ impl EntityTag {
         "wither_friends",
         "zombies",
     ];
-    pub const ALL: [EntityTag; 49] = [
+    pub const ALL: [EntityTag; 53] = [
         EntityTag::AcceptsIronGolemGift,
         EntityTag::Aquatic,
         EntityTag::Arrows,
@@ -11672,16 +12025,20 @@ impl EntityTag {
         EntityTag::CannotBePushedOntoBoats,
         EntityTag::DeflectsProjectiles,
         EntityTag::DismountsUnderwater,
+        EntityTag::DoesNotBreakBrittleIce,
         EntityTag::FallDamageImmune,
         EntityTag::FollowableFriendlyMobs,
         EntityTag::FreezeHurtsExtraTypes,
-        EntityTag::FreezeImmuneEntityTypes,
         EntityTag::FrogFood,
-        EntityTag::IgnoresPoisonAndRegen,
         EntityTag::Illager,
         EntityTag::IllagerFriends,
+        EntityTag::ImmuneToFreezing,
         EntityTag::ImmuneToInfested,
         EntityTag::ImmuneToOozing,
+        EntityTag::ImmuneToPoison,
+        EntityTag::ImmuneToRegeneration,
+        EntityTag::ImmuneToWeakness,
+        EntityTag::ImmuneToWither,
         EntityTag::ImpactProjectiles,
         EntityTag::InvertedHealingAndHarm,
         EntityTag::NautilusHostiles,
@@ -11708,6 +12065,7 @@ impl EntityTag {
 pub enum BiomeTag {
     AllowsSurfaceSlimeSpawns,
     AllowsTropicalFishSpawnsAtAnyHeight,
+    GeneratedInBelowZeroRetrogen,
     HasStructureAbandonedCampBambooJungle,
     HasStructureAbandonedCampBirchForest,
     HasStructureAbandonedCampCherryGrove,
@@ -11762,6 +12120,7 @@ pub enum BiomeTag {
     HasStructureWoodlandMansion,
     IsBadlands,
     IsBeach,
+    IsCave,
     IsDeepOcean,
     IsEnd,
     IsForest,
@@ -11782,6 +12141,7 @@ pub enum BiomeTag {
     RequiredOceanMonumentSurrounding,
     SpawnsColdVariantFarmAnimals,
     SpawnsColdVariantFrogs,
+    SpawnsColdVariantsUnderground,
     SpawnsCoralVariantZombieNautilus,
     SpawnsGoldRabbits,
     SpawnsSnowFoxes,
@@ -11795,9 +12155,10 @@ pub enum BiomeTag {
 }
 
 impl BiomeTag {
-    pub const NAMES: [&str; 86] = [
+    pub const NAMES: [&str; 89] = [
         "allows_surface_slime_spawns",
         "allows_tropical_fish_spawns_at_any_height",
+        "generated_in_below_zero_retrogen",
         "has_structure/abandoned_camp_bamboo_jungle",
         "has_structure/abandoned_camp_birch_forest",
         "has_structure/abandoned_camp_cherry_grove",
@@ -11852,6 +12213,7 @@ impl BiomeTag {
         "has_structure/woodland_mansion",
         "is_badlands",
         "is_beach",
+        "is_cave",
         "is_deep_ocean",
         "is_end",
         "is_forest",
@@ -11872,6 +12234,7 @@ impl BiomeTag {
         "required_ocean_monument_surrounding",
         "spawns_cold_variant_farm_animals",
         "spawns_cold_variant_frogs",
+        "spawns_cold_variants_underground",
         "spawns_coral_variant_zombie_nautilus",
         "spawns_gold_rabbits",
         "spawns_snow_foxes",
@@ -11883,9 +12246,10 @@ impl BiomeTag {
         "without_wandering_trader_spawns",
         "without_zombie_sieges",
     ];
-    pub const ALL: [BiomeTag; 86] = [
+    pub const ALL: [BiomeTag; 89] = [
         BiomeTag::AllowsSurfaceSlimeSpawns,
         BiomeTag::AllowsTropicalFishSpawnsAtAnyHeight,
+        BiomeTag::GeneratedInBelowZeroRetrogen,
         BiomeTag::HasStructureAbandonedCampBambooJungle,
         BiomeTag::HasStructureAbandonedCampBirchForest,
         BiomeTag::HasStructureAbandonedCampCherryGrove,
@@ -11940,6 +12304,7 @@ impl BiomeTag {
         BiomeTag::HasStructureWoodlandMansion,
         BiomeTag::IsBadlands,
         BiomeTag::IsBeach,
+        BiomeTag::IsCave,
         BiomeTag::IsDeepOcean,
         BiomeTag::IsEnd,
         BiomeTag::IsForest,
@@ -11960,6 +12325,7 @@ impl BiomeTag {
         BiomeTag::RequiredOceanMonumentSurrounding,
         BiomeTag::SpawnsColdVariantFarmAnimals,
         BiomeTag::SpawnsColdVariantFrogs,
+        BiomeTag::SpawnsColdVariantsUnderground,
         BiomeTag::SpawnsCoralVariantZombieNautilus,
         BiomeTag::SpawnsGoldRabbits,
         BiomeTag::SpawnsSnowFoxes,
@@ -11993,6 +12359,7 @@ pub enum DamageTag {
     BypassesShield,
     BypassesWolfArmor,
     CanBreakArmorStand,
+    CannotHurtPerchingEnderDragon,
     DamagesHelmet,
     IgnitesArmorStands,
     IsDrowning,
@@ -12005,6 +12372,7 @@ pub enum DamageTag {
     IsProjectile,
     MaceSmash,
     NoAnger,
+    NoHurtSound,
     NoImpact,
     NoKnockback,
     NoWolfRetaliation,
@@ -12016,7 +12384,7 @@ pub enum DamageTag {
 }
 
 impl DamageTag {
-    pub const NAMES: [&str; 36] = [
+    pub const NAMES: [&str; 38] = [
         "always_hurts_ender_dragons",
         "always_kills_armor_stands",
         "always_most_significant_fall",
@@ -12033,6 +12401,7 @@ impl DamageTag {
         "bypasses_shield",
         "bypasses_wolf_armor",
         "can_break_armor_stand",
+        "cannot_hurt_perching_ender_dragon",
         "damages_helmet",
         "ignites_armor_stands",
         "is_drowning",
@@ -12045,6 +12414,7 @@ impl DamageTag {
         "is_projectile",
         "mace_smash",
         "no_anger",
+        "no_hurt_sound",
         "no_impact",
         "no_knockback",
         "no_wolf_retaliation",
@@ -12054,7 +12424,7 @@ impl DamageTag {
         "witch_resistant_to",
         "wither_immune_to",
     ];
-    pub const ALL: [DamageTag; 36] = [
+    pub const ALL: [DamageTag; 38] = [
         DamageTag::AlwaysHurtsEnderDragons,
         DamageTag::AlwaysKillsArmorStands,
         DamageTag::AlwaysMostSignificantFall,
@@ -12071,6 +12441,7 @@ impl DamageTag {
         DamageTag::BypassesShield,
         DamageTag::BypassesWolfArmor,
         DamageTag::CanBreakArmorStand,
+        DamageTag::CannotHurtPerchingEnderDragon,
         DamageTag::DamagesHelmet,
         DamageTag::IgnitesArmorStands,
         DamageTag::IsDrowning,
@@ -12083,6 +12454,7 @@ impl DamageTag {
         DamageTag::IsProjectile,
         DamageTag::MaceSmash,
         DamageTag::NoAnger,
+        DamageTag::NoHurtSound,
         DamageTag::NoImpact,
         DamageTag::NoKnockback,
         DamageTag::NoWolfRetaliation,
@@ -12122,46 +12494,47 @@ pub mod biome {
     pub const FROZEN_PEAKS: u8 = 24;
     pub const FROZEN_RIVER: u8 = 25;
     pub const GROVE: u8 = 26;
-    pub const ICE_SPIKES: u8 = 27;
-    pub const JAGGED_PEAKS: u8 = 28;
-    pub const JUNGLE: u8 = 29;
-    pub const LUKEWARM_OCEAN: u8 = 30;
-    pub const LUSH_CAVES: u8 = 31;
-    pub const MANGROVE_SWAMP: u8 = 32;
-    pub const MEADOW: u8 = 33;
-    pub const MUSHROOM_FIELDS: u8 = 34;
-    pub const NETHER_WASTES: u8 = 35;
-    pub const OCEAN: u8 = 36;
-    pub const OLD_GROWTH_BIRCH_FOREST: u8 = 37;
-    pub const OLD_GROWTH_PINE_TAIGA: u8 = 38;
-    pub const OLD_GROWTH_SPRUCE_TAIGA: u8 = 39;
-    pub const PALE_GARDEN: u8 = 40;
-    pub const PLAINS: u8 = 41;
-    pub const RIVER: u8 = 42;
-    pub const SAVANNA: u8 = 43;
-    pub const SAVANNA_PLATEAU: u8 = 44;
-    pub const SMALL_END_ISLANDS: u8 = 45;
-    pub const SNOWY_BEACH: u8 = 46;
-    pub const SNOWY_PLAINS: u8 = 47;
-    pub const SNOWY_SLOPES: u8 = 48;
-    pub const SNOWY_TAIGA: u8 = 49;
-    pub const SOUL_SAND_VALLEY: u8 = 50;
-    pub const SPARSE_JUNGLE: u8 = 51;
-    pub const STONY_PEAKS: u8 = 52;
-    pub const STONY_SHORE: u8 = 53;
-    pub const SULFUR_CAVES: u8 = 54;
-    pub const SUNFLOWER_PLAINS: u8 = 55;
-    pub const SWAMP: u8 = 56;
-    pub const TAIGA: u8 = 57;
-    pub const THE_END: u8 = 58;
-    pub const THE_VOID: u8 = 59;
-    pub const WARM_OCEAN: u8 = 60;
-    pub const WARPED_FOREST: u8 = 61;
-    pub const WINDSWEPT_FOREST: u8 = 62;
-    pub const WINDSWEPT_GRAVELLY_HILLS: u8 = 63;
-    pub const WINDSWEPT_HILLS: u8 = 64;
-    pub const WINDSWEPT_SAVANNA: u8 = 65;
-    pub const WOODED_BADLANDS: u8 = 66;
+    pub const ICE_CAVES: u8 = 27;
+    pub const ICE_SPIKES: u8 = 28;
+    pub const JAGGED_PEAKS: u8 = 29;
+    pub const JUNGLE: u8 = 30;
+    pub const LUKEWARM_OCEAN: u8 = 31;
+    pub const LUSH_CAVES: u8 = 32;
+    pub const MANGROVE_SWAMP: u8 = 33;
+    pub const MEADOW: u8 = 34;
+    pub const MUSHROOM_FIELDS: u8 = 35;
+    pub const NETHER_WASTES: u8 = 36;
+    pub const OCEAN: u8 = 37;
+    pub const OLD_GROWTH_BIRCH_FOREST: u8 = 38;
+    pub const OLD_GROWTH_PINE_TAIGA: u8 = 39;
+    pub const OLD_GROWTH_SPRUCE_TAIGA: u8 = 40;
+    pub const PALE_GARDEN: u8 = 41;
+    pub const PLAINS: u8 = 42;
+    pub const RIVER: u8 = 43;
+    pub const SAVANNA: u8 = 44;
+    pub const SAVANNA_PLATEAU: u8 = 45;
+    pub const SMALL_END_ISLANDS: u8 = 46;
+    pub const SNOWY_BEACH: u8 = 47;
+    pub const SNOWY_PLAINS: u8 = 48;
+    pub const SNOWY_SLOPES: u8 = 49;
+    pub const SNOWY_TAIGA: u8 = 50;
+    pub const SOUL_SAND_VALLEY: u8 = 51;
+    pub const SPARSE_JUNGLE: u8 = 52;
+    pub const STONY_PEAKS: u8 = 53;
+    pub const STONY_SHORE: u8 = 54;
+    pub const SULFUR_CAVES: u8 = 55;
+    pub const SUNFLOWER_PLAINS: u8 = 56;
+    pub const SWAMP: u8 = 57;
+    pub const TAIGA: u8 = 58;
+    pub const THE_END: u8 = 59;
+    pub const THE_VOID: u8 = 60;
+    pub const WARM_OCEAN: u8 = 61;
+    pub const WARPED_FOREST: u8 = 62;
+    pub const WINDSWEPT_FOREST: u8 = 63;
+    pub const WINDSWEPT_GRAVELLY_HILLS: u8 = 64;
+    pub const WINDSWEPT_HILLS: u8 = 65;
+    pub const WINDSWEPT_SAVANNA: u8 = 66;
+    pub const WOODED_BADLANDS: u8 = 67;
 }
 
 pub mod damage {

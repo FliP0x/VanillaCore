@@ -5,6 +5,7 @@ use crate::entity::physics::Mover3;
 use crate::entity::{Entity, mob};
 use crate::geo::{V3, dist2, inflate, overlap, shifted};
 use crate::pos::{BlockPos, Dir, PosExt};
+use crate::rare::{self, Rare};
 use crate::world::World;
 use vs_data::State;
 use vs_data::ids::{BlockTag, Prop, entity, game_event, sound};
@@ -16,6 +17,8 @@ use vs_net::{Reader, Writer};
 pub struct Hive {
     pub bees: Vec<Stay>,
     pub flower: Option<BlockPos>,
+    /// How many fit in, if a plugin has a say.
+    pub most: Option<usize>,
 }
 
 /// A bee inside a hive. Keeping only what sets bees apart costs far less than an entity.
@@ -52,6 +55,11 @@ impl Stay {
         c
     }
 
+    /// With how long it has been and has to be inside.
+    pub fn whole(&self) -> Compound {
+        Compound::new().with("entity_data", self.nbt()).with("ticks_in_hive", self.inside).with("min_ticks_in_hive", self.least)
+    }
+
     fn read(c: &Compound, inside: i32, least: i32) -> Self {
         Self {
             age: c.int("Age").unwrap_or(0) as i32,
@@ -86,7 +94,7 @@ impl Hive {
             let c = Nbt::read(&mut r).ok()??;
             Some(Stay::read(c.as_compound()?, r.varint().ok()?, r.varint().ok()?))
         };
-        Self { bees: (0..n.min(3)).map_while(|_| one()).collect(), flower: None }
+        Self { bees: (0..n.min(3)).map_while(|_| one()).collect(), flower: None, most: None }
     }
 }
 
@@ -110,13 +118,13 @@ pub fn is_empty(w: &World, p: BlockPos) -> bool {
 }
 
 pub fn is_full(w: &World, p: BlockPos) -> bool {
-    matches!(w.block_data(p), Some(Data::Hive(h)) if h.bees.len() >= 3)
+    matches!(w.block_data(p), Some(Data::Hive(h)) if h.bees.len() >= h.most.unwrap_or(3))
 }
 
 /// A bee that has been in its nest since the world was made.
 pub fn add(w: &mut World, p: BlockPos, inside: i32) {
     if let Some(h) = hive_of(w, p)
-        && h.bees.len() < 3
+        && h.bees.len() < h.most.unwrap_or(3)
     {
         h.bees.push(Stay { age: 0, health: 10.0, nectar: false, stung: false, name: None, inside, least: 600 });
     }
@@ -125,6 +133,9 @@ pub fn add(w: &mut World, p: BlockPos, inside: i32) {
 /// `addOccupant`. The bee leaves the world.
 pub fn enter(e: &mut Entity, w: &mut World, p: BlockPos) {
     if is_full(w, p) || hive_of(w, p).is_none() {
+        return;
+    }
+    if !w.rare_ok(Some(&mut *e), Rare::Enter, |w, e| vs_plugin::kit::Event { block: rare::at(w, p).block, ..e.map_or_else(rare::some, rare::about) }) {
         return;
     }
     let nectar = e.has_bit(mob::bit::NECTAR);
@@ -154,7 +165,7 @@ pub fn enter(e: &mut Entity, w: &mut World, p: BlockPos) {
 
 /// Bees stay at home at night and in the rain.
 pub fn stay_home(w: &World) -> bool {
-    w.env.raining || w.env.dimension == vs_data::Dimension::Overworld && !w.env.monsters_burn()
+    w.env.raining || w.env.dimension.kind() == vs_data::Dimension::Overworld && !w.env.monsters_burn()
 }
 
 /// `releaseOccupant`. Returns the bee's id if it got out.
@@ -199,6 +210,7 @@ fn release(w: &mut World, p: BlockPos, s: State, b: &Stay, flower: Option<BlockP
     e.old = e.pos;
     w.sound(None, p, sound::BLOCK_BEEHIVE_EXIT, 1.0, 1.0);
     w.notice(game_event::BLOCK_CHANGE, p);
+    e.why = "beehive";
     Some(w.add_entity(e))
 }
 

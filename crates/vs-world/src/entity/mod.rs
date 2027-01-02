@@ -3,11 +3,13 @@
 pub mod ai;
 pub mod bolt;
 pub mod born;
+pub mod display;
 pub mod eye;
 pub mod falling;
 pub mod fangs;
 pub mod inside;
 pub mod item;
+pub mod lead;
 pub mod living;
 pub mod mob;
 pub mod path;
@@ -16,11 +18,17 @@ pub mod physics;
 pub mod shot;
 pub mod tnt;
 pub mod track;
+mod parting;
+mod tread;
+mod voice;
 pub mod trade;
 mod dismount;
 pub mod vehicle;
+pub mod whim;
 pub mod xp;
 
+use vs_plugin::kit::Event;
+use crate::rare::{self, Rare};
 use crate::geo::{Aabb, V3, overlap};
 use crate::item::Stack;
 use crate::player::Player;
@@ -109,7 +117,10 @@ pub struct Entity {
     pub water: Depth,
     pub lava: Depth,
     pub was_in_water: bool,
-    pub eyes_were_in_water: bool,
+    /// Passed through water since the last look at the fluids.
+    pub touched_water: bool,
+    /// Ticks until going out makes a sound again.
+    pub quiet_fire: i32,
     pub in_powder_snow: bool,
     pub was_in_powder_snow: bool,
 
@@ -117,11 +128,20 @@ pub struct Entity {
     pub first_tick: bool,
     pub fire: i32,
     pub frozen: i32,
+    /// Nothing hurts it before it is this old.
+    pub safe_until: i32,
     pub air: i32,
     pub flags: Flags,
     pub name: Option<Nbt>,
     /// Marks from `/tag`.
     pub tags: Vec<String>,
+    /// What plugins made for Paper keep for it.
+    pub kept: Option<Box<vs_net::nbt::Compound>>,
+    /// What plugins want otherwise about it.
+    pub whim: Option<Box<whim::Whim>>,
+    /// Why it came into the world, in the words of Paper; empty until it has.
+    pub why: &'static str,
+    pub lead: Option<Box<lead::Lead>>,
     pub vehicle: Option<i32>,
     pub riders: Vec<i32>,
     pub boarding: i32,
@@ -156,6 +176,8 @@ pub struct Flags {
     pub gliding: bool,
     pub silent: bool,
     pub no_gravity: bool,
+    /// Neither pushes nor is pushed, because a plugin wants it so.
+    pub apart: bool,
     pub invulnerable: bool,
     pub name_shown: bool,
 }
@@ -179,6 +201,10 @@ pub enum Body {
     Drop(crate::blocks::trial::Drop),
     /// A sample above a shop, or a grave.
     Show(Box<crate::float::Show>),
+    /// One that a command or a plugin put there.
+    Display(Box<display::Display>),
+    /// An invisible box that notices clicks.
+    Touch(Box<display::Touch>),
 }
 
 impl Entity {
@@ -223,17 +249,27 @@ impl Entity {
             water: Depth::default(),
             lava: Depth::default(),
             was_in_water: false,
-            eyes_were_in_water: false,
+            touched_water: false,
+            quiet_fire: 0,
             in_powder_snow: false,
             was_in_powder_snow: false,
             ticks: 0,
             first_tick: true,
             fire: 0,
             frozen: 0,
-            air: 300,
+            safe_until: 0,
+            air: match kind {
+                vs_data::ids::entity::DOLPHIN => 4800,
+                vs_data::ids::entity::AXOLOTL => 6000,
+                _ => 300,
+            },
             flags: Flags::default(),
             name: None,
             tags: Vec::new(),
+            kept: None,
+            whim: None,
+            why: "",
+            lead: None,
             vehicle: None,
             riders: Vec::new(),
             boarding: 0,
@@ -301,6 +337,12 @@ impl Entity {
         look_vector(self.yaw, self.pitch)
     }
 
+    /// `isInvulnerable`, for good or for a while.
+    #[inline]
+    pub fn untouchable(&self) -> bool {
+        self.flags.invulnerable || self.safe_until > self.ticks
+    }
+
     #[inline]
     pub fn in_water(&self) -> bool {
         self.water.height > 0.0
@@ -334,6 +376,11 @@ impl Entity {
         }
     }
 
+    /// A player who lies dead or watches the credits: online, but in no world for the moment.
+    pub fn has_left(&self) -> bool {
+        self.away && self.player().is_some_and(|p| p.credits || self.is_dead())
+    }
+
     pub fn is_spectator(&self) -> bool {
         self.player().is_some_and(|p| p.mode == crate::player::Mode::Spectator)
     }
@@ -355,7 +402,7 @@ impl Entity {
     pub(crate) fn blocks_building(&self) -> bool {
         let living = self.info().is_living();
         let solid = matches!(self.kind, entity::TNT | entity::FALLING_BLOCK | entity::END_CRYSTAL);
-        !self.removed && !self.is_spectator() && (living || solid || self.is_vehicle_kind())
+        !self.removed && !self.is_spectator() && !self.is_marker() && (living || solid || self.is_vehicle_kind())
     }
 
     pub fn is_vehicle_kind(&self) -> bool {
@@ -431,6 +478,11 @@ impl Entities {
     /// What was added last.
     pub fn newest(&self) -> Option<i32> {
         self.order.last().copied()
+    }
+
+    /// Who is being worked on under this number.
+    pub fn away(&self, id: i32) -> Option<u128> {
+        self.uuids.iter().find(|u| *u.1 == id).map(|u| *u.0)
     }
 
     pub fn by_uuid(&self, u: u128) -> Option<i32> {
@@ -710,7 +762,8 @@ impl Entities {
     }
 
     pub fn visit_solid<'a>(&'a self, b: &Aabb, mut f: impl FnMut(&'a Entity) -> bool) {
-        self.visit_in(&self.solid, b, |e| e.removed || f(e));
+        // Happy ghasts only while they wait.
+        self.visit_in(&self.solid, b, |e| e.removed || e.kind == vs_data::ids::entity::HAPPY_GHAST && !ai::glad::carries(e) || f(e));
     }
 
     #[inline]
@@ -767,10 +820,40 @@ fn section_of(p: V3) -> (i32, i32, i32) {
 }
 
 impl World {
-    pub fn add_entity(&mut self, e: Entity) -> i32 {
+    pub fn add_entity(&mut self, mut e: Entity) -> i32 {
+        if e.living.is_some() && e.player().is_none() {
+            if e.why.is_empty() {
+                e.why = rare::origin(rare::reason());
+            }
+            if self.heeds(vs_plugin::kit::On::Spawn) {
+                let id = self.entities.add(e);
+                if !rare::may_come(self, id) {
+                    self.entities.remove(id);
+                    return -1;
+                }
+                self.appears(id);
+                return id;
+            }
+        }
+        if e.kind == vs_data::ids::entity::ITEM && !self.rare_ok(Some(&mut e), Rare::Lies, |_, e| e.map_or_else(rare::some, rare::about)) {
+            return -1;
+        }
+        self.put_entity(e)
+    }
+
+    /// Something that was there before comes back, without anybody being asked.
+    pub(crate) fn put_entity(&mut self, e: Entity) -> i32 {
         let id = self.entities.add(e);
-        self.start_tracking(id);
+        self.appears(id);
         id
+    }
+
+    fn appears(&mut self, id: i32) {
+        if rare::on(Rare::Came) {
+            let ev = rare::about(&self.entities.get(id).expect("it was just added"));
+            self.rarely(None, Rare::Came, |_, _| ev);
+        }
+        self.start_tracking(id);
     }
 
     /// Runs `f` on an entity while the rest of the world stays usable.
@@ -808,7 +891,16 @@ impl World {
     }
 
     pub fn remove_entity(&mut self, id: i32) -> Option<Box<Entity>> {
+        if rare::on(Rare::Gone)
+            && let Some(ev) = self.entities.get(id).map(rare::about)
+        {
+            self.rarely(None, Rare::Gone, |_, _| ev);
+        }
         let mut e = self.entities.remove(id)?;
+        // Only what is gone for good, not what has been left behind or goes to another world.
+        if e.removed && e.player().is_none() && self.env.board.knows(e.uuid) {
+            self.score_news.push(crate::score::News::Gone(e.uuid));
+        }
         e.removed = true;
         ai::village::leave_places(&e, self);
         for r in e.riders.clone() {
@@ -837,6 +929,9 @@ impl World {
             }
             let (is_player, at) = (e.player().is_some(), e.chunk());
             if !is_player {
+                if self.env.still && !self.carries_player(e) {
+                    continue;
+                }
                 let active = match last {
                     Some((c, a)) if c == at => a,
                     _ => self.chunks.get(&at).is_some_and(|c| c.active),
@@ -863,6 +958,10 @@ impl World {
         }
         let ids = &self.entities.ids;
         self.entities.order.retain(|id| ids.contains_key(id));
+    }
+
+    fn carries_player(&self, e: &Entity) -> bool {
+        e.riders.iter().filter_map(|r| self.entities.get(*r)).any(|r| r.player().is_some() || self.carries_player(r))
     }
 
     /// Ticks an entity, then everything riding it.
@@ -931,10 +1030,30 @@ impl Entity {
             self.vel = [0.0; 3];
         }
         self.tick(w);
+        if rare::on(Rare::Walk) && self.old != self.pos && self.living.is_some() && self.player().is_none() {
+            let ev = Event { to: Some(rare::spot(w, self.old)), ..rare::about(self) };
+            if w.rare(Some(&mut *self), Rare::Walk, ev).is_none() {
+                self.pos = self.old;
+                self.needs_sync = true;
+            }
+        }
         if riding && let Some(v) = self.vehicle.and_then(|v| w.entities.get(v)) {
-            self.pos = vehicle::seat(v, self);
+            let (to, kind) = (vehicle::seat(v, self), v.kind);
+            self.carried(kind, to);
         }
         (self.riders.clone(), matches!(self.body, Body::Vehicle(_)))
+    }
+
+    /// Its vehicle takes it there. Counts how far players ride.
+    pub(crate) fn carried(&mut self, on: u16, to: crate::geo::V3) {
+        if self.player().is_some()
+            && to != self.pos
+            && let Some(what) = crate::stats::riding(on)
+        {
+            let far = crate::geo::len(crate::geo::sub(to, self.pos)) as f32;
+            self.count(crate::stats::Stat::general(what), (far * 100.0).round() as i32);
+        }
+        self.pos = to;
     }
 
     fn tick(&mut self, w: &mut World) {
@@ -957,6 +1076,7 @@ impl Entity {
             Body::Fangs(_) => fangs::tick(self, w),
             Body::Drop(_) => crate::blocks::trial::tick_drop(self, w),
             Body::Show(_) => crate::float::tick(self, w),
+            Body::Display(_) | Body::Touch(_) => {}
         }
     }
 
@@ -966,12 +1086,17 @@ impl Entity {
         if self.passage.is_some() || self.portal_wait > 0 {
             self.handle_portal(w);
         }
+        self.quiet_fire -= 1;
         self.was_in_powder_snow = self.in_powder_snow;
         self.in_powder_snow = false;
-        self.eyes_were_in_water = self.water.eyes;
         self.update_fluids(w);
         if self.player().is_some() {
+            let was = self.flags.swimming;
             self.update_swimming(w);
+            let now = self.flags.swimming;
+            if was != now && !w.rare_ok(Some(&mut *self), Rare::Swim, |_, e| Event { number: now as i32 as f64, ..e.map_or_else(rare::some, rare::about) }) {
+                self.flags.swimming = was;
+            }
         }
         if self.fire > 0 {
             if self.fire_immune() {
@@ -983,18 +1108,16 @@ impl Entity {
                 self.fire -= 1;
             }
         }
-        if self.in_lava() {
-            self.fall *= 0.5;
-        }
-        if self.pos[1] < (w.low() - 64) as f64 {
-            self.fell_out(w);
+        let bend = if w.env.bends.is_empty() { Default::default() } else { w.env.bend(w.env.dimension) };
+        if self.pos[1] < w.low() as f64 + bend.void_from.unwrap_or(-64.0) && !bend.void_off {
+            self.fell_out(w, bend.void.unwrap_or(4.0));
         }
         self.first_tick = false;
     }
 
-    fn fell_out(&mut self, w: &mut World) {
+    fn fell_out(&mut self, w: &mut World, harm: f32) {
         if self.info().is_living() {
-            self.hurt(w, Harm::plain(vs_data::ids::damage::OUT_OF_WORLD), 4.0);
+            self.hurt(w, Harm::plain(vs_data::ids::damage::OUT_OF_WORLD), harm);
         } else {
             self.removed = true;
         }
@@ -1011,7 +1134,7 @@ impl Entity {
 
     /// `Entity.hurtServer`. Returns whether the damage had any effect.
     pub fn hurt(&mut self, w: &mut World, by: Harm, amount: f32) -> bool {
-        if self.removed || self.flags.invulnerable && !data().damage_tag(vs_data::ids::DamageTag::BypassesInvulnerability, by.kind) {
+        if self.removed || self.untouchable() && !data().damage_tag(vs_data::ids::DamageTag::BypassesInvulnerability, by.kind) {
             return false;
         }
         if !w.land.is_empty() && w.sheltered(self, &by) {
@@ -1039,7 +1162,19 @@ impl Entity {
                 }
                 hurt
             }
-            Body::Mob(_) if matches!(self.kind, entity::ZOMBIE | entity::HUSK | entity::DROWNED | entity::ZOMBIE_VILLAGER) => ai::grudge::hurt_zombie(self, w, by, amount),
+            Body::Mob(_) if matches!(self.kind, entity::SQUID | entity::GLOW_SQUID) => {
+                // Only a blow that somebody is to blame for counts.
+                let hurt = self.hurt_living(w, by, amount) && self.living.as_ref().is_some_and(|l| l.attacker.is_some());
+                if hurt {
+                    mob::squirt(self, w);
+                }
+                // They stop glowing for a while.
+                if hurt && self.kind == entity::GLOW_SQUID {
+                    self.m().clock = 100;
+                }
+                hurt
+            }
+            Body::Mob(_) if matches!(self.kind, entity::ZOMBIE | entity::HUSK | entity::DROWNED | entity::FROSTBITE | entity::ZOMBIE_VILLAGER) => ai::grudge::hurt_zombie(self, w, by, amount),
             Body::Mob(_) if self.kind == entity::ENDERMAN => ai::grudge::hurt(self, w, by, amount),
             Body::Player(_) | Body::Mob(_) => self.hurt_living(w, by, amount),
             Body::Vehicle(_) => vehicle::hurt(self, w, by, amount),
@@ -1076,7 +1211,11 @@ pub struct Foe {
     pub creative: bool,
     /// Cannot be hurt or chased, as in creative mode.
     pub invulnerable: bool,
+    /// Not in adventure mode.
+    pub builds: bool,
     pub living: bool,
+    /// For how many seconds its blows keep others from blocking: `getSecondsToDisableBlocking`.
+    pub breaks: f32,
     pub who: crate::loot::Who,
     pub feet: V3,
     pub eyes: V3,
@@ -1092,7 +1231,13 @@ impl Foe {
             player: p.is_some(),
             creative: p.is_some_and(Player::creative),
             invulnerable: p.is_some_and(|p| p.mode.invulnerable()),
+            builds: p.is_some_and(|p| p.mode.may_build()),
             living: e.info().is_living(),
+            breaks: match e.kind {
+                vs_data::ids::entity::WARDEN => 5.0,
+                _ if e.living.as_ref().is_none_or(|l| l.using.as_ref().is_some_and(|u| u.off_hand)) => 0.0,
+                _ => e.gear(living::Gear::Hand).info().breaks_shield,
+            },
             who: e.sketch(),
             feet: e.pos,
             eyes: e.eyes(),
@@ -1129,6 +1274,17 @@ impl World {
         self.throw_item(at, speed, stack);
     }
 
+    /// The same by an entity, which plugins may forbid.
+    pub fn let_fall(&mut self, e: &mut Entity, at: V3, stack: Stack) {
+        let r = self.entities.dice();
+        let speed = [r.next_double() * 0.2 - 0.1, 0.2, r.next_double() * 0.2 - 0.1];
+        let Some(id) = self.drop_item(at, speed, stack, 10).filter(|_| crate::rare::on(Rare::Lets)) else { return };
+        let ok = self.rare_ok(Some(e), Rare::Lets, |w, e| Event { by: crate::rare::who(w, Some(id)), ..e.map_or_else(crate::rare::some, crate::rare::about) });
+        if !ok && let Some(o) = self.entities.get_mut(id) {
+            o.removed = true;
+        }
+    }
+
     pub fn throw_item(&mut self, at: V3, speed: V3, stack: Stack) {
         self.drop_item(at, speed, stack, 10);
     }
@@ -1136,6 +1292,10 @@ impl World {
     /// Adds an item that can be picked up after `delay` ticks.
     pub fn drop_item(&mut self, at: V3, speed: V3, stack: Stack, delay: i32) -> Option<i32> {
         if stack.is_empty() {
+            return None;
+        }
+        if let Some((all, _)) = &mut self.caught {
+            all.push(stack);
             return None;
         }
         let mut e = Entity::new(self, entity::ITEM, at, Body::Item(item::Item::new(stack, delay)));
@@ -1155,7 +1315,7 @@ mod tests {
     /// The one that breaks is gone, and everybody else is still there, even those it was busy with.
     #[test]
     fn the_world_goes_on() {
-        crate::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../reference/26.3")).unwrap();
+        crate::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../reference/26.4.1")).unwrap();
         crate::log::GO_ON.store(true, std::sync::atomic::Ordering::Relaxed);
         let mut w = World::new(crate::world::Env::default(), 0);
         for i in 0..9 {

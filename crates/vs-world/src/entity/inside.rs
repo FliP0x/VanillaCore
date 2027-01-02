@@ -1,5 +1,7 @@
 //! What blocks do to entities that stand on them, land on them or move through them.
 
+use crate::rare::{self, Rare};
+use vs_plugin::kit::Event;
 use crate::advance::Feat;
 use super::physics::Mover3;
 use super::{Entity, Harm};
@@ -31,8 +33,8 @@ pub fn fall_on(e: &mut Entity, w: &mut World, s: State, p: BlockPos, far: f64) {
                 e.land(w, far, 0.0, fall);
             }
         }
-        Kind::BedBlock | Kind::StrawBedBlock => _ = e.land(w, far * 0.5, 1.0, fall),
-        Kind::PointedDripstoneBlock if s.val(Prop::VerticalDirection) == val::UP && s.val(Prop::Thickness) == val::TIP => {
+        Kind::BedBlock | Kind::StrawBedBlock | Kind::ShelfMushroomBlock => _ = e.land(w, far * 0.5, 1.0, fall),
+        Kind::PointedDripstoneBlock | Kind::IcicleBlock if s.val(Prop::VerticalDirection) == val::UP && s.val(Prop::Thickness) == val::TIP => {
             e.land(w, far + 2.5, 2.0, Harm::plain(damage::STALAGMITE));
         }
         Kind::PowderSnowBlock => {
@@ -45,7 +47,7 @@ pub fn fall_on(e: &mut Entity, w: &mut World, s: State, p: BlockPos, far: f64) {
         Kind::FarmlandBlock => {
             let hit = (w.rng.next_float() as f64) < far - 0.5 && e.info().is_living();
             let may = if e.player().is_some() { !w.protected(p, e.uuid) } else { w.griefing(p) };
-            if hit && may && e.width * e.width * e.height > 0.512 {
+            if hit && may && e.width * e.width * e.height > 0.512 && steps(e, w, p) {
                 // Whoever tramples the farmland is lifted onto the dirt as well.
                 let dirt = default_state(block::DIRT);
                 e.lift(s, dirt, p);
@@ -54,7 +56,7 @@ pub fn fall_on(e: &mut Entity, w: &mut World, s: State, p: BlockPos, far: f64) {
             e.land(w, far, 1.0, fall);
         }
         Kind::TurtleEggBlock => {
-            if !matches!(e.kind, entity::ZOMBIE | entity::HUSK | entity::DROWNED | entity::ZOMBIE_VILLAGER | entity::ZOMBIFIED_PIGLIN) {
+            if !matches!(e.kind, entity::ZOMBIE | entity::HUSK | entity::DROWNED | entity::FROSTBITE | entity::ZOMBIE_VILLAGER | entity::ZOMBIFIED_PIGLIN) {
                 trample_eggs(e, w, s, p, 3);
             }
             e.land(w, far, 1.0, fall);
@@ -67,6 +69,9 @@ pub fn fall_on(e: &mut Entity, w: &mut World, s: State, p: BlockPos, far: f64) {
 pub fn step_on(e: &mut Entity, w: &mut World, s: State, p: BlockPos) {
     if matches!(s.kind(), Kind::SculkSensorBlock | Kind::CalibratedSculkSensorBlock | Kind::SculkShriekerBlock) {
         return crate::sculk::stepped_on(e, w, s, p);
+    }
+    if s.kind() == Kind::BrittleIceBlock {
+        return blocks::ice::stepped_on(e, w, s, p);
     }
     if e.flags.sneaking {
         return;
@@ -90,15 +95,20 @@ pub fn step_on(e: &mut Entity, w: &mut World, s: State, p: BlockPos) {
 /// Whether `step_on` may do something for this block.
 pub(super) fn minds_steps(s: State) -> bool {
     use Kind::*;
-    matches!(s.kind(), SculkSensorBlock | CalibratedSculkSensorBlock | SculkShriekerBlock | MagmaBlock | RedStoneOreBlock | SlimeBlock | TurtleEggBlock)
+    matches!(s.kind(), BrittleIceBlock | SculkSensorBlock | CalibratedSculkSensorBlock | SculkShriekerBlock | MagmaBlock | RedStoneOreBlock | SlimeBlock | TurtleEggBlock)
 }
 
-fn trample_eggs(e: &Entity, w: &mut World, s: State, p: BlockPos, luck: i32) {
+/// Whether plugins let a mob or a thing step on a block. For players there is `On::Use`.
+fn steps(e: &mut Entity, w: &mut World, p: BlockPos) -> bool {
+    e.player().is_some() || w.rare_ok(Some(e), Rare::Step, |w, e| Event { block: rare::at(w, p).block, ..e.map_or_else(rare::some, rare::about) })
+}
+
+fn trample_eggs(e: &mut Entity, w: &mut World, s: State, p: BlockPos, luck: i32) {
     if !s.is(block::TURTLE_EGG) || matches!(e.kind, entity::TURTLE | entity::BAT) {
         return;
     }
     let may = if e.player().is_some() { !w.protected(p, e.uuid) } else { e.info().is_living() && w.griefing(p) };
-    if may && w.random(luck) == 0 {
+    if may && w.random(luck) == 0 && steps(e, w, p) {
         fewer_eggs(w, s, p);
     }
 }
@@ -178,16 +188,58 @@ impl Effects {
 /// Whether passing through the block can have any effect.
 #[inline]
 pub(super) fn reacts(s: State) -> bool {
+    s.has_fluid() || reacts_dry(s)
+}
+
+fn reacts_dry(s: State) -> bool {
     use Kind::*;
-    s.has_fluid()
-        || matches!(
-            s.kind(),
-            FireBlock | SoulFireBlock | PressurePlateBlock | WeightedPressurePlateBlock | BigDripleafBlock | BubbleColumnBlock
-                | ButtonBlock | CactusBlock | CampfireBlock | CropBlock | BeetrootBlock | CarrotBlock | PotatoBlock | TorchflowerCropBlock
-                | PitcherCropBlock | DetectorRailBlock | FrogspawnBlock | HoneyBlock | HopperBlock | LavaCauldronBlock
-                | LayeredCauldronBlock | LilyPadBlock | PowderSnowBlock | SweetBerryBushBlock | TripWireBlock | WebBlock | WitherRoseBlock
-                | NetherPortalBlock | EndPortalBlock | EndGatewayBlock
-        )
+    matches!(
+        s.kind(),
+        FireBlock | SoulFireBlock | PressurePlateBlock | WeightedPressurePlateBlock | BigDripleafBlock | BubbleColumnBlock
+            | ButtonBlock | CactusBlock | CampfireBlock | CropBlock | BeetrootBlock | CarrotBlock | PotatoBlock | TorchflowerCropBlock
+            | PitcherCropBlock | DetectorRailBlock | FrogspawnBlock | HoneyBlock | HopperBlock | LavaCauldronBlock
+            | LayeredCauldronBlock | LilyPadBlock | PowderSnowBlock | SweetBerryBushBlock | TripWireBlock | WebBlock | WitherRoseBlock
+            | NetherPortalBlock | EndPortalBlock | EndGatewayBlock | EyeblossomBlock
+    )
+}
+
+/// Whether passing through the block ends a fall.
+#[inline]
+fn soft(e: &Entity, s: State) -> bool {
+    e.fall != 0.0 && s.tag(vs_data::ids::BlockTag::FallDamageResetting)
+}
+
+/// `isFallDamageResettingPortal`.
+fn soft_portal(w: &World, s: State) -> bool {
+    match s.kind() {
+        Kind::EndPortalBlock | Kind::EndGatewayBlock => true,
+        Kind::NetherPortalBlock => w.env.rules.portal_delay == 0,
+        _ => false,
+    }
+}
+
+/// `fallDamageResettingHack`: what a player's own move passes through.
+pub fn soften(e: &mut Entity, w: &World, from: V3) {
+    let (to, b, start) = (e.pos, e.aabb(), e.aabb_at(from));
+    let by = sub(to, from);
+    let mut parts = Vec::new();
+    blocks_between(from, to, &b, |p, _| {
+        let s = w.get(p);
+        if s.is_air() {
+            return true;
+        }
+        let at = p.corner();
+        let cube = [shifted([0.0, 0.0, 0.0, 1.0, 1.0, 1.0], at)];
+        if soft_portal(w, s) || soft(e, s) && super::physics::hit_parts(&cube, from, to, p).is_some() {
+            e.fall = 0.0;
+        }
+        if s.is_water() && !e.touched_water {
+            parts.clear();
+            parts.push(shifted([0.0, 0.0, 0.0, 1.0, w.fluid_height(s, p), 1.0], at));
+            e.touched_water = touches(&start, by, &parts);
+        }
+        true
+    });
 }
 
 /// `Entity.checkInsideBlocks`, followed by the collected effects.
@@ -196,7 +248,7 @@ pub fn pass(e: &mut Entity, w: &mut World, moves: &[(V3, V3, Option<V3>)]) {
     let any = moves.iter().any(|m| {
         let b = grow(e.aabb_at(m.1), 1e-5);
         let b = crate::geo::expand(b, sub(m.0, m.1));
-        w.any_block(&b, reacts)
+        w.any_block(&b, |s| reacts(s) || soft(e, s))
     });
     if !any {
         return;
@@ -251,13 +303,13 @@ fn act(e: &mut Entity, w: &mut World, a: Act) {
                     e.fire += w.random(2) + 1;
                 }
                 if e.fire >= 0 {
-                    e.ignite(160);
+                    e.kindle(w, 160, "fire", None);
                 }
             }
         }
         Act::Do(Effect::LavaIgnite) => {
             if !e.fire_immune() {
-                e.ignite(300);
+                e.kindle(w, 300, "lava", None);
             }
         }
         Act::Do(Effect::Extinguish) => e.clear_fire(),
@@ -305,7 +357,7 @@ fn pass_line(e: &mut Entity, w: &mut World, from: V3, to: V3, fx: &mut Effects, 
         }
         steps = step;
         let s = w.get(p);
-        if !reacts(s) || done.contains(&p) {
+        if !reacts(s) && !soft(e, s) || done.contains(&p) {
             return true;
         }
         parts.clear();
@@ -337,8 +389,13 @@ fn pass_line(e: &mut Entity, w: &mut World, from: V3, to: V3, fx: &mut Effects, 
         if solid {
             let precise = far || overlap(&target, &shifted([0.0, 0.0, 0.0, 1.0, 1.0, 1.0], at));
             enter(e, w, s, p, fx, precise);
+            let cube = [shifted([0.0, 0.0, 0.0, 1.0, 1.0, 1.0], at)];
+            if soft(e, s) && super::physics::hit_parts(&cube, from, to, p).is_some() || e.player().is_some() && soft_portal(w, s) {
+                e.fall = 0.0;
+            }
         }
         if wet {
+            e.touched_water |= s.is_water();
             if s.is_lava() {
                 fx.apply(Effect::ClearFreeze);
                 fx.apply(Effect::LavaIgnite);
@@ -355,6 +412,9 @@ fn pass_line(e: &mut Entity, w: &mut World, from: V3, to: V3, fx: &mut Effects, 
 /// `BlockState.entityInside`.
 fn enter(e: &mut Entity, w: &mut World, s: State, p: BlockPos, fx: &mut Effects, precise: bool) {
     use Kind::*;
+    if reacts_dry(s) && !w.rare_ok(Some(&mut *e), Rare::Inside, |w, e| Event { block: rare::at(w, p).block, ..e.map_or_else(rare::some, rare::about) }) {
+        return;
+    }
     let living = e.info().is_living();
     match s.kind() {
         FireBlock | SoulFireBlock => {
@@ -363,7 +423,7 @@ fn enter(e: &mut Entity, w: &mut World, s: State, p: BlockPos, fx: &mut Effects,
             fx.after(Effect::FireIgnite, Act::FireHurt(if s.is(block::SOUL_FIRE) { 2.0 } else { 1.0 }));
         }
         PressurePlateBlock | WeightedPressurePlateBlock => {
-            if contact::plate_signal(s) == 0 {
+            if contact::plate_signal(s) == 0 && steps(e, w, p) {
                 contact::press_plate(w, s, p, Some(e));
             }
         }
@@ -406,7 +466,7 @@ fn enter(e: &mut Entity, w: &mut World, s: State, p: BlockPos, fx: &mut Effects,
         DetectorRailBlock if !s.on(Prop::Powered) => blocks::rails::detect_with(w, s, p, Some(e)),
         NetherPortalBlock => e.enter_portal(w, Way::Nether, p),
         EndPortalBlock => {
-            if w.env.dimension == vs_data::Dimension::End && e.player().is_some_and(|p| !p.seen_credits) {
+            if w.env.dimension.kind() == vs_data::Dimension::End && e.player().is_some_and(|p| !p.seen_credits) {
                 if e.vehicle.is_none() && !e.is_dead() && !e.away {
                     w.roll_credits(e);
                 }
@@ -439,12 +499,14 @@ fn enter(e: &mut Entity, w: &mut World, s: State, p: BlockPos, fx: &mut Effects,
         LilyPadBlock if e.info().name.ends_with("boat") || e.info().name.ends_with("raft") => _ = w.destroy(p, true),
         PowderSnowBlock => {
             if !living || w.get(e.block()).is(s.block()) {
-                e.stick([0.9f32 as f64, 1.5, 0.9f32 as f64]);
+                if e.kind != entity::FROSTBITE {
+                    e.stick([0.9f32 as f64, 1.5, 0.9f32 as f64]);
+                }
                 let v = e.known_move();
                 if (v[0] != 0.0 || v[2] != 0.0) && w.rng.next_bool() {
                     let mut near = || (w.rng.next_float() * 2.0 - 1.0) * 0.083_333_336;
                     let by = [near() as f64, 0.05, near() as f64];
-                    w.particles(particle::SNOWFLAKE, [e.pos[0], p.y as f64 + 1.0, e.pos[2]], 0, by, 1.0);
+                    w.particles_fully(particle::SNOWFLAKE, |_| {}, [e.pos[0], p.y as f64 + 1.0, e.pos[2]], 1, [0.0; 3], by, 1);
                 }
             }
             fx.before(Effect::Extinguish, Act::Melt(p));
@@ -466,7 +528,13 @@ fn enter(e: &mut Entity, w: &mut World, s: State, p: BlockPos, fx: &mut Effects,
             e.stick(if weaving { [0.5, 0.25, 0.5] } else { [0.25, 0.05f32 as f64, 0.25] });
         }
         WitherRoseBlock if living && w.env.difficulty > 0 && !e.immune_to(w, damage::WITHER) => {
-            e.add_effect(w, vs_data::ids::effect::WITHER, 40, 0);
+            crate::rare::because("wither_rose", || e.add_effect(w, vs_data::ids::effect::WITHER, 40, 0));
+        }
+        EyeblossomBlock if e.kind == entity::BEE && w.env.difficulty > 0 && s.tag(vs_data::ids::BlockTag::BeeAttractive) => {
+            let poison = vs_data::ids::effect::POISON;
+            if e.living.as_ref().is_some_and(|l| !l.effects.iter().any(|f| f.kind == poison)) {
+                e.add_effect(w, poison, 25, 0);
+            }
         }
         _ => {}
     }

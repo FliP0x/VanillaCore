@@ -1,0 +1,4 @@
+# Plugins whose work does not exist here, by the name in their plugin.yml: no (it can do nothing here) or part (some of it).
+LagFixer | no | It tunes how a Paper server works inside. Voxspire has none of what it changes, it only sees the layer between Voxspire and plugins
+EntityTrackerFixer | no | It repairs a slow part of Paper's own code. Voxspire does that work in another way, so there is nothing to repair
+spark | part | It measures Java, and here only plugins run in Java. What Voxspire itself spends its time on is in its window and in /tick query

@@ -1,0 +1,10 @@
+[package]
+name = "vs-plugin"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
+voxspire-plugin = { path = "../voxspire-plugin" }
+wasmtime = { version = "52", default-features = false, features = ["runtime", "cranelift", "std"] }

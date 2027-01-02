@@ -422,7 +422,7 @@ pub fn crystal_gone(w: &mut World, e: &Entity, by: &Harm) {
 
 /// Burns on top of its pillar.
 pub fn crystal_burns(w: &mut World, p: BlockPos) {
-    if w.env.dimension == vs_data::Dimension::End && w.get(p).is_air() {
+    if w.env.dimension.kind() == vs_data::Dimension::End && w.get(p).is_air() {
         let f = crate::blocks::fire::fire_for(w, p);
         w.set(p, f, flag::ALL);
     }

@@ -1276,42 +1276,27 @@ impl<R: RandomSource> Growing<'_, R> {
             (0..3).all(|i| (0..size[i]).contains(&v[i])).then(|| ((v[0] * size[1] + v[1]) * size[2] + v[2]) as usize)
         };
         let mut full = vec![false; (size[0] * size[1] * size[2]) as usize];
-        for p in self.roots.iter().chain(self.extras.iter()) {
+        for p in self.logs.iter().chain(self.roots.iter()).chain(self.extras.iter()) {
             full[index(*p).expect("inside its own bounds")] = true;
         }
-        // Leaves can be waiting at more than one distance, and then the last one counts. The order of
-        // the sets decides about that, so it is Java's.
-        let mut waiting: [JavaHashSet<BlockPos>; 7] = std::array::from_fn(|_| JavaHashSet::new());
-        for p in self.logs.iter() {
-            waiting[0].insert(*p);
-        }
-        let mut near = 0;
-        while near < 7 {
-            let Some(p) = waiting[near].pop_first() else {
-                near += 1;
-                continue;
-            };
-            let Some(i) = index(p) else { continue };
-            if near != 0 {
-                let s = self.w.get(p).with(Prop::Distance, near as u8);
-                self.w.set(p, s, GROW);
-            }
-            full[i] = true;
-            for d in Dir::ALL {
-                let q = p.rel(d);
-                if index(q).is_none_or(|i| full[i]) {
+        // Outwards from the logs, one step at a time.
+        let mut here: Vec<BlockPos> = self.logs.iter().copied().collect();
+        for far in 1..7 {
+            let mut next = Vec::new();
+            for q in here.iter().flat_map(|p| Dir::ALL.map(|d| p.rel(d))) {
+                let Some(i) = index(q).filter(|i| !full[*i]) else { continue };
+                let s = self.w.get(q);
+                if s.tag(T::PreventsNearbyLeafDecay) || !s.block_info().leaves || s.get(Prop::Distance).is_none_or(|v| v < far) {
                     continue;
                 }
-                let s = self.w.get(q);
-                let known = if s.tag(T::PreventsNearbyLeafDecay) { Some(0) } else { s.get(Prop::Distance).filter(|_| s.block_info().leaves).map(|v| v as usize) };
-                if let Some(known) = known {
-                    let new = known.min(near + 1);
-                    if new < 7 {
-                        waiting[new].insert(q);
-                        near = near.min(new);
-                    }
-                }
+                self.w.set(q, s.with(Prop::Distance, far), GROW);
+                full[i] = true;
+                next.push(q);
             }
+            here = next;
+        }
+        for p in self.leaves.iter() {
+            full[index(*p).expect("inside its own bounds")] = true;
         }
         blocks::meet_around(self.w, low, size, &full, flag::CLIENTS | flag::NO_SHAPES);
     }

@@ -1,5 +1,7 @@
 //! What blocks do when a player clicks them.
 
+use crate::rare::{self, Rare};
+use vs_plugin::kit::Event;
 use super::{container, fire, place, redstone};
 use crate::block_entity::{Data, Sign};
 use crate::entity::Entity;
@@ -13,10 +15,11 @@ use crate::player::Home;
 use crate::pos::{BlockPos, Dir, PosExt};
 use crate::recipe::{self, Oven};
 use crate::update::{Source, flag};
+use crate::stats::Stat;
 use crate::world::World;
 use rustc_hash::FxHashMap;
 use std::sync::OnceLock;
-use vs_data::ids::{ItemKind, ItemTag, Kind, Prop, block, component, game_event as ev, item, particle, play_out, sound, val};
+use vs_data::ids::{ItemKind, ItemTag, Kind, Prop, block, component, custom_stat, game_event as ev, item, particle, play_out, sound, val};
 use vs_data::{AIR, Dimension, State, data, default_state};
 use vs_math::random::RandomSource;
 use vs_net::Writer;
@@ -48,7 +51,8 @@ pub fn with_item(e: &mut Entity, w: &mut World, s: State, h: &Hit, off: bool) ->
     match s.kind() {
         BeehiveBlock if s.val(Prop::HoneyLevel) >= 5 => {
             if held.is(item::SHEARS) {
-                for i in table(w, "harvest/beehive", s, p, Some(&held)) {
+                let Some(all) = shorn(e, w, "harvest/beehive", s, p, &held, off) else { return Did::Empty };
+                for i in all {
                     w.pop_item(p, i);
                 }
                 w.sound_at(None, e.pos, sound::BLOCK_BEEHIVE_SHEAR, Source::Blocks, 1.0, 1.0);
@@ -63,6 +67,7 @@ pub fn with_item(e: &mut Entity, w: &mut World, s: State, h: &Hit, off: bool) ->
             } else {
                 return Did::Empty;
             }
+            e.count(Stat::used(held.item), 1);
             super::hive::harvested(w, s, p, (me, e.pos));
             Did::Done
         }
@@ -72,11 +77,16 @@ pub fn with_item(e: &mut Entity, w: &mut World, s: State, h: &Hit, off: bool) ->
             w.sound(None, p, sound::BLOCK_CAKE_ADD_CANDLE, 1.0, 1.0);
             w.set_all(p, default_state(b));
             w.notice(ev::BLOCK_CHANGE, p);
+            e.count(Stat::used(held.item), 1);
             Did::Done
         }
         CampfireBlock => {
-            if !held.is_empty() && recipe::can_smelt(Oven::Campfire, held.item) {
-                return if place_food(e, w, p, off) { Did::Told } else { Did::Quiet };
+            if !held.is_empty() && recipe::can_smelt(Oven::Campfire, &held) {
+                if !place_food(e, w, p, off) {
+                    return Did::Quiet;
+                }
+                e.tick_off(custom_stat::INTERACT_WITH_CAMPFIRE);
+                return Did::Told;
             }
             if held.tag(ItemTag::DousesCampfires) && s.on(Prop::Lit) {
                 w.level_event(None, 1009, p, 0);
@@ -112,6 +122,7 @@ pub fn with_item(e: &mut Entity, w: &mut World, s: State, h: &Hit, off: bool) ->
             }
             let book = held.with_count(1);
             count(e.p().inv.hand_mut(off), creative);
+            e.count(Stat::used(held.item), 1);
             let snd = if book.is(item::ENCHANTED_BOOK) {
                 sound::BLOCK_CHISELED_BOOKSHELF_INSERT_ENCHANTED
             } else {
@@ -127,9 +138,10 @@ pub fn with_item(e: &mut Entity, w: &mut World, s: State, h: &Hit, off: bool) ->
                 return Did::Empty;
             }
             if l < 7 {
-                let grew = container::compost(w, s, p, &held, false);
+                let grew = container::compost(Some(&mut *e), w, s, p, &held, false);
                 w.level_event(None, 1500, p, grew as i32);
                 count(e.p().inv.hand_mut(off), creative);
+                e.count(Stat::used(held.item), 1);
             }
             Did::Done
         }
@@ -164,9 +176,14 @@ pub fn with_item(e: &mut Entity, w: &mut World, s: State, h: &Hit, off: bool) ->
             if s.block() != block::FLOWER_POT {
                 return Did::Quiet;
             }
+            if !w.rare_ok(Some(&mut *e), Rare::Pot, |w, _| rare::with_item(Event { number: 1.0, ..rare::at(w, p) }, &held)) {
+                crate::menu::resend(e, w);
+                return Did::Fail;
+            }
             w.set_all(p, default_state(b));
             w.notice(ev::BLOCK_CHANGE, p);
             count(e.p().inv.hand_mut(off), creative);
+            e.tick_off(custom_stat::POT_FLOWER);
             Did::Done
         }
         JukeboxBlock => {
@@ -176,13 +193,20 @@ pub fn with_item(e: &mut Entity, w: &mut World, s: State, h: &Hit, off: bool) ->
             let disc = held.with_count(1);
             count(e.p().inv.hand_mut(off), creative);
             w.set_holder_slot(container::Holder::Block(p), 0, disc);
+            e.tick_off(custom_stat::PLAY_RECORD);
             Did::Done
         }
         LecternBlock => {
             if s.on(Prop::HasBook) {
                 Did::Empty
             } else if held.tag(ItemTag::LecternBooks) {
-                let book = held.with_count(1);
+                let mut book = held.with_count(1);
+                if rare::on(Rare::BookPut) {
+                    match w.rare(Some(&mut *e), Rare::BookPut, rare::with_item(rare::at(w, p), &book)) {
+                        Some(ev) => book = rare::item_of(&ev),
+                        None => return Did::Fail,
+                    }
+                }
                 count(e.p().inv.hand_mut(off), creative);
                 if let Some(Data::Items(i)) = w.block_entity(p).map(|b| &mut b.data) {
                     i.slots[0] = book;
@@ -202,7 +226,8 @@ pub fn with_item(e: &mut Entity, w: &mut World, s: State, h: &Hit, off: bool) ->
             let d = if h.face.is_horizontal() { h.face } else { Dir::from_yaw(e.yaw).opposite() };
             let (dx, _, dz) = d.offset();
             let (dx, dz) = (dx as f64, dz as f64);
-            for i in table(w, "carve/pumpkin", s, p, Some(&held)) {
+            let Some(all) = shorn(e, w, "carve/pumpkin", s, p, &held, off) else { return Did::Pass };
+            for i in all {
                 let at = [p.x as f64 + 0.5 + dx * 0.65, p.y as f64 + 0.1, p.z as f64 + 0.5 + dz * 0.65];
                 let v = [0.05 * dx + w.rng.next_double() * 0.02, 0.05, 0.05 * dz + w.rng.next_double() * 0.02];
                 w.drop_item(at, v, i, 0);
@@ -211,6 +236,7 @@ pub fn with_item(e: &mut Entity, w: &mut World, s: State, h: &Hit, off: bool) ->
             w.set(p, default_state(block::CARVED_PUMPKIN).with(Prop::Facing, d.id()), flag::ALL | 8);
             w.notice(ev::SHEAR, p);
             e.wear_down(w, gear, 1);
+            e.count(Stat::used(item::SHEARS), 1);
             Did::Done
         }
         RedStoneOreBlock => {
@@ -248,12 +274,19 @@ pub fn with_item(e: &mut Entity, w: &mut World, s: State, h: &Hit, off: bool) ->
         SweetBerryBushBlock if s.val(Prop::Age) < 3 && held.is(item::BONE_MEAL) => Did::Pass,
         VaultBlock => super::trial::insert_key(e, w, s, p, off),
         TntBlock if held.is(item::FLINT_AND_STEEL) || held.is(item::FIRE_CHARGE) => {
-            if !w.prime(p, Some(me)) {
+            if !rare::because("player", || w.prime(p, Some(me))) {
                 hint(e, "block.minecraft.tnt.disabled");
                 return Did::Pass;
             }
             w.set(p, AIR, flag::ALL | 8);
-            if held.is(item::FLINT_AND_STEEL) { e.wear_down(w, gear, 1) } else { count(e.p().inv.hand_mut(off), creative) }
+            if held.is(item::FLINT_AND_STEEL) {
+                e.wear_down(w, gear, 1);
+                crate::interact::flint_sound(w, p, crate::update::Source::Players);
+            } else {
+                count(e.p().inv.hand_mut(off), creative);
+                crate::interact::charge_sound(w, p);
+            }
+            e.count(Stat::used(held.item), 1);
             Did::Done
         }
         CauldronBlock | LayeredCauldronBlock | LavaCauldronBlock => cauldron(e, w, s, p, off, &held),
@@ -274,7 +307,13 @@ pub fn bare(e: &mut Entity, w: &mut World, s: State, h: &Hit) -> Did {
     let me = Some(e.id);
     match s.kind() {
         BedBlock | StrawBedBlock => use_bed(e, w, s, p),
-        BellBlock => if ring_if_hit(w, s, h) { Did::Done } else { Did::Pass },
+        BellBlock => {
+            if !ring_if_hit(w, s, h) {
+                return Did::Pass;
+            }
+            e.tick_off(custom_stat::BELL_RING);
+            Did::Done
+        }
         ButtonBlock => {
             if s.on(Prop::Powered) {
                 return Did::Quiet;
@@ -282,6 +321,7 @@ pub fn bare(e: &mut Entity, w: &mut World, s: State, h: &Hit) -> Did {
             redstone::press_button(w, s, p, me);
             Did::Done
         }
+        FenceBlock => if crate::entity::lead::tie_to(w, p, e) { Did::Told } else { Did::Pass },
         CakeBlock => eat_cake(e, w, s, p),
         CandleCakeBlock => {
             let d = eat_cake(e, w, default_state(block::CAKE), p);
@@ -294,7 +334,8 @@ pub fn bare(e: &mut Entity, w: &mut World, s: State, h: &Hit) -> Did {
             if !s.on(Prop::Berries) {
                 return Did::Pass;
             }
-            for i in table(w, "harvest/cave_vine", s, p, None) {
+            let Some(all) = harvest(e, w, "harvest/cave_vine", s, p) else { return Did::Fail };
+            for i in all {
                 w.pop_item(p, i);
             }
             let pitch = crate::dig::between(w, 0.8, 1.2);
@@ -407,6 +448,9 @@ pub fn bare(e: &mut Entity, w: &mut World, s: State, h: &Hit) -> Did {
             }
             if let Some(b) = s.block_info().other("potted") {
                 let plant = Stack::new(data().blocks[b as usize].item, 1);
+                if !w.rare_ok(Some(&mut *e), Rare::Pot, |w, _| rare::with_item(rare::at(w, p), &plant)) {
+                    return Did::Fail;
+                }
                 e.give(w, plant);
             }
             w.set_all(p, default_state(block::FLOWER_POT));
@@ -429,6 +473,7 @@ pub fn bare(e: &mut Entity, w: &mut World, s: State, h: &Hit) -> Did {
             let s = cycle(s, Prop::Note);
             w.set_all(p, s);
             redstone::play_note(w, s, p);
+            e.tick_off(custom_stat::TUNE_NOTEBLOCK);
             Did::Done
         }
         RedstoneWireBlock => {
@@ -448,10 +493,12 @@ pub fn bare(e: &mut Entity, w: &mut World, s: State, h: &Hit) -> Did {
             if s.val(Prop::Charges) == 0 {
                 return Did::Pass;
             }
-            if w.env.dimension == Dimension::Nether {
+            if w.env.dimension.kind() == Dimension::Nether {
                 let home = Home { world: Dimension::Nether, at: p, yaw: 0.0, forced: false };
                 let player = e.p();
                 if player.respawn.is_none_or(|r| (r.world, r.at) != (home.world, p)) {
+                    let Some(home) = may_live(e, w, home, "respawn_anchor") else { return Did::Done };
+                    let player = e.p();
                     player.tell(menu::text("block.minecraft.set_spawn"));
                     player.respawn = Some(home);
                     w.sound(None, p, sound::BLOCK_RESPAWN_ANCHOR_SET_SPAWN, 1.0, 1.0);
@@ -480,11 +527,12 @@ pub fn bare(e: &mut Entity, w: &mut World, s: State, h: &Hit) -> Did {
             if someone_edits(w, t, me, p) || !may_build(e) {
                 return Did::Pass;
             }
-            edit_sign(e, w, p, side);
+            edit_sign(e, w, p, side, "interact");
             Did::Told
         }
         SweetBerryBushBlock if s.val(Prop::Age) > 1 => {
-            for i in table(w, "harvest/sweet_berry_bush", s, p, None) {
+            let Some(all) = harvest(e, w, "harvest/sweet_berry_bush", s, p) else { return Did::Fail };
+            for i in all {
                 w.pop_item(p, i);
             }
             let pitch = 0.8 + w.rng.next_float() * 0.4;
@@ -495,6 +543,26 @@ pub fn bare(e: &mut Entity, w: &mut World, s: State, h: &Hit) -> Did {
         }
         _ => if menu::open_block(e, w, p) { Did::Done } else { Did::Pass },
     }
+}
+
+/// What somebody picks, unless a plugin keeps them from it.
+fn harvest(e: &mut Entity, w: &mut World, name: &str, s: State, p: BlockPos) -> Option<Vec<Stack>> {
+    let all = table(w, name, s, p, None);
+    if !rare::on(Rare::Harvest) {
+        return Some(all);
+    }
+    let ev = Event { data: rare::pack(&all), ..rare::at(w, p) };
+    w.rare(Some(e), Rare::Harvest, ev).map(|ev| crate::paper::unpack_items(&ev.data))
+}
+
+/// What shears get out of a block, unless a plugin keeps it.
+fn shorn(e: &mut Entity, w: &mut World, name: &str, s: State, p: BlockPos, held: &Stack, off: bool) -> Option<Vec<Stack>> {
+    let all = table(w, name, s, p, Some(held));
+    if !rare::on(Rare::ShearBlock) {
+        return Some(all);
+    }
+    let ev = Event { data: rare::pack(&all), screen: crate::plugins::hand(off), ..rare::with_item(rare::at(w, p), held) };
+    w.rare(Some(e), Rare::ShearBlock, ev).map(|ev| crate::paper::unpack_items(&ev.data))
 }
 
 const SHELF_SLOTS: [Prop; 6] =
@@ -520,6 +588,7 @@ fn eat_cake(e: &mut Entity, w: &mut World, s: State, p: BlockPos) -> Did {
     if !crate::interact::hungry(e, false) {
         return Did::Pass;
     }
+    e.tick_off(custom_stat::EAT_CAKE_SLICE);
     // The second number is a factor: saturation is food times this times two.
     e.p().food.eat(2, 2.0 * 0.1 * 2.0);
     w.notice(ev::EAT, p);
@@ -581,6 +650,7 @@ fn fill_pot(e: &mut Entity, w: &mut World, p: BlockPos, off: bool, held: &Stack)
     }
     if pot.is_empty() { *pot = held.with_count(1) } else { pot.count += 1 }
     let part = pot.count as f32 / pot.max_stack() as f32;
+    e.count(Stat::used(held.item), 1);
     count(e.p().inv.hand_mut(off), creative);
     w.event(p, b, 1, 0);
     w.sound(None, p, sound::BLOCK_DECORATED_POT_INSERT, 1.0, 0.7 + 0.5 * part);
@@ -719,14 +789,18 @@ fn someone_edits(w: &World, t: &Sign, me: i32, p: BlockPos) -> bool {
     t.editor.is_some_and(|o| o != me && w.entities.get(o).is_some_and(|o| o.reaches(p, 4.0)))
 }
 
-pub fn edit_sign(e: &mut Entity, w: &mut World, p: BlockPos, side: usize) {
+pub fn edit_sign(e: &mut Entity, w: &mut World, p: BlockPos, side: usize, why: &str) {
+    if !w.rare_ok(Some(&mut *e), Rare::OpenSign, |w, _| Event { screen: if side == 0 { "front" } else { "back" }.into(), list: vec![why.into()], ..rare::at(w, p) }) {
+        return;
+    }
     let me = e.id;
     if let Some(Data::Sign(t)) = w.block_entity(p).map(|b| &mut b.data) {
         t.editor = Some(me);
     }
     crate::dig::resend(e, w, p);
     let mut o = Writer::packet(play_out::OPEN_SIGN_EDITOR);
-    o.pos(p.x, p.y, p.z).varint(side as i32);
+    // On the wire the front is 1.
+    o.pos(p.x, p.y, p.z).varint(1 - side as i32);
     e.p().send(&o);
 }
 
@@ -764,6 +838,7 @@ fn use_sign(e: &mut Entity, w: &mut World, s: State, p: BlockPos, off: bool, hel
     w.notice(ev::BLOCK_CHANGE, p);
     w.show_block_entity(p);
     count(e.p().inv.hand_mut(off), creative);
+    e.count(Stat::used(held.item), 1);
     Did::Done
 }
 
@@ -780,7 +855,7 @@ fn use_bed(e: &mut Entity, w: &mut World, mut s: State, mut p: BlockPos) -> Did 
     if !head {
         (p, s) = (q, o);
     }
-    if w.env.dimension != Dimension::Overworld {
+    if w.env.dimension.kind() != Dimension::Overworld {
         // Beds are not made for other dimensions.
         if s.kind() == Kind::StrawBedBlock {
             w.destroy(p, false);
@@ -819,11 +894,13 @@ fn use_bed(e: &mut Entity, w: &mut World, mut s: State, mut p: BlockPos) -> Did 
     let yaw = e.yaw;
     let player = e.p();
     if s.kind() == Kind::BedBlock {
-        let home = Home { world: Dimension::Overworld, at: p, yaw, forced: false };
+        let mut home = Home { world: Dimension::Overworld, at: p, yaw, forced: false };
         if player.respawn.is_none_or(|r| (r.world, r.at) != (home.world, p)) {
-            player.tell(menu::text("block.minecraft.set_spawn"));
+            let Some(new) = may_live(e, w, home, "bed") else { return Did::Told };
+            home = new;
+            e.p().tell(menu::text("block.minecraft.set_spawn"));
         }
-        player.respawn = Some(home);
+        e.p().respawn = Some(home);
     }
     if !w.env.is_dark() && !w.env.thundering {
         hint(e, "block.minecraft.bed.no_sleep");
@@ -837,11 +914,34 @@ fn use_bed(e: &mut Entity, w: &mut World, mut s: State, mut p: BlockPos) -> Did 
             return Did::Told;
         }
     }
+    if !crate::plugins::allow_at(e, w, vs_plugin::kit::On::Sleep, p) {
+        return Did::Told;
+    }
     crate::interact::fall_asleep(e, w, p);
     Did::Told
 }
 
 // ---- cauldrons ----
+
+/// What somebody with this in the hand makes of a cauldron, and how plugins call it.
+fn cauldron_after(s: State, held: &Stack, water: bool, full: bool, covered: bool) -> Option<(State, &'static str)> {
+    let top = |b| default_state(b).with(Prop::Level, 3);
+    let left = s.get(Prop::Level).unwrap_or(1) - 1;
+    let lower = if left == 0 { default_state(block::CAULDRON) } else { s.with(Prop::Level, left) };
+    Some(match held.item {
+        item::WATER_BUCKET => (top(block::WATER_CAULDRON), "bucket_empty"),
+        item::LAVA_BUCKET if !covered => (default_state(block::LAVA_CAULDRON), "bucket_empty"),
+        item::POWDER_SNOW_BUCKET if !covered => (top(block::POWDER_SNOW_CAULDRON), "bucket_empty"),
+        item::BUCKET if full => (default_state(block::CAULDRON), "bucket_fill"),
+        item::GLASS_BOTTLE if water => (lower, "bottle_fill"),
+        item::POTION if held.potion() == Some(WATER) && s.is(block::CAULDRON) => (default_state(block::WATER_CAULDRON), "bottle_empty"),
+        item::POTION if held.potion() == Some(WATER) && water && !full => (s.with(Prop::Level, s.val(Prop::Level) + 1), "bottle_empty"),
+        _ if water && held.tag(ItemTag::CauldronCanRemoveDye) && held.get(component::DYED_COLOR).is_some() => (lower, "armor_wash"),
+        _ if water && held.info().kind == ItemKind::BannerItem && menu::without_last_pattern(held).is_some() => (lower, "banner_wash"),
+        i if water && i != item::SHULKER_BOX && held.info().block.is_some_and(|b| default_state(b).kind() == Kind::ShulkerBoxBlock) => (lower, "shulker_wash"),
+        _ => return None,
+    })
+}
 
 /// Lowers what is in a cauldron by one level.
 fn cauldron(e: &mut Entity, w: &mut World, s: State, p: BlockPos, off: bool, held: &Stack) -> Did {
@@ -851,17 +951,27 @@ fn cauldron(e: &mut Entity, w: &mut World, s: State, p: BlockPos, off: bool, hel
     let b = s.block();
     let water = b == block::WATER_CAULDRON;
     let full = b == block::LAVA_CAULDRON || s.get(Prop::Level) == Some(3);
+    let bucket = |i| Stack::new(i, 1);
+    let top = |b| default_state(b).with(Prop::Level, 3);
+    let covered = w.get(p.rel(Dir::Up)).is_water();
+    if rare::on(Rare::Cauldron)
+        && let Some((to, why)) = cauldron_after(s, held, water, full, covered)
+        && !w.rare_ok(Some(&mut *e), Rare::Cauldron, |w, _| Event { list: vec![why.into()], ..rare::becomes(w, p, to) })
+    {
+        crate::menu::resend(e, w);
+        return Did::Fail;
+    }
     let mut swap = |w: &mut World, to: State, give: Stack, snd: u16| {
         fill(e, w, off, give, true);
         w.set_all(p, to);
         w.sound(None, p, snd, 1.0, 1.0);
         let empties = matches!(held.item, item::BUCKET | item::GLASS_BOTTLE);
+        let fills = matches!(held.item, item::WATER_BUCKET | item::LAVA_BUCKET | item::POWDER_SNOW_BUCKET);
+        e.tick_off(if fills { custom_stat::FILL_CAULDRON } else { custom_stat::USE_CAULDRON });
+        e.count(Stat::used(held.item), 1);
         w.notice_alone(if empties { ev::FLUID_PICKUP } else { ev::FLUID_PLACE }, p);
         Did::Done
     };
-    let bucket = |i| Stack::new(i, 1);
-    let top = |b| default_state(b).with(Prop::Level, 3);
-    let covered = w.get(p.rel(Dir::Up)).is_water();
     match held.item {
         item::WATER_BUCKET => swap(w, top(block::WATER_CAULDRON), bucket(item::BUCKET), sound::ITEM_BUCKET_EMPTY),
         item::LAVA_BUCKET | item::POWDER_SNOW_BUCKET if covered => Did::Quiet,
@@ -879,6 +989,8 @@ fn cauldron(e: &mut Entity, w: &mut World, s: State, p: BlockPos, off: bool, hel
         }
         item::GLASS_BOTTLE if water => {
             fill(e, w, off, bucket(item::POTION).with_potion(WATER), true);
+            e.tick_off(custom_stat::USE_CAULDRON);
+            e.count(Stat::used(item::GLASS_BOTTLE), 1);
             super::contact::lower_cauldron(w, s, p);
             w.sound(None, p, sound::ITEM_BOTTLE_FILL, 1.0, 1.0);
             w.notice_alone(ev::FLUID_PICKUP, p);
@@ -890,17 +1002,20 @@ fn cauldron(e: &mut Entity, w: &mut World, s: State, p: BlockPos, off: bool, hel
         }
         _ if water && held.tag(ItemTag::CauldronCanRemoveDye) && held.get(component::DYED_COLOR).is_some() => {
             e.p().inv.hand_mut(off).unset(component::DYED_COLOR);
+            e.tick_off(custom_stat::CLEAN_ARMOR);
             super::contact::lower_cauldron(w, s, p);
             Did::Done
         }
         _ if water && held.info().kind == ItemKind::BannerItem => {
             let Some(clean) = menu::without_last_pattern(held) else { return Did::Empty };
             fill(e, w, off, clean, false);
+            e.tick_off(custom_stat::CLEAN_BANNER);
             super::contact::lower_cauldron(w, s, p);
             Did::Done
         }
         i if water && i != item::SHULKER_BOX && held.info().block.is_some_and(|b| default_state(b).kind() == Kind::ShulkerBoxBlock) => {
             fill(e, w, off, held.turned_into(item::SHULKER_BOX), false);
+            e.tick_off(custom_stat::CLEAN_SHULKER_BOX);
             super::contact::lower_cauldron(w, s, p);
             Did::Done
         }
@@ -918,4 +1033,17 @@ pub fn try_light(w: &mut World, p: BlockPos, face: Dir, look: f32) -> Option<(Bl
     let f = fire::fire_for(w, q);
     let ok = w.get(q).is_air() && w.inside(q.y) && (w.can_survive(f, q) || super::portal::may_light(w, q, Dir::from_yaw(look)));
     ok.then_some((q, f))
+}
+
+/// Where somebody may come back to life from now on, if plugins agree. `why` is a bed, an anchor or a command.
+pub fn may_live(e: &mut Entity, w: &mut World, home: Home, why: &str) -> Option<Home> {
+    if !rare::on(Rare::Home) {
+        return Some(home);
+    }
+    let at = home.at.corner();
+    let to = vs_plugin::kit::Spot { world: home.world.name().into(), yaw: home.yaw as f64, ..rare::vector(at) };
+    let ev = w.rare(Some(e), Rare::Home, Event { screen: why.into(), to: Some(to), number: home.forced as i32 as f64, ..rare::some() })?;
+    let to = ev.to.filter(|t| [t.x, t.y, t.z] != at || t.world != home.world.name());
+    let new = to.and_then(|t| Some(Home { world: Dimension::named(&t.world)?, at: crate::pos::block_at([t.x, t.y, t.z]), yaw: t.yaw as f32, ..home }));
+    Some(Home { forced: ev.number != 0.0, ..new.unwrap_or(home) })
 }

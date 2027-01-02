@@ -36,7 +36,7 @@ public class BlockOracle {
         Set<Long> pending;
         RegistryAccess access;
 
-        Scene() { super(null, null, null, null, null, null, false, 0, null, false); }
+        Scene() { super(null, null, null, null, null, null, null, false); }
 
         static int at(BlockPos p) {
             int x = p.getX() - 6, y = p.getY() - Y, z = p.getZ() - 6;

@@ -6,9 +6,12 @@ use std::sync::LazyLock;
 const SIN_SCALE: f64 = 10430.378350470453;
 
 static SIN: LazyLock<Vec<f32>> = LazyLock::new(|| {
-    (0..65536)
-        .map(|i| java::sin(i as f64 / SIN_SCALE) as f32)
-        .collect()
+    let mut all: Vec<f32> = (0..65536).map(|i| java::sin(i as f64 / SIN_SCALE) as f32).collect();
+    // Quarter turns are exact.
+    for (i, v) in [(0, 0.0), (16384, 1.0), (32768, 0.0), (49152, -1.0)] {
+        all[i] = v;
+    }
+    all
 });
 
 struct AtanTables {
@@ -29,13 +32,14 @@ static ATAN: LazyLock<AtanTables> = LazyLock::new(|| {
     t
 });
 
-/// Table-based sine. Rust's float-to-integer casts saturate exactly like Java's.
+/// Table-based sine of the nearest entry. Rust's float-to-integer casts saturate exactly like Java's.
 pub fn sin(i: f64) -> f32 {
-    SIN[((i * SIN_SCALE) as i64 & 65535) as usize]
+    let v = SIN[((i.abs() * SIN_SCALE + 0.5) as i64 & 65535) as usize];
+    if i >= 0.0 { v } else { -v }
 }
 
 pub fn cos(i: f64) -> f32 {
-    SIN[((i * SIN_SCALE + 16384.0) as i64 & 65535) as usize]
+    SIN[((i.abs() * SIN_SCALE + 16384.0 + 0.5) as i64 & 65535) as usize]
 }
 
 pub fn fast_inv_sqrt(x: f64) -> f64 {

@@ -2,63 +2,34 @@
 
 [← Guide](README.md)
 
-## Which file do I start?
+Start `start.bat`. Mojang confirms who everybody is, and you decide who may join. As long as you don't open the port in your router, only computers in your home can reach the server.
 
-| | `start.bat` | `start-for-friends.bat` |
-|---|---|---|
-| **Who can join** | Only this computer | Everybody who can reach your computer |
-| **Invite** | Not needed | Everybody needs one, you too |
-| **Mod** | Not needed | Everybody needs Voxspire Suite |
-| **Operators** | Everybody who joins | Only those you choose |
+## 1. Say who may join
 
-Both use the same world and settings. Run only one at a time. To change over, type `stop` in the server window and start the other one.
+In the server window, open **Whitelist**, type a Minecraft name and press **Invite**. Begin with **your own name** and tick **as operator**: operators may use all commands. Mojang is asked whether the name exists.
 
-**Why invites?** Voxspire doesn't check Microsoft accounts yet. Without invites, anybody could join under your name.
+Whoever tries to join without being on the list shows up there as well, and you let them in with one click.
 
-## 1. Find your address
+To let in everybody who has a Minecraft account, switch the whitelist off.
 
-- **Friends in your home network:** the local address of your computer. Open the Windows command prompt, type `ipconfig` and look for *IPv4 Address*, often `192.168.…`.
-- **Friends on the internet:** your public address. Search the web for "what is my IP". You also have to open the port, see [below](#friends-on-the-internet).
-
-## 2. Make invites
-
-Start `start-for-friends.bat`. In the server window, type your address once:
-
-```
-invite address 203.0.113.25
-```
-
-Then make an invite for each player, with their exact Minecraft name, **capital letters included**. The server finds a player's things by that name. This one is for Michael:
+You can also type it in the console:
 
 ```
 invite Michael
+invite Michael op
 ```
 
-The server answers with a long line that starts with `voxspire:`. Copy the whole line and send it to Michael **in a private message**. Whoever uses it first gets the account.
+## 2. Tell them your address
 
-To make somebody an operator, who may use all commands, add `op`: `invite Michael op`.
+- **Friends in your home network:** the address at the top right of the server window, often `192.168.…`.
+- **Friends on the internet:** your public address. Search the web for "what is my IP". You also have to open the port, see [below](#friends-on-the-internet).
+- **You, on the same computer:** `localhost`.
 
-An invite works **once** and for **24 hours**.
+They open **Multiplayer**, press **Add Server** and type the address, as with every other server.
 
-## 3. What your friends do
+### Or send a line that does it for them
 
-1. Install [Fabric](https://fabricmc.net/use/) for Minecraft 26.3.
-2. Put [Fabric API](https://modrinth.com/mod/fabric-api) and `voxspire-suite.jar` into the `mods` folder. You find the jar in the folder `client` of the download, and [with the releases](https://github.com/FliP0x/Voxspire/releases).
-3. Start the game, open **Multiplayer** and press **Use an invite**.
-4. Paste the whole line, choose a password with at least 8 characters, and press **Join**.
-
-The password is only for this server. **Don't use your Microsoft password.** The server is now in the list. The game asks for the password once each time it is started.
-
-## Your own invite
-
-You need one as well. If you play on the computer that runs the server:
-
-```
-invite address localhost
-invite YourName op
-```
-
-Then set the address for your friends again. An invite keeps the address that was set when it was made.
+With [Voxspire Suite](suite.md) your friends don't have to type anything. Fill in your address once, under **Players reach this server at**. From then on, every invite comes with a long line that starts with `voxspire:`, and **Copy the line** copies it. Michael opens **Multiplayer**, presses **Use an invite**, pastes the line and presses **Join**. The line holds no secret: only Michael's account can use the invite.
 
 ## Friends on the internet
 
@@ -69,7 +40,7 @@ They reach you only if both of these are done:
 
 Some internet providers share one address between several customers. Port forwarding does not work then, so ask your provider.
 
-Your public address may change from time to time. If it does, set the new one with `invite address` and send everybody a new invite. Nothing in the world is lost. To avoid that, use a name instead of a number as your address from the start: a *dynamic DNS* service gives you one that always leads to you.
+Your public address may change from time to time. If it does, tell your friends the new one. To avoid that, use a name instead of a number as your address from the start: a *dynamic DNS* service gives you one that always leads to you.
 
 ## Managing players
 
@@ -77,25 +48,31 @@ Type these in the server window, or in the game with `/` in front if you are an 
 
 | Command | What it does |
 |---|---|
-| `invite list` | Shows open invites |
-| `invite cancel Michael` | Withdraws an invite that has not been used |
+| `invite list` | Shows who was invited but has not joined yet |
+| `invite cancel Michael` | Withdraws such an invite |
 | `accounts list` | Shows everybody who may join |
+| `accounts remove Michael` | Takes somebody off the list |
 | `accounts op Michael`, `accounts deop Michael` | Makes somebody an operator, or no longer |
-| `accounts remove Michael` | Takes the account away |
+| `accounts move OldName NewName` | Gives a player the things of somebody who played here before Mojang accounts were checked |
+| `whitelist off`, `whitelist on` | Lets anybody with a Mojang account join, or only those on the list again |
 | `kick Michael`, `ban Michael`, `unban Michael` | Throws somebody out, for now or for good |
+
+`whitelist add`, `remove` and `list` work as well, as on other servers.
 
 ## When something doesn't work
 
 | Problem | What to do |
 |---|---|
-| "This invite is for …, but you are playing as …" | The name has to be the one in the game. Make a new invite with the right name |
-| "This invite is incomplete" | Copy the whole line, from `voxspire:` to the end |
-| "This invite has expired, was cancelled, or is for another name" | Make a new invite |
-| Password forgotten, or a new computer | Make a new invite with the same name, capital letters included. Nothing in the world is lost |
-| "This account is locked" | Two copies of the player's key were used. If that wasn't the player, somebody else may have key and password. Make a new invite and choose a new password |
-| "This server has a new address" | Make a new invite. Changing the address in the server list is not enough |
-| Five wrong passwords | Wait 15 minutes |
-| "This is NOT the server you were invited to" | Players: don't try again, and ask whoever runs the server |
-| The game can't connect at all | Check address, firewall and router, and that `start-for-friends.bat` is running |
+| "You are not white-listed on this server yet." | Let them in on the page **Whitelist** of the server window |
+| "Failed to verify username!" or "Invalid session" | The player restarts the game and the launcher |
+| "Authentication servers are down" | Mojang can't be reached. Check the server's internet connection, or try again later |
+| "This invite is for …, but you are playing as …" | Make a new invite with the name the player has in the game |
+| "This invite is incomplete" | Copy the whole line, from `voxspire:` to the end. If that doesn't help, update Voxspire Suite |
+| "If it checks Microsoft accounts now, ask for a new invite" | The server used passwords before. Send the player a new line with `invite` |
+| The game can't connect at all | Check address, firewall and router, and that the server is running |
 
-**Keep a private copy of `accounts.json` and `accounts.key`.** Without them, everybody needs a new invite. Never give them to anybody.
+## Servers from before
+
+Until version 0.1.0-alpha.2, players needed an invite with a password. When you start the new version, everybody who had an account is on the list and keeps their things, land and homes, as long as the name in the game is still the same. If it isn't, use `accounts move`.
+
+To keep the old way, for example without internet, start the server with `start.bat --login invite`. Everybody then needs Voxspire Suite, and an invite works once and for 24 hours.

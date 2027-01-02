@@ -59,8 +59,8 @@ final class MapSettingsScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float part) {
-        super.extractRenderState(g, mx, my, part);
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        super.extractRenderState(g);
         g.centeredText(font, title, width / 2, 12, Canvas.TEXT);
     }
 

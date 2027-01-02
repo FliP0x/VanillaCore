@@ -193,7 +193,8 @@ mod tests {
         let c = Cpu::detect();
         println!("{c:?}");
         assert!(!c.name.is_empty() && !c.cores.is_empty());
-        assert_eq!(c.threads(), std::thread::available_parallelism().unwrap().get());
+        // Fewer when somebody has limited this program to some cores.
+        assert!(c.threads() <= std::thread::available_parallelism().unwrap().get());
         let all = c.limit(0);
         assert_eq!((all.cores, all.threads), (c.cores.len(), c.threads()));
         assert_eq!(c.limit(999), all);

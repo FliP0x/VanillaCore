@@ -20,16 +20,22 @@ fast-heap = ["dep:mimalloc"]
 aes = "0.8"
 bytes = "1"
 cfb8 = "0.8"
+curve25519-dalek = "4"
 ed25519-dalek = "2"
 getrandom = "0.3"
+hkdf = "0.12"
+hmac = "0.12"
 md-5 = "0.10"
 mimalloc = { version = "=0.1.52", features = ["v2"], optional = true }
-rsa = "0.9"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
 tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util", "sync", "time", "macros"] }
+ureq = { version = "3.6.1", default-features = false, features = ["rustls"] }
 vs-data = { path = "../vs-data" }
+vs-math = { path = "../vs-math" }
 vs-net = { path = "../vs-net" }
+vs-plugin = { path = "../vs-plugin" }
 vs-sched = { path = "../vs-sched" }
+vs-window = { path = "../vs-window" }
 vs-world = { path = "../vs-world" }

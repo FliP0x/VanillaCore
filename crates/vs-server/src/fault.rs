@@ -53,6 +53,7 @@ pub fn watch() {
         if r.code != STACK_OVERFLOW {
             vs_world::warning!("it came from\n{}", std::backtrace::Backtrace::force_capture());
             vs_world::log::finish();
+            crate::desk::broke();
         }
         GO_ON
     }

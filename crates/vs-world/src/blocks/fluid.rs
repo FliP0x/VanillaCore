@@ -29,7 +29,7 @@ impl Fluid {
     pub fn of(s: State) -> Option<Fluid> {
         match s.info().fluid {
             0 => None,
-            fluid::LAVA | fluid::FLOWING_LAVA => Some(LAVA),
+            fluid::LAVA => Some(LAVA),
             _ => Some(WATER),
         }
     }
@@ -68,13 +68,8 @@ impl Fluid {
         default_state(if self.lava { block::LAVA } else { block::WATER }).with(Prop::Level, level)
     }
 
-    fn id(self, source: bool) -> u8 {
-        match (self.lava, source) {
-            (true, true) => fluid::LAVA,
-            (true, false) => fluid::FLOWING_LAVA,
-            (false, true) => fluid::WATER,
-            (false, false) => fluid::FLOWING_WATER,
-        }
+    fn id(self) -> u8 {
+        if self.lava { fluid::LAVA } else { fluid::WATER }
     }
 }
 
@@ -262,6 +257,9 @@ impl Spread<'_> {
 }
 
 fn spread_to(w: &mut World, f: Fluid, p: BlockPos, there: State, d: Dir, new: Level) {
+    if !crate::plugins::allow_here(w, vs_plugin::kit::On::Flow, p) {
+        return;
+    }
     if f.lava && d == Dir::Down && there.is_water() {
         if there.is_liquid_block() {
             w.set_all(p, default_state(block::STONE));
@@ -276,9 +274,8 @@ fn spread_to(w: &mut World, f: Fluid, p: BlockPos, there: State, d: Dir, new: Le
     if !there.is_air() {
         if f.lava {
             w.level_event(None, 1501, p, 0);
-        } else {
-            w.drop_block(there, p);
         }
+        crate::rare::broken_by(p.rel(d.opposite()), || w.destroy(p, true));
     }
     w.set_all(p, f.block(new));
 }
@@ -335,7 +332,7 @@ pub fn tick(w: &mut World, s: State, p: BlockPos) {
             state = f.block(new);
             level = new;
             w.set_all(p, state);
-            w.schedule_fluid(p, f.id(new.source), delay);
+            w.schedule_fluid(p, f.id(), delay);
         }
     }
     if level.amount > 0 {
@@ -353,10 +350,14 @@ fn makes_bubbles(below: State) -> bool {
     below.tag(T::EnablesBubbleColumnDragDown) || below.tag(T::EnablesBubbleColumnPushUp)
 }
 
-/// Lava turns to stone next to water. Returns whether the fluid is still there and may flow.
+/// Lava turns to stone next to water, water to brittle ice next to blue ice. Returns whether the fluid is still there and may flow.
 fn still_flows(w: &mut World, s: State, p: BlockPos) -> bool {
     if !s.is_lava() {
-        return true;
+        let freezes = Dir::HORIZONTAL.iter().any(|d| w.get(p.rel(*d)).is(block::BLUE_ICE));
+        if freezes {
+            w.set_all(p, default_state(block::BRITTLE_ICE));
+        }
+        return !freezes;
     }
     let soul = w.get(p.rel(Dir::Down)).is(block::SOUL_SOIL);
     // Everything but below, in the order Mojang looks: up, north, south, west, east.

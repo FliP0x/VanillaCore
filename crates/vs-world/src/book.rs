@@ -3,11 +3,13 @@
 use crate::entity::Entity;
 use crate::item::Stack;
 use crate::menu::{Menu, OWN};
+use vs_plugin::kit::Event;
+use crate::rare::{self, Rare};
 use rustc_hash::FxHashMap;
 use serde_json::Value as Json;
 use std::collections::BTreeSet;
 use std::path::Path;
-use std::sync::OnceLock;
+use std::sync::{OnceLock, RwLock};
 use vs_data::ids::{component, menu as id, play_out};
 use vs_data::{DataError, data};
 use vs_net::nbt::{Compound, Nbt};
@@ -58,19 +60,18 @@ fn library() -> &'static Library {
 
 pub fn load(root: &Path) -> Result<(), DataError> {
     let file = root.join("gamedata/recipe_book.bin");
-    let raw = std::fs::read(&file).map_err(|e| DataError::Io(file.display().to_string(), e))?;
+    let raw = vs_data::files::read(&file).map_err(|e| DataError::Io(file.display().to_string(), e))?;
     let mut l = Library::default();
     l.read(&mut Reader::new(&raw)).map_err(|e| DataError::Io(file.display().to_string(), std::io::Error::other(e.to_string())))?;
     let mut folders = vec![root.join("datagen/generated/data/minecraft/advancement/recipes")];
     while let Some(dir) = folders.pop() {
         let io = |e| DataError::Io(dir.display().to_string(), e);
-        for f in std::fs::read_dir(&dir).map_err(io)? {
-            let path = f.map_err(io)?.path();
-            if path.is_dir() {
+        for (path, folder) in vs_data::files::list(&dir).map_err(io)? {
+            if folder {
                 folders.push(path);
                 continue;
             }
-            let json: Json = serde_json::from_slice(&std::fs::read(&path).map_err(io)?).map_err(|e| DataError::Json(path.display().to_string(), e))?;
+            let json: Json = serde_json::from_slice(&vs_data::files::read(&path).map_err(io)?).map_err(|e| DataError::Json(path.display().to_string(), e))?;
             l.learn(&json);
         }
     }
@@ -79,7 +80,216 @@ pub fn load(root: &Path) -> Result<(), DataError> {
         v.dedup();
     }
     _ = LIBRARY.set(l);
+    for (name, f) in vs_data::files::all(root, "recipe").unwrap_or_default() {
+        if name.contains(':') && let Some(j) = vs_data::files::read(&f).ok().and_then(|d| serde_json::from_slice::<Json>(&d).ok()) {
+            New::read(&name, &j).into_iter().for_each(add);
+        }
+    }
     Ok(())
+}
+
+/// Recipes of data packs and plugins, which come behind those of the game and keep their numbers as long as the server runs.
+#[derive(Default)]
+struct Added {
+    recipes: Vec<&'static Recipe>,
+    shown: Vec<&'static Shown>,
+    names: FxHashMap<String, u16>,
+    groups: Vec<String>,
+}
+
+static ADDED: RwLock<Option<Added>> = RwLock::new(None);
+
+fn added<R>(f: impl FnOnce(&Added) -> R) -> Option<R> {
+    ADDED.read().unwrap_or_else(|e| e.into_inner()).as_ref().map(f)
+}
+
+fn recipe(n: u16) -> Option<&'static Recipe> {
+    let l = library();
+    l.recipes.get(n as usize).or_else(|| added(|a| a.recipes.get(n as usize - l.recipes.len()).copied())?)
+}
+
+fn shown(n: usize) -> Option<&'static Shown> {
+    let l = library();
+    l.shown.get(n).or_else(|| added(|a| a.shown.get(n - l.shown.len()).copied())?)
+}
+
+fn find(name: &str) -> Option<u16> {
+    library().names.get(name).copied().or_else(|| added(|a| a.names.get(name).copied())?)
+}
+
+fn count() -> u16 {
+    (library().recipes.len() + added(|a| a.recipes.len()).unwrap_or(0)) as u16
+}
+
+/// A recipe that the book does not have yet.
+pub struct New<'a> {
+    pub name: &'a str,
+    /// The screen: 0 crafting, 1 furnace, 2 blast furnace, 3 smoker, and above that those without a book.
+    pub place: u8,
+    /// Zero without a shape.
+    pub size: (usize, usize),
+    /// What fits into each cell, and whether any of that kind does.
+    pub cells: Vec<Option<(Vec<Stack>, bool)>>,
+    pub result: Stack,
+    pub group: &'a str,
+    pub category: &'a str,
+    /// For ovens.
+    pub time: i32,
+    pub experience: f32,
+    pub quiet: bool,
+}
+
+impl<'a> New<'a> {
+    fn read(name: &'a str, j: &'a Json) -> Option<Self> {
+        let cell = |j: &Json| {
+            let l: Vec<Stack> = crate::recipe::choice(j).into_iter().map(|i| Stack::new(i, 1)).collect();
+            (!l.is_empty()).then_some((l, false))
+        };
+        let (place, size, cells) = match plain(&j["type"]) {
+            "crafting_shaped" => {
+                let rows: Vec<Vec<char>> = j["pattern"].as_array()?.iter().map(|r| r.as_str().unwrap_or_default().chars().collect()).collect();
+                let width = rows.iter().map(Vec::len).max()?;
+                let at = |r: &Vec<char>, x: usize| r.get(x).filter(|c| **c != ' ').and_then(|c| cell(&j["key"][c.to_string()]));
+                (0, (width, rows.len()), rows.iter().flat_map(|r| (0..width).map(move |x| at(r, x))).collect())
+            }
+            "crafting_shapeless" => (0, (0, 0), j["ingredients"].as_array()?.iter().map(cell).collect()),
+            "smelting" => (1, (0, 0), vec![cell(&j["ingredient"])]),
+            "blasting" => (2, (0, 0), vec![cell(&j["ingredient"])]),
+            "smoking" => (3, (0, 0), vec![cell(&j["ingredient"])]),
+            "campfire_cooking" | "stonecutting" | "smithing_transform" | "smithing_trim" | "crafting_transmute" => (4, (0, 0), Vec::new()),
+            _ => return None,
+        };
+        let usual = if place == 2 { 100 } else { 200 };
+        Some(New {
+            name,
+            place,
+            size,
+            cells,
+            result: crate::recipe::result(&j["result"]),
+            group: j["group"].as_str().unwrap_or_default(),
+            category: j["category"].as_str().unwrap_or_default(),
+            time: j["cookingtime"].as_i64().unwrap_or(usual) as i32,
+            experience: j["experience"].as_f64().unwrap_or(0.0) as f32,
+            quiet: j["show_notification"] == false,
+        })
+    }
+
+    /// `RecipeDisplay` in the words of the network.
+    fn display(&self) -> Vec<u8> {
+        let kind = |w: &mut Writer, n: &str| _ = w.varint(data().entry("slot_display", n).unwrap_or(0) as i32);
+        let stack = |w: &mut Writer, s: &Stack| {
+            kind(w, "item_stack");
+            crate::item::write_template(s, w);
+        };
+        let item = |w: &mut Writer, n: u16| {
+            kind(w, "item");
+            w.varint(n as i32);
+        };
+        let need = |w: &mut Writer, c: &Option<(Vec<Stack>, bool)>| match c {
+            None => kind(w, "empty"),
+            Some((l, exact)) => {
+                kind(w, "composite");
+                w.varint(l.len() as i32);
+                l.iter().for_each(|s| if *exact { stack(w, s) } else { item(w, s.item) });
+            }
+        };
+        let mut w = Writer::new();
+        match self.place {
+            0 => {
+                w.varint((self.size.0 > 0) as i32);
+                if self.size.0 > 0 {
+                    w.varint(self.size.0 as i32).varint(self.size.1 as i32);
+                }
+                w.varint(self.cells.len() as i32);
+                self.cells.iter().for_each(|c| need(&mut w, c));
+                stack(&mut w, &self.result);
+                item(&mut w, vs_data::ids::item::CRAFTING_TABLE);
+            }
+            _ => {
+                w.varint(2);
+                need(&mut w, self.cells.first().unwrap_or(&None));
+                kind(&mut w, "any_fuel");
+                stack(&mut w, &self.result);
+                item(&mut w, [vs_data::ids::item::FURNACE, vs_data::ids::item::BLAST_FURNACE, vs_data::ids::item::SMOKER][(self.place as usize - 1).min(2)]);
+                w.varint(self.time).f32(self.experience);
+            }
+        }
+        w.0
+    }
+
+    fn category(&self) -> i32 {
+        // As Mojang counts them: four for crafting, three for furnaces, two for blast furnaces, one for smokers.
+        match (self.place, self.category) {
+            (0, "building") => 0,
+            (0, "redstone") => 1,
+            (0, "equipment") => 2,
+            (0, _) => 3,
+            (1, "food") => 4,
+            (1, "blocks") => 5,
+            (1, _) => 6,
+            (2, "blocks") => 7,
+            (2, _) => 8,
+            _ => 9,
+        }
+    }
+}
+
+/// Puts a recipe of a data pack or a plugin into the book. One of the same name is replaced.
+pub fn add(new: New) {
+    let (l, mut all) = (library(), ADDED.write().unwrap_or_else(|e| e.into_inner()));
+    let all = all.get_or_insert_default();
+    let n = all.names.get(new.name).copied().unwrap_or((l.recipes.len() + all.recipes.len()) as u16);
+    let old = all.recipes.get(n as usize - l.recipes.len()).copied();
+    let (mut parts, mut cells): (Vec<Vec<u16>>, _) = (Vec::new(), Vec::new());
+    for c in &new.cells {
+        cells.push(c.as_ref().map(|c| {
+            parts.push(c.0.iter().map(|s| s.item).collect());
+            parts.len() as u8 - 1
+        }));
+    }
+    let mut r = Recipe { name: new.name.to_owned(), notify: !new.quiet, place: new.place, width: new.size.0, height: new.size.1, parts, cells, shown: Vec::new() };
+    if new.place < 4 {
+        let (at, display) = (old.and_then(|o| o.shown.first().copied()).unwrap_or((l.shown.len() + all.shown.len()) as u16), new.display());
+        let mut w = Writer::new();
+        w.varint(at as i32).bytes(&display);
+        let group = (!new.group.is_empty()).then(|| {
+            all.groups.iter().position(|g| g == new.group).unwrap_or_else(|| {
+                all.groups.push(new.group.to_owned());
+                all.groups.len() - 1
+            })
+        });
+        // Far behind the groups of the game.
+        w.varint(group.map_or(0, |g| g as i32 + 100_001)).varint(new.category());
+        w.bool(true).varint(r.parts.len() as i32);
+        for p in &r.parts {
+            w.varint(p.len() as i32 + 1);
+            p.iter().for_each(|i| _ = w.varint(*i as i32));
+        }
+        r.shown.push(at);
+        let s: &'static Shown = Box::leak(Box::new(Shown { recipe: n, entry: w.0, display }));
+        match all.shown.get_mut(at as usize - l.shown.len()) {
+            Some(o) => *o = s,
+            None => all.shown.push(s),
+        }
+    }
+    // Where more than the kind of an item counts, nobody lays it out with a click.
+    if new.cells.iter().flatten().any(|c| c.1) {
+        r.parts.clear();
+        r.cells.clear();
+    }
+    let r: &'static Recipe = Box::leak(Box::new(r));
+    match all.recipes.get_mut(n as usize - l.recipes.len()) {
+        Some(o) => *o = r,
+        None => all.recipes.push(r),
+    }
+    all.names.insert(new.name.to_owned(), n);
+}
+
+/// Takes one of those away again.
+pub fn forget(name: &str) {
+    if let Some(all) = ADDED.write().unwrap_or_else(|e| e.into_inner()).as_mut() {
+        all.names.remove(name);
+    }
 }
 
 fn plain(s: &Json) -> &str {
@@ -150,12 +360,14 @@ pub struct Book {
     looks: [(bool, bool); 4],
     /// Items in the inventory a tick ago.
     items: Vec<u16>,
+    /// The same with all that is special about them, if an advancement looks at that.
+    seen: Vec<Stack>,
     swam: bool,
 }
 
 impl Default for Book {
     fn default() -> Self {
-        Self { known: BTreeSet::new(), fresh: BTreeSet::new(), looks: [(false, false); 4], items: vec![0; 41], swam: false }
+        Self { known: BTreeSet::new(), fresh: BTreeSet::new(), looks: [(false, false); 4], items: vec![0; 41], seen: Vec::new(), swam: false }
     }
 }
 
@@ -173,7 +385,7 @@ impl Book {
             c.set(a, *open);
             c.set(b, *filter);
         }
-        let names = |s: &BTreeSet<u16>| s.iter().map(|r| Nbt::from(format!("minecraft:{}", library().recipes[*r as usize].name).as_str())).collect::<Vec<_>>();
+        let names = |s: &BTreeSet<u16>| s.iter().filter_map(|r| Some(Nbt::from(crate::packs::full(&recipe(*r)?.name).as_str()))).collect::<Vec<_>>();
         c.with("recipes", names(&self.known)).with("toBeDisplayed", names(&self.fresh))
     }
 
@@ -185,7 +397,7 @@ impl Book {
             let mut out = BTreeSet::new();
             for n in c.list(k) {
                 let name = n.as_str().unwrap_or_default().trim_start_matches("minecraft:");
-                out.extend(library().names.get(name).copied());
+                out.extend(find(name));
             }
             out
         };
@@ -200,10 +412,14 @@ impl Book {
         (a, self.add_packet(&self.known, true)).into()
     }
 
+    /// The names of all known ones.
+    pub fn names(&self) -> impl Iterator<Item = &'static str> {
+        self.known.iter().filter_map(|r| Some(recipe(*r)?.name.as_str()))
+    }
+
     /// Teaches a recipe or all (`*`), or takes them away. How many changed, and what to tell the client.
     pub fn change(&mut self, name: &str, give: bool) -> Option<(usize, Option<Writer>)> {
-        let l = library();
-        let all: BTreeSet<u16> = if name == "*" { (0..l.recipes.len() as u16).collect() } else { [*l.names.get(name)?].into() };
+        let all: BTreeSet<u16> = if name == "*" { (0..count()).collect() } else { [find(name)?].into() };
         let n = self.known.len();
         if give {
             let w = self.teach(all);
@@ -211,7 +427,7 @@ impl Book {
         }
         let gone: Vec<u16> = all.into_iter().filter(|r| self.known.remove(r)).collect();
         gone.iter().for_each(|r| _ = self.fresh.remove(r));
-        let shown: Vec<u16> = gone.iter().flat_map(|r| l.recipes[*r as usize].shown.iter().copied()).collect();
+        let shown: Vec<u16> = gone.iter().filter_map(|r| recipe(*r)).flat_map(|r| r.shown.iter().copied()).collect();
         let mut w = Writer::packet(play_out::RECIPE_BOOK_REMOVE);
         w.varint(shown.len() as i32);
         shown.iter().for_each(|s| _ = w.varint(*s as i32));
@@ -219,13 +435,11 @@ impl Book {
     }
 
     fn add_packet(&self, which: &BTreeSet<u16>, all: bool) -> Writer {
-        let l = library();
-        let shown: Vec<(u16, u16)> = which.iter().flat_map(|r| l.recipes[*r as usize].shown.iter().map(|s| (*r, *s))).collect();
+        let all_shown: Vec<(u16, &Recipe, &Shown)> = which.iter().filter_map(|r| Some((*r, recipe(*r)?))).flat_map(|(n, r)| r.shown.iter().filter_map(move |s| Some((n, r, shown(*s as usize)?)))).collect();
         let mut w = Writer::packet(play_out::RECIPE_BOOK_ADD);
-        w.varint(shown.len() as i32);
-        for (r, s) in shown {
-            let notify = !all && l.recipes[r as usize].notify;
-            w.bytes(&l.shown[s as usize].entry).u8(notify as u8 | (self.fresh.contains(&r) as u8) << 1);
+        w.varint(all_shown.len() as i32);
+        for (n, r, s) in all_shown {
+            w.bytes(&s.entry).u8((!all && r.notify) as u8 | (self.fresh.contains(&n) as u8) << 1);
         }
         w.bool(all);
         w
@@ -249,10 +463,28 @@ impl Book {
         Ok(())
     }
 
-    pub fn looked_at(&mut self, shown: i32) {
-        if let Some(s) = library().shown.get(shown as usize) {
+    pub fn looked_at(&mut self, n: i32) {
+        if let Some(s) = shown(n as usize) {
             self.fresh.remove(&s.recipe);
         }
+    }
+}
+
+/// Teaches a player recipes that plugins do not mind.
+fn learned(e: &mut Entity, w: &mut crate::world::World, mut list: Vec<u16>) {
+    if rare::on(Rare::Recipe) {
+        list.sort_unstable();
+        list.dedup();
+        list.retain(|r| {
+            !e.p().book.known.contains(r) && {
+                let ev = Event { screen: recipe(*r).map(|r| r.name.clone()).unwrap_or_default(), ..rare::about(e) };
+                w.rare(Some(e), Rare::Recipe, ev).is_some()
+            }
+        });
+    }
+    let p = e.p();
+    if let Some(w) = p.book.teach(list) {
+        p.send(&w);
     }
 }
 
@@ -278,57 +510,59 @@ pub fn tick(e: &mut Entity, w: &mut crate::world::World) {
             new.extend(l.by_item.get(&now).into_iter().flatten());
         }
     }
+    if crate::advance::by_looks() {
+        p.book.seen.resize(41, Stack::EMPTY);
+        for (old, s) in p.book.seen.iter_mut().zip(&p.inv.slots) {
+            if old != s {
+                *old = s.clone();
+                changed.push(s.item);
+            }
+        }
+    }
     if !changed.is_empty() {
         let full = p.book.items.iter().filter(|i| **i != 0).count();
         new.extend(l.by_fullness.iter().filter(|f| full >= f.0).map(|f| f.1));
     }
-    if !new.is_empty()
-        && let Some(w) = p.book.teach(new)
-    {
-        p.send(&w);
+    if !new.is_empty() {
+        learned(e, w, new);
     }
     changed.retain(|i| *i != 0);
     if !changed.is_empty() && w.env.achievements {
-        let all = p.book.items.iter().copied().filter(|i| *i != 0).collect();
+        let all = e.p().book.items.iter().copied().filter(|i| *i != 0).collect();
         crate::advance::did(e, w, &crate::advance::Feat::Has { new: changed, all });
     }
 }
 
 /// Learns a recipe by using it.
-pub fn made(e: &mut Entity, grid: &[Stack], width: usize) {
+pub fn made(e: &mut Entity, w: &mut crate::world::World, grid: &[Stack], width: usize) {
     let p = e.p();
-    let l = library();
-    let fits = |r: &u16| l.recipes[*r as usize].place == 0 && !p.book.known.contains(r) && l.recipes[*r as usize].matches(grid, width);
-    if let Some(r) = (0..l.recipes.len() as u16).find(fits)
-        && let Some(w) = p.book.teach([r])
-    {
-        p.send(&w);
+    let fits = |r: &u16| !p.book.known.contains(r) && recipe(*r).is_some_and(|r| r.place == 0 && r.matches(grid, width));
+    if let Some(r) = (0..count()).find(fits) {
+        learned(e, w, vec![r]);
     }
 }
 
 /// The same for a recipe by its name.
-pub fn teach_making(e: &mut Entity, name: &str) {
-    let l = library();
+pub fn teach_making(e: &mut Entity, w: &mut crate::world::World, name: &str) {
     let p = e.p();
-    if let Some(r) = l.names.get(name).copied()
+    if let Some(r) = find(name)
         && !p.book.known.contains(&r)
-        && let Some(w) = p.book.teach([r])
     {
-        p.send(&w);
+        learned(e, w, vec![r]);
     }
 }
 
 pub fn names() -> impl Iterator<Item = &'static str> {
-    library().names.keys().map(|n| &**n)
+    library().names.keys().map(|n| &**n).chain(added(|a| a.recipes.iter().filter(|r| a.names.contains_key(&r.name)).map(|r| &*r.name).collect::<Vec<_>>()).unwrap_or_default())
 }
 
 pub fn knows_making(b: &Book, name: &str) -> bool {
-    library().names.get(name).is_some_and(|r| b.known.contains(r))
+    find(name).is_some_and(|r| b.known.contains(&r))
 }
 
 /// Whether the player knows a recipe for what lies in the grid.
 pub fn knows(b: &Book, grid: &[Stack], width: usize) -> bool {
-    b.known.iter().map(|r| &library().recipes[*r as usize]).any(|r| r.place == 0 && r.matches(grid, width))
+    b.known.iter().filter_map(|r| recipe(*r)).any(|r| r.place == 0 && r.matches(grid, width))
 }
 
 /// `Inventory.isUsableForCrafting`.
@@ -337,17 +571,22 @@ pub fn usable(s: &Stack) -> bool {
 }
 
 /// The preview of a recipe the player lacks something for.
-pub fn ghost(menu: u8, shown: i32) -> Option<Writer> {
+pub fn ghost(menu: u8, n: i32) -> Option<Writer> {
     let mut w = Writer::packet(play_out::PLACE_GHOST_RECIPE);
-    w.varint(menu as i32).bytes(&library().shown.get(shown as usize)?.display);
+    w.varint(menu as i32).bytes(&shown(n as usize)?.display);
     Some(w)
 }
 
 /// The recipe behind a display, if the player knows it and the screen is right for it.
-pub fn wanted(b: &Book, m: &Menu, shown: i32) -> Option<&'static Recipe> {
-    let l = library();
-    let n = l.shown.get(usize::try_from(shown).ok()?)?.recipe;
-    let r = &l.recipes[n as usize];
+/// What a recipe on the screen is called, if somebody knows it.
+pub fn name_shown(b: &Book, n: i32) -> Option<String> {
+    let n = shown(usize::try_from(n).ok()?)?.recipe;
+    recipe(n).filter(|_| b.known.contains(&n)).map(|r| r.name.clone())
+}
+
+pub fn wanted(b: &Book, m: &Menu, n: i32) -> Option<&'static Recipe> {
+    let n = shown(usize::try_from(n).ok()?)?.recipe;
+    let r = recipe(n)?;
     let place = match m.kind {
         OWN | id::CRAFTING => 0,
         id::FURNACE => 1,

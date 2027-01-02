@@ -70,8 +70,9 @@ fn floor(w: &World, p: BlockPos, climbed: bool) -> Option<f64> {
 
 fn room(w: &World, rider: &Entity, at: V3, wide: f32, high: f32) -> bool {
     let r = (wide / 2.0) as f64;
-    let mut free = true;
-    w.each_wall(&[at[0] - r, at[1], at[2] - r, at[0] + r, at[1] + high as f64, at[2] + r], Mover3::of(rider), |_, _| {
+    let space = [at[0] - r, at[1], at[2] - r, at[0] + r, at[1] + high as f64, at[2] + r];
+    let mut free = w.env.border().has_box(&space);
+    w.each_wall(&space, Mover3::of(rider).boundless(), |_, _| {
         free = false;
         false
     });
@@ -216,21 +217,44 @@ fn strider(w: &World, rider: &Entity, v: &Entity) -> Option<Found> {
 /// The vehicle is gone, or stands in a portal: the free place nearest to where the rider sat, as `findFreePosition` has it.
 fn unstuck(w: &World, rider: &Entity, floor: f64) -> V3 {
     let at = [rider.pos[0], rider.pos[1].max(floor), rider.pos[2]];
-    let size = [rider.width as f64, rider.height as f64, rider.width as f64];
     if rider.width > 4.0 || rider.height > 4.0 {
         return at;
     }
+    let size = [rider.width as f64, rider.height as f64, rider.width as f64];
+    free_place(w, rider, size, size, [at[0], at[1] + size[1] / 2.0, at[2]]).map_or(at, |c| [c[0], c[1] - size[1] / 2.0, c[2]])
+}
+
+/// `findFreePosition`: where the middle of something of this size can be, at most half of `spread` away from `want`.
+fn free_place(w: &World, e: &Entity, size: V3, spread: V3, want: V3) -> Option<V3> {
+    let all: Aabb = std::array::from_fn(|i| if i < 3 { want[i] - spread[i] / 2.0 } else { want[i - 3] + spread[i - 3] / 2.0 });
     let half = size.map(|s| s / 2.0);
-    let want = [at[0], at[1] + half[1], at[2]];
-    let all: Aabb = std::array::from_fn(|i| if i < 3 { want[i] - half[i] } else { want[i - 3] + half[i - 3] });
     let mut walls: Vec<Aabb> = Vec::new();
-    let area = inflate(all, size);
-    w.each_wall(&area, Mover3::of(rider), |parts, _| {
+    w.each_wall(&inflate(all, size), Mover3::of(e).boundless(), |parts, _| {
         walls.extend(parts.iter().map(|b| inflate(*b, half)));
         true
     });
     walls.retain(|b| (0..3).all(|i| b[i] < all[i + 3] && b[i + 3] > all[i]));
-    nearest_free(&all, &walls, want).map_or(at, |c| [c[0], c[1] - half[1], c[2]])
+    nearest_free(&all, &walls, want)
+}
+
+/// `fudgePositionAfterSizeChange`: whoever became bigger than `old`, wide and high, steps out of the walls.
+pub fn step_out(w: &World, e: &mut Entity, old: [f32; 2]) {
+    let new = [e.width, e.height];
+    if new.iter().any(|s| *s > 4.0) || new[0] <= old[0] && new[1] <= old[1] {
+        return;
+    }
+    let more = |i: usize| (new[i] - old[i]).max(0.0) as f64 + 1e-6;
+    let high = old[1] as f64 / 2.0;
+    let want = [e.pos[0], e.pos[1] + high, e.pos[2]];
+    let [wide, tall] = new.map(|s| s as f64);
+    if let Some(c) = free_place(w, e, [wide, tall, wide], [more(0), more(1), more(0)], want) {
+        e.pos = [c[0], c[1] - tall / 2.0, c[2]];
+    } else if new[0] > old[0]
+        && new[1] > old[1]
+        && let Some(c) = free_place(w, e, [wide, old[1] as f64, wide], [more(0), 1e-6, more(0)], want)
+    {
+        e.pos = [c[0], c[1] - high + 1e-6, c[2]];
+    }
 }
 
 /// The point in `all`, but in none of the `walls`, that is nearest to `want`.

@@ -28,7 +28,7 @@ fn compare(file: &str) {
 }
 
 fn compare_in(file: &str, world: Dimension) {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../reference/26.3");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../reference/26.4.1");
     let Ok(text) = std::fs::read_to_string(root.join("oracle").join(file)) else {
         eprintln!("no recording; skipped");
         return;
@@ -48,7 +48,7 @@ fn compare_in(file: &str, world: Dimension) {
         }
     }
     let start = Instant::now();
-    let maker = Maker::new(&root, seed, world, true).unwrap();
+    let maker = Maker::new(&root, seed, world, true, "").unwrap();
     let all = maker.structures.as_ref().unwrap();
     println!("setup {:?}, missing {:?}", start.elapsed(), all.missing());
     let only = std::env::var("ONLY").ok();

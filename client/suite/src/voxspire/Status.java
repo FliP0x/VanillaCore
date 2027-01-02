@@ -5,7 +5,7 @@ import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
@@ -41,7 +41,7 @@ final class Status {
             int colour = helps ? GOOD : BAD;
             g.fill(x, y, x + 22, y + 22, Canvas.INK);
             g.outline(x, y, 22, 22, ends && System.currentTimeMillis() / 250 % 2 == 0 ? 0x40FFFFFF : colour);
-            g.blitSprite(RenderPipelines.GUI_TEXTURED, Hud.getMobEffectSprite(e.getEffect()), x + 2, y + 2, 18, 18);
+            g.blitSprite(GuiPipeline.TEXTURED, Hud.getMobEffectSprite(e.getEffect()), x + 2, y + 2, 18, 18);
             if (e.getAmplifier() > 0) {
                 String l = "" + (e.getAmplifier() + 1);
                 g.text(m.font, l, x + 21 - m.font.width(l), y + 1, 0xFFFFFFFF);

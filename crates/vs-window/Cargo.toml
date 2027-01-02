@@ -1,0 +1,13 @@
+[package]
+name = "vs-window"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+# Everything is drawn by the processor, and only when something has changed. That takes a few megabytes; a graphics
+# library would take more memory than a small server.
+[dependencies]
+ab_glyph = "0.2"
+arboard = { version = "3", default-features = false }
+softbuffer = "0.4"
+winit = "0.30"

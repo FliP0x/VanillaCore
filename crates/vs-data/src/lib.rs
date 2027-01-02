@@ -1,8 +1,10 @@
 //! Block states, registries and packet ids, read from the reports that Mojang's server generates.
 //! Nothing from Mojang is shipped with Voxspire.
 
+pub mod files;
 pub mod game;
 pub mod ids;
+pub mod moved;
 
 pub use game::{
     AIR, ATTRIBUTES, BlockInfo, DamageInfo, EntityInfo, GameData, GoalInfo, Instrument, ItemInfo, MobInfo, Modifier, Push, State, Support, data, default_state, sound_id,
@@ -10,7 +12,7 @@ pub use game::{
 };
 
 use serde::Deserialize;
-use std::{collections::HashMap, fs, io, path::Path};
+use std::{collections::HashMap, io, path::Path};
 
 #[derive(Debug)]
 pub enum DataError {
@@ -34,7 +36,7 @@ impl std::error::Error for DataError {}
 fn read<T: serde::de::DeserializeOwned>(dir: &Path, name: &str) -> Result<T, DataError> {
     let path = dir.join(name);
     let shown = path.display().to_string();
-    let bytes = fs::read(&path).map_err(|e| DataError::Io(shown.clone(), e))?;
+    let bytes = files::read(&path).map_err(|e| DataError::Io(shown.clone(), e))?;
     serde_json::from_slice(&bytes).map_err(|e| DataError::Json(shown, e))
 }
 
@@ -43,51 +45,137 @@ pub fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, DataE
     read(path.parent().unwrap_or(Path::new(".")), &path.file_name().unwrap_or_default().to_string_lossy())
 }
 
-/// The worlds of one server.
+/// The worlds of one server: the three of Minecraft, and more that plugins may add. Each is of the kind of one of the
+/// three.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum Dimension {
-    #[default]
-    Overworld,
-    Nether,
-    End,
+pub struct Dimension {
+    id: u8,
+    kind: u8,
 }
 
+/// Names and kinds of the worlds beyond the first three. They only ever become more.
+static MORE: std::sync::RwLock<Vec<(&'static str, u8)>> = std::sync::RwLock::new(Vec::new());
+
+fn more() -> std::sync::RwLockReadGuard<'static, Vec<(&'static str, u8)>> {
+    MORE.read().unwrap_or_else(|e| e.into_inner())
+}
+
+#[allow(non_upper_case_globals)]
 impl Dimension {
+    pub const Overworld: Dimension = Dimension { id: 0, kind: 0 };
+    pub const Nether: Dimension = Dimension { id: 1, kind: 1 };
+    pub const End: Dimension = Dimension { id: 2, kind: 2 };
+    /// Those of Minecraft.
     pub const ALL: [Dimension; 3] = [Dimension::Overworld, Dimension::Nether, Dimension::End];
+
+    /// Every world there is, also those that are closed.
+    pub fn all() -> impl Iterator<Item = Dimension> + Clone {
+        let kinds: Vec<u8> = more().iter().map(|m| m.1).collect();
+        Self::ALL.into_iter().chain(kinds.into_iter().enumerate().map(|(i, kind)| Dimension { id: i as u8 + 3, kind }))
+    }
+
+    /// Its number, by which lists of worlds are ordered.
+    #[inline]
+    pub const fn i(self) -> usize {
+        self.id as usize
+    }
+
+    pub fn numbered(i: usize) -> Option<Self> {
+        Self::ALL.get(i).copied().or_else(|| Some(Dimension { id: i as u8, kind: more().get(i.checked_sub(3)?)?.1 }))
+    }
+
+    /// Which of Minecraft's three it is like.
+    #[inline]
+    pub const fn kind(self) -> Dimension {
+        Dimension { id: self.kind, kind: self.kind }
+    }
+
+    /// Whether Minecraft does not have it.
+    #[inline]
+    pub const fn is_extra(self) -> bool {
+        self.id > 2
+    }
+
+    /// Makes another world known, or finds it. Nothing if the name cannot be used or there are too many.
+    pub fn add(name: &str, kind: Dimension) -> Option<Self> {
+        let name = name.trim_start_matches("minecraft:");
+        let fits = |s: &str| !s.is_empty() && s.split('/').all(|p| !p.is_empty() && !p.chars().all(|c| c == '.')) && s.bytes().all(|b| matches!(b, b'a'..=b'z' | b'0'..=b'9' | b'_' | b'-' | b'.' | b'/'));
+        let (space, path) = name.split_once(':').unwrap_or(("minecraft", name));
+        if !fits(space) || space.contains('/') || !fits(path) || name.len() > 100 {
+            return None;
+        }
+        if let Some(d) = Self::named(name) {
+            return Some(d);
+        }
+        let mut m = MORE.write().unwrap_or_else(|e| e.into_inner());
+        if m.len() >= 250 {
+            return None;
+        }
+        m.push((Box::leak(name.to_owned().into_boxed_str()), kind.kind));
+        Some(Dimension { id: m.len() as u8 + 2, kind: kind.kind })
+    }
+
+    /// Gives the name away, for a new world that has nothing to do with this one. What still points here points to nothing.
+    pub fn bury(self) {
+        if self.is_extra()
+            && let Some(m) = MORE.write().unwrap_or_else(|e| e.into_inner()).get_mut(self.i() - 3)
+        {
+            m.0 = Box::leak(format!("gone_{}", self.id).into_boxed_str());
+        }
+    }
 
     /// Its name, without `minecraft:`.
     pub fn name(self) -> &'static str {
-        ["overworld", "the_nether", "the_end"][self as usize]
+        match self.id {
+            0 => "overworld",
+            1 => "the_nether",
+            2 => "the_end",
+            i => more().get(i as usize - 3).map_or("overworld", |m| m.0),
+        }
+    }
+
+    /// Its name with the `minecraft:` or whatever else is in front.
+    pub fn full(self) -> String {
+        let n = self.name();
+        if n.contains(':') { n.to_owned() } else { format!("minecraft:{n}") }
+    }
+
+    /// Where its files are, below `dimensions`.
+    pub fn path(self) -> String {
+        self.full().replacen(':', "/", 1)
     }
 
     pub fn named(name: &str) -> Option<Self> {
         let name = name.trim_start_matches("minecraft:");
-        Self::ALL.into_iter().find(|d| d.name() == name)
+        Self::ALL.into_iter().find(|d| d.name() == name).or_else(|| {
+            let m = more();
+            m.iter().position(|m| m.0 == name).map(|i| Dimension { id: i as u8 + 3, kind: m[i].1 })
+        })
     }
 
     /// The lowest height for blocks.
     pub fn min_y(self) -> i32 {
-        if self == Dimension::Overworld { -64 } else { 0 }
+        if self.kind == 0 { -64 } else { 0 }
     }
 
     /// Whether there is any light from above.
     pub fn has_sky(self) -> bool {
-        self != Dimension::Nether
+        self.kind != 1
     }
 
     /// Where the sea, or the lava of the Nether, begins.
     pub fn sea_level(self) -> i32 {
-        [63, 32, 0][self as usize]
+        [63, 32, 0][self.kind as usize]
     }
 
     /// How high the land is that comes from noise, from `min_y`.
     pub fn land_height(self) -> i32 {
-        if self == Dimension::Overworld { 384 } else { 128 }
+        if self.kind == 0 { 384 } else { 128 }
     }
 
     /// The first height above all blocks.
     pub fn max_y(self) -> i32 {
-        if self == Dimension::Overworld { 320 } else { 256 }
+        if self.kind == 0 { 320 } else { 256 }
     }
 }
 

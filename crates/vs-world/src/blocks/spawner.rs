@@ -1,5 +1,7 @@
 //! Monster spawners.
 
+use crate::rare::{self, Rare};
+use vs_plugin::kit::Event;
 use crate::block_entity::Data;
 use crate::entity::mob::{self, Why};
 use crate::entity::physics::Mover3;
@@ -110,12 +112,21 @@ pub fn tick(w: &mut World, p: BlockPos) {
         if w.entities.find(&area, |e| e.kind == kind).len() as i32 >= s.most {
             return wait(w, p);
         }
+        if rare::on(Rare::WillSpawn) {
+            let ev = Event { screen: info.name.clone(), to: Some(rare::spot(w, [x, y, z])), ..rare::at(w, p) };
+            if w.rare(None, Rare::WillSpawn, ev).is_none() {
+                continue;
+            }
+        }
         let yaw = w.rng.next_float() * 360.0;
         let mut e = mob::make(w, kind, [x, y, z], yaw);
         if !crate::spawn::clear(w, &e) {
             continue;
         }
         mob::settle(&mut e, w, Why::Spawner);
+        if !w.rare_ok(Some(&mut e), Rare::Spawner, |w, e| Event { block: rare::at(w, p).block, ..e.map_or_else(rare::some, rare::about) }) {
+            continue;
+        }
         mob::enter(e, w);
         w.level_event(None, 2004, p, 0);
         made = true;

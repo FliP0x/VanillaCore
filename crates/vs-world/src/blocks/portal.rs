@@ -1,5 +1,6 @@
 //! The frame of a Nether portal.
 
+use vs_plugin::kit::On;
 use crate::pos::{BlockPos, Dir, PosExt};
 use crate::world::World;
 use crate::update::flag;
@@ -81,7 +82,7 @@ pub fn find(w: &World, mut p: BlockPos, axis: u8) -> Option<Frame> {
 
 /// Whether the overworld or the Nether, the only ones with such portals.
 fn has_portals(w: &World) -> bool {
-    w.env.dimension != vs_data::Dimension::End
+    w.env.dimension.kind() != vs_data::Dimension::End
 }
 
 /// `PortalShape.findEmptyPortalShape`: a frame around `p` without any portal in it.
@@ -96,6 +97,9 @@ pub fn light(w: &mut World, p: BlockPos) -> bool {
         return false;
     }
     let Some((f, axis)) = find_empty(w, p, val::X) else { return false };
+    if !crate::plugins::allow_here(w, On::Portal, p) {
+        return false;
+    }
     let s = default_state(block::NETHER_PORTAL).with(Prop::Axis, axis);
     for x in 0..f.width {
         for y in 0..f.height {

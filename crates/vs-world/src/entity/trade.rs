@@ -1,5 +1,7 @@
 //! Villagers and wandering traders: professions, offers, prices.
 
+use crate::rare::{self, Rare};
+use vs_plugin::kit::Event;
 use super::mob::{self, bit};
 use super::{Body, Entity};
 use crate::enchant;
@@ -14,7 +16,7 @@ use vs_data::ids::{component, effect, entity, item, play_out, sound};
 use vs_data::{DataError, data};
 use vs_math::random::RandomSource;
 use vs_net::Writer;
-use vs_net::nbt::Compound;
+use vs_net::nbt::{Compound, Nbt};
 
 #[derive(Clone, Debug, Default)]
 pub struct Offer {
@@ -169,7 +171,7 @@ pub fn load(root: &Path) -> Result<(), DataError> {
     }
     let set = |name: &str| -> Result<Option<Set>, DataError> {
         let p = base.join(format!("trade_set/{name}.json"));
-        if !p.exists() {
+        if !vs_data::files::exists(&p) {
             return Ok(None);
         }
         let j: Json = vs_data::read_json(&p)?;
@@ -199,6 +201,52 @@ impl Trader {
         Self { biome, job, level: 1, xp: 0, offers: Vec::new(), ready: false, customer: None, restocked: 0, restocks: 0, checked: 0, fame: Vec::new() }
     }
 
+    /// The same person with a new profession keeps their offers if it is the same one.
+    pub fn like(mut self, old: Option<&Trader>) -> Self {
+        if let Some(o) = old.filter(|o| o.job == self.job) {
+            let (level, biome) = (self.level, self.biome);
+            self = o.clone();
+            (self.level, self.biome) = (level, biome);
+        } else if let Some(o) = old {
+            (self.xp, self.fame) = (o.xp, o.fame.clone());
+        }
+        self
+    }
+
+    /// In the words of Mojang's files.
+    pub fn describe(&self, c: &mut Compound) {
+        let name = |of: &str, i: u8| data().entries(of).get(i as usize).map_or("none".into(), |n| format!("minecraft:{}", n.trim_start_matches("minecraft:")));
+        c.set("VillagerData", Compound::new().with("type", name("villager_type", self.biome)).with("profession", name("villager_profession", self.job)).with("level", self.level));
+        c.set("Xp", self.xp);
+        c.set("RestocksToday", self.restocks);
+        let one = |o: &Offer| {
+            let mut c = Compound::new().with("buy", crate::told::nbt(&o.want)).with("sell", crate::told::nbt(&o.gives)).with("uses", o.uses).with("maxUses", o.max).with("xp", o.xp);
+            if !o.also.is_empty() {
+                c.set("buyB", crate::told::nbt(&o.also));
+            }
+            Nbt::from(c.with("priceMultiplier", o.discount).with("demand", o.demand).with("specialPrice", o.special).with("rewardExp", true))
+        };
+        c.set("Offers", Compound::new().with("Recipes", self.offers.iter().map(one).collect::<Vec<_>>()));
+    }
+
+    pub fn told(&mut self, c: &Compound) {
+        if let Some(n) = c.int("Xp") {
+            self.xp = n as i32;
+        }
+        if let Some(n) = c.int("RestocksToday") {
+            self.restocks = n as _;
+        }
+        let Some(l) = c.compound("Offers") else { return };
+        let one = |c: &Compound| {
+            let s = |k: &str| c.compound(k).map(Stack::read_nbt).unwrap_or(Stack::EMPTY);
+            let n = |k: &str, or: i32| c.int(k).map_or(or, |v| v as i32);
+            let o = Offer { want: s("buy"), also: s("buyB"), gives: s("sell"), uses: n("uses", 0), max: n("maxUses", 4), xp: n("xp", 1), discount: c.float("priceMultiplier").unwrap_or(0.0) as f32, demand: n("demand", 0), special: n("specialPrice", 0) };
+            (!o.want.is_empty() && !o.gives.is_empty()).then_some(o)
+        };
+        self.offers = l.list("Recipes").iter().filter_map(Nbt::as_compound).filter_map(one).collect();
+        self.ready = true;
+    }
+
     /// Whether the profession is settled because of past trades.
     pub fn is_bound(&self) -> bool {
         self.xp > 0 || self.level > 1
@@ -226,7 +274,7 @@ impl Trader {
         }
     }
 
-    fn prepare(&mut self, w: &mut World, wandering: bool, at: BlockPos) {
+    pub(crate) fn prepare(&mut self, w: &mut World, wandering: bool, at: BlockPos) {
         if std::mem::replace(&mut self.ready, true) {
             return;
         }
@@ -252,6 +300,32 @@ impl Trader {
 
     pub fn opinion(&self, who: u128) -> i32 {
         self.fame.iter().find(|f| f.0 == who).map_or(0, |f| f.1.iter().zip(RUMOURS).map(|(v, r)| v * r[0]).sum())
+    }
+
+    /// Puts another opinion of somebody in place of the old one.
+    pub fn told_of(&mut self, who: u128, n: [i32; 5]) {
+        self.fame.retain(|f| f.0 != who);
+        if n.iter().any(|v| *v > 0) {
+            self.fame.push((who, n));
+        }
+    }
+
+    pub fn forget_all(&mut self) {
+        self.fame.clear();
+    }
+
+    /// `updateDemand` and `restock`, whatever the time.
+    pub fn refill(&mut self, now: i64, full: bool) {
+        for o in &mut self.offers {
+            o.demand += o.uses - (o.max - o.uses);
+            if full {
+                o.uses = 0;
+            }
+        }
+        if full {
+            self.restocked = now;
+            self.restocks += 1;
+        }
     }
 
     /// What there is to tell.
@@ -347,7 +421,7 @@ pub fn climate_of(biome: u8) -> u8 {
         "badlands" | "desert" | "eroded_badlands" | "wooded_badlands" => "desert",
         "bamboo_jungle" | "jungle" | "sparse_jungle" => "jungle",
         "savanna_plateau" | "savanna" | "windswept_savanna" => "savanna",
-        "deep_frozen_ocean" | "frozen_ocean" | "frozen_river" | "ice_spikes" | "snowy_beach" | "snowy_taiga" | "snowy_plains" | "grove"
+        "deep_frozen_ocean" | "frozen_ocean" | "frozen_river" | "ice_caves" | "ice_spikes" | "snowy_beach" | "snowy_taiga" | "snowy_plains" | "grove"
         | "snowy_slopes" | "frozen_peaks" | "jagged_peaks" => "snow",
         "swamp" | "mangrove_swamp" => "swamp",
         "old_growth_spruce_taiga" | "old_growth_pine_taiga" | "windswept_gravelly_hills" | "windswept_hills" | "taiga" | "windswept_forest" => "taiga",
@@ -404,7 +478,7 @@ fn offer(w: &mut World, d: &Deal, at: BlockPos) -> Option<Offer> {
                 }
                 want.count = (want.count + cost).min(64);
             }
-            "exploration_map" => crate::maps::Quest::read(c).apply(w, &mut gives, at),
+            "exploration_map" => crate::maps::Quest::read(c).ask(w, &mut gives, at),
             "filtered" if c["item_filter"]["predicates"]["minecraft:map_id"].is_object() => {
                 crate::maps::number(&gives)?;
             }
@@ -452,6 +526,35 @@ fn trader(w: &World, who: Option<i32>) -> Option<&Trader> {
     mob::of(w.entities.get(who?)?)?.trade.as_deref()
 }
 
+/// Asks plugins about the offers from `n` on.
+fn newly(v: &mut Entity, w: &mut World, n: usize) {
+    let all = v.m().trade.as_ref().map_or(0, |t| t.offers.len());
+    if !rare::on(Rare::NewTrade) || n >= all {
+        return;
+    }
+    for i in (n..all).rev() {
+        let ev = Event { number: i as f64, ..rare::about(v) };
+        if w.rare(Some(&mut *v), Rare::NewTrade, ev).is_none() && let Some(t) = &mut v.m().trade {
+            t.offers.remove(i);
+        }
+    }
+}
+
+/// `Trader::restock`, with plugins that may keep it from one offer or another.
+pub fn restock(v: &mut Entity, w: &mut World, now: i64, day: i64) {
+    let Some(t) = &mut v.m().trade else { return };
+    let old = if rare::on(Rare::Restock) { t.offers.clone() } else { Vec::new() };
+    if !t.restock(now, day) {
+        return;
+    }
+    for (i, o) in old.into_iter().enumerate().filter(|o| o.1.uses > 0) {
+        let ev = Event { number: i as f64, ..rare::about(v) };
+        if w.rare(Some(&mut *v), Rare::Restock, ev).is_none() && let Some(t) = &mut v.m().trade {
+            t.offers[i] = o;
+        }
+    }
+}
+
 /// What somebody with this item could buy here.
 pub fn goods_for(v: &mut Entity, w: &mut World, held: u16) -> Vec<Stack> {
     if held == 0 {
@@ -459,23 +562,37 @@ pub fn goods_for(v: &mut Entity, w: &mut World, held: u16) -> Vec<Stack> {
     }
     let here = v.block();
     let Some(mut t) = v.m().trade.take() else { return Vec::new() };
+    let n = t.offers.len();
     t.prepare(w, false, here);
+    v.m().trade = Some(t);
+    newly(v, w, n);
+    let Some(t) = v.m().trade.take() else { return Vec::new() };
     let out = t.offers.iter().filter(|o| o.uses < o.max && (o.want.is(held) || o.also.is(held))).map(|o| o.gives.clone()).collect();
     v.m().trade = Some(t);
     out
 }
 
 /// A player wants to trade.
-pub fn used(t: &mut Entity, e: &mut Entity, w: &mut World) -> Did {
+pub fn used(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool) -> Did {
     let wandering = t.kind == entity::WANDERING_TRADER;
     let asleep = t.living.as_ref().is_some_and(|l| l.sleeping.is_some());
     let baby = t.is_baby();
     let Some(mut o) = t.m().trade.take() else { return Did::Pass };
     let busy = o.customer.is_some_and(|c| c != e.id && w.entities.get(c).is_some());
     if !busy && !asleep && !baby {
+        let n = o.offers.len();
         o.prepare(w, wandering, t.block());
+        t.m().trade = Some(o);
+        newly(t, w, n);
+        o = match t.m().trade.take() {
+            Some(o) => o,
+            None => return Did::Pass,
+        };
     }
     let none = o.offers.is_empty();
+    if !off && !busy && !asleep && !baby {
+        e.tick_off(vs_data::ids::custom_stat::TALKED_TO_VILLAGER);
+    }
     if none || baby || busy || asleep {
         t.m().trade = Some(o);
         if !busy && !asleep {
@@ -543,6 +660,24 @@ pub fn prices(w: &World, who: Option<i32>, choice: i32) -> [Stack; 2] {
     o.map_or([Stack::EMPTY, Stack::EMPTY], |o| [o.price(), o.also.clone()])
 }
 
+/// `notifyTradeUpdated`: a trader says what it thinks of the payment laid down.
+pub fn judge(w: &mut World, who: i32, fine: bool) {
+    w.with_entity(who, |w, v| {
+        let every = v.info().mob.as_ref().map_or(80, |m| m.ambient_interval);
+        if v.m().quiet <= 20 - every {
+            return;
+        }
+        v.m().quiet = -every;
+        let s = match (v.kind == entity::WANDERING_TRADER, fine) {
+            (true, true) => sound::ENTITY_WANDERING_TRADER_YES,
+            (true, false) => sound::ENTITY_WANDERING_TRADER_NO,
+            (false, true) => sound::ENTITY_VILLAGER_YES,
+            (false, false) => sound::ENTITY_VILLAGER_NO,
+        };
+        v.say(w, s);
+    });
+}
+
 /// The player took the goods out of the menu.
 pub fn traded(e: &mut Entity, w: &mut World, who: Option<i32>, choice: i32, own: &mut [Stack]) {
     let Some(id) = who else { return };
@@ -554,6 +689,7 @@ pub fn traded(e: &mut Entity, w: &mut World, who: Option<i32>, choice: i32, own:
         let Some(t) = m.trade.as_deref_mut() else { return };
         let Some((i, _)) = wanted(t, choice, own) else { return };
         w.feat(e.id, crate::advance::Feat::Traded);
+        e.tick_off(vs_data::ids::custom_stat::TRADED_WITH_VILLAGER);
         let o = &mut t.offers[i];
         let p = o.price();
         let first = if own[0].is_empty() { 1 } else { 0 };
@@ -566,17 +702,20 @@ pub fn traded(e: &mut Entity, w: &mut World, who: Option<i32>, choice: i32, own:
         t.remember(me, Rumour::Trading, 2);
         let mut xp = n;
         let mut rose = false;
+        let had = t.offers.len();
         if !wandering && t.level < 5 && t.xp >= LEVELS[t.level as usize] {
             t.rise(w, here);
             xp += 5;
             rose = true;
         }
+        m.quiet = -data().entities[v.kind as usize].mob.as_ref().map_or(80, |i| i.ambient_interval);
         m.mark(bit::STAYS, true);
         w.spawn_experience([v.pos[0], v.pos[1] + 0.5, v.pos[2]], xp);
         v.sound(w, if wandering { sound::ENTITY_WANDERING_TRADER_YES } else { sound::ENTITY_VILLAGER_YES }, 1.0, 1.0);
         v.event(w, 14);
         if rose {
-            v.add_effect(w, effect::REGENERATION, 200, 0);
+            newly(v, w, had);
+            crate::rare::because("villager_trade", || v.add_effect(w, effect::REGENERATION, 200, 0));
         }
     });
     show(e, w, id);

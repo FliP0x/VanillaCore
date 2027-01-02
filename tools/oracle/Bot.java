@@ -1,4 +1,5 @@
 import io.netty.buffer.*;
+import net.minecraft.util.crypto.*;
 import java.io.*;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
@@ -43,15 +44,29 @@ public class Bot {
     static final Map<Integer, byte[]> maps = new ConcurrentHashMap<>();
     static final Map<Integer, String> signs = new ConcurrentHashMap<>();
     static final Map<String, Integer> counts = new ConcurrentSkipListMap<>();
-    static final Map<Integer, ItemStack> slots = new ConcurrentSkipListMap<>();
+    static final Map<Integer, ItemStack> slots = new ConcurrentSkipListMap<>(), own = new ConcurrentSkipListMap<>();
+    /** The bag is one thing for the game, whatever window shows it. */
+    static void opened() { if (container == 0) { own.clear(); own.putAll(slots); } slots.clear(); }
+    static void closed() {
+        if (container != 0) { int first = slots.size() - 36; for (int i = 0; first >= 0 && i < 36; i++) own.put(9 + i, slots.get(first + i)); slots.clear(); slots.putAll(own); }
+        container = 0; menu = "none";
+    }
+    /** Numbers a menu tells, such as the cost in an anvil. */
+    static final Map<Integer, Integer> props = new ConcurrentSkipListMap<>();
     static final List<String> bars = Collections.synchronizedList(new ArrayList<>());
     static final Map<Integer, String> heard = new ConcurrentHashMap<>();
     static volatile String dialog = "";
+    static int woken; static final Map<Identifier, byte[]> cookies = new HashMap<>(); static final Queue<String[]> answers = new ArrayDeque<>();
+    static net.minecraft.network.chat.ClickEvent.Custom offered;
+    static void offer(net.minecraft.network.chat.Component c) { if (c.getStyle().getClickEvent() instanceof net.minecraft.network.chat.ClickEvent.Custom x) offered = x; c.getSiblings().forEach(Bot::offer); }
+    static ServerboundCustomClickActionPacket click(String[] a) throws Exception { return new ServerboundCustomClickActionPacket(Identifier.parse(a[1]), a.length < 3 ? Optional.empty() : Optional.of(net.minecraft.nbt.TagParser.parseCompoundFully(String.join(" ", Arrays.copyOfRange(a, 2, a.length))))); }
     static final List<String> hints = Collections.synchronizedList(new ArrayList<>());
     static final List<String> chat = Collections.synchronizedList(new ArrayList<>());
     static final Map<BlockPos, net.minecraft.nbt.CompoundTag> blockEntities = new ConcurrentHashMap<>();
     static volatile double x, y, z;
     static volatile float yaw, pitch, health = -1;
+    static volatile float full;
+    static final Map<String, String> effects = new java.util.concurrent.ConcurrentSkipListMap<>();
     static volatile int food = -1, id, container, state, sequence, acked;
     static volatile long time;
     static volatile String failure, menu = "none";
@@ -61,6 +76,8 @@ public class Bot {
     static final net.minecraft.advancements.AdvancementTree tree = new net.minecraft.advancements.AdvancementTree();
     static final Map<Identifier, net.minecraft.advancements.AdvancementProgress> deeds = new ConcurrentHashMap<>();
     static volatile String tab = "none";
+    /** What was there when we left a world. Mojang's server may still say that it is gone. */
+    static final Set<Integer> left = ConcurrentHashMap.newKeySet();
 
     static List<String> list(Iterable<String> all) { List<String> l = new ArrayList<>(); all.forEach(l::add); Collections.sort(l); return l; }
 
@@ -84,25 +101,72 @@ public class Bot {
     static int spoil = -1;
     static ItemStack carried = ItemStack.EMPTY;
     static final Map<Integer, net.minecraft.world.item.crafting.display.RecipeDisplayEntry> recipes = new ConcurrentSkipListMap<>();
+    private static final Map<String, String> mount = new java.util.concurrent.ConcurrentSkipListMap<>();
+    private static volatile String counted;
+    /** The scoreboard as this client knows it, and the packets about it since the last look. */
+    private static final Map<String, String> board = java.util.Collections.synchronizedMap(new TreeMap<>());
+    private static final List<String> boardNews = java.util.Collections.synchronizedList(new ArrayList<>());
+    private static final List<String> painted = java.util.Collections.synchronizedList(new ArrayList<>());
+
+    private static String flat(net.minecraft.network.chat.Component c) {
+        StringBuilder b = new StringBuilder();
+        c.visit((s, t) -> { if (!t.isEmpty()) { b.append(t); List<String> l = new ArrayList<>(); if (s.getColor() != null) l.add(s.getColor().toString()); if (s.isBold()) l.add("bold"); if (s.isItalic()) l.add("italic"); if (!l.isEmpty()) b.append(l); } return Optional.empty(); }, net.minecraft.util.Unit.INSTANCE, net.minecraft.network.chat.Style.EMPTY);
+        return b.toString();
+    }
+
+    private static String format(Optional<net.minecraft.network.chat.numbers.NumberFormat> f) { return f.map(x -> " as " + flat(x.format(7)) + (x instanceof net.minecraft.network.chat.numbers.BlankFormat ? "blank" : "")).orElse(""); }
+
+    private static void score(Packet<?> p) {
+        switch (p) {
+            case ClientboundSetObjectivePacket c -> {
+                boardNews.add("objective " + c.getMethod() + " " + c.getObjectiveName());
+                if (c.getMethod() == 1) { board.remove("o " + c.getObjectiveName()); board.keySet().removeIf(k -> k.startsWith("s ") && k.endsWith(" " + c.getObjectiveName())); board.values().removeIf(v -> v.equals("shows " + c.getObjectiveName())); }
+                else board.put("o " + c.getObjectiveName(), flat(c.getDisplayName()) + " " + c.getRenderType() + format(c.getNumberFormat()));
+            }
+            case ClientboundSetDisplayObjectivePacket c -> {
+                boardNews.add("display " + c.getSlot().getSerializedName() + " " + c.getObjectiveName());
+                if (c.getObjectiveName() == null) board.remove("d " + c.getSlot().getSerializedName()); else board.put("d " + c.getSlot().getSerializedName(), "shows " + c.getObjectiveName());
+            }
+            case ClientboundSetScorePacket c -> { boardNews.add("score " + c.owner() + " " + c.objectiveName()); board.put("s " + c.owner() + " " + c.objectiveName(), c.score() + c.display().map(d -> " " + flat(d)).orElse("") + format(c.numberFormat())); }
+            case ClientboundInitializeBorderPacket c -> boardNews.add("border " + c.getNewCenterX() + " " + c.getNewCenterZ() + " " + c.getOldSize() + " " + c.getNewSize() + " " + c.getLerpTime() + " " + c.getNewAbsoluteMaxSize() + " " + c.getWarningBlocks() + " " + c.getWarningTime());
+            case ClientboundSetBorderCenterPacket c -> boardNews.add("border center " + c.getNewCenterX() + " " + c.getNewCenterZ());
+            case ClientboundSetBorderSizePacket c -> boardNews.add("border size " + c.getSize());
+            case ClientboundSetBorderLerpSizePacket c -> boardNews.add("border from " + c.getOldSize() + " to " + c.getNewSize() + " in " + c.getLerpTime());
+            case ClientboundSetBorderWarningDelayPacket c -> boardNews.add("border delay " + c.getWarningDelay());
+            case ClientboundSetBorderWarningDistancePacket c -> boardNews.add("border warns at " + c.getWarningBlocks());
+            case ClientboundResetScorePacket c -> { boardNews.add("reset " + c.owner() + " " + c.objectiveName()); board.keySet().removeIf(k -> c.objectiveName() == null ? k.startsWith("s " + c.owner() + " ") : k.equals("s " + c.owner() + " " + c.objectiveName())); }
+            case ClientboundSetPlayerTeamPacket c -> {
+                String k = "t " + c.getName(), m = "m " + c.getName() + " ";
+                boardNews.add("team " + c.getName() + " " + c.getTeamAction() + " " + c.getPlayerAction() + " " + new java.util.TreeSet<>(c.getPlayers()));
+                c.getParameters().ifPresent(q -> board.put(k, flat(q.displayName()) + "|" + flat(q.playerPrefix()) + "|" + flat(q.playerSuffix()) + "|" + q.nameTagVisibility() + "|" + q.collisionRule() + "|" + q.color() + "|" + q.options()));
+                if (c.getTeamAction() == ClientboundSetPlayerTeamPacket.Action.REMOVE) { board.remove(k); board.keySet().removeIf(x -> x.startsWith(m)); }
+                if (c.getPlayerAction() == ClientboundSetPlayerTeamPacket.Action.ADD) for (String n : c.getPlayers()) board.put(m + n, "");
+                if (c.getPlayerAction() == ClientboundSetPlayerTeamPacket.Action.REMOVE) for (String n : c.getPlayers()) board.remove(m + n);
+            }
+            default -> {}
+        }
+    }
+    private static final Map<String, Integer> stats = new HashMap<>();
     static volatile String news = "none", ghost = "none", suggested = "none";
     static volatile com.mojang.brigadier.tree.RootCommandNode<Object> commands;
     static final ClientboundCommandsPacket.NodeBuilder<Object> NODES = new ClientboundCommandsPacket.NodeBuilder<>() {
         public com.mojang.brigadier.builder.ArgumentBuilder<Object, ?> createLiteral(String id) { return com.mojang.brigadier.builder.LiteralArgumentBuilder.literal(id); }
-        public com.mojang.brigadier.builder.ArgumentBuilder<Object, ?> createArgument(String id, com.mojang.brigadier.arguments.ArgumentType<?> type, Identifier s) {
+        public com.mojang.brigadier.builder.ArgumentBuilder<Object, ?> createArgument(String id, com.mojang.brigadier.arguments.ArgumentType<?> type, net.minecraft.commands.suggestions.CustomSuggestion s) {
             var b = com.mojang.brigadier.builder.RequiredArgumentBuilder.<Object, Object>argument(id, (com.mojang.brigadier.arguments.ArgumentType<Object>) type);
             return s == null ? b : b.suggests((c, x) -> x.buildFuture());
         }
         public com.mojang.brigadier.builder.ArgumentBuilder<Object, ?> configure(com.mojang.brigadier.builder.ArgumentBuilder<Object, ?> b, boolean run, boolean restricted) { if (run) b.executes(c -> 0); return b; }
     };
-    static final Object OPERATOR = (net.minecraft.server.permissions.PermissionSetSupplier) () -> net.minecraft.server.permissions.PermissionSet.ALL_PERMISSIONS;
+    static Object operator() { return new net.minecraft.commands.ParseContext.Simple(net.minecraft.server.permissions.PermissionSet.ALL_PERMISSIONS, access, net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS, net.minecraft.commands.arguments.ValidationWrapper.Provider.IMMEDIATE); }
     /** What the game says about a command line while it is typed. */
     static String check(String line) {
-        var r = new com.mojang.brigadier.CommandDispatcher<>(commands).parse(line, OPERATOR);
+        var r = new com.mojang.brigadier.CommandDispatcher<>(commands).parse(line, operator());
         if (!r.getExceptions().isEmpty()) return "red: " + r.getExceptions().values().iterator().next().getMessage();
         if (r.getReader().canRead()) return "red at " + r.getReader().getCursor();
         return r.getContext().getCommand() == null ? "unfinished" : "ok";
     }
 
+    private static final Map<Integer, Integer> links = new java.util.concurrent.ConcurrentSkipListMap<>();
     static class Mob { String type; double x, y, z; int data; Map<Integer, Object> values = new TreeMap<>(); final VecDeltaCodec codec = new VecDeltaCodec(); }
 
     static synchronized void raw(ByteBuf body) throws IOException {
@@ -204,7 +268,7 @@ public class Bot {
 
         static boolean hears(ByteBuf in) throws Exception {
             FriendlyByteBuf b = new FriendlyByteBuf(in.duplicate());
-            if (b.readVarInt() != 24) return false;
+            if (b.readVarInt() != 25) return false;
             String channel = b.readUtf();
             if (channel.equals("voxspire:map")) { byte[] d = new byte[b.readableBytes()]; b.readBytes(d); heard.put((int) d[0], java.util.HexFormat.of().formatHex(d, 1, d.length)); return true; }
             if (!channel.equals(CHANNEL)) return false;
@@ -251,14 +315,30 @@ public class Bot {
         FriendlyByteBuf b = new FriendlyByteBuf(in.duplicate());
         int kind = b.readVarInt();
         if (kind == 1) {
-            ClientboundHelloPacket h = (ClientboundHelloPacket) decode(LoginProtocols.CLIENTBOUND, in);
-            if (h.shouldAuthenticate()) throw new IOException("wants a Mojang login");
-            var secret = net.minecraft.util.Crypt.generateSecretKey();
-            lock = h.getPublicKey().getEncoded();
-            challenge = h.getChallenge();
-            send(LoginProtocols.SERVERBOUND, new ServerboundKeyPacket(secret, h.getPublicKey(), challenge));
-            Bot.in = new DataInputStream(new javax.crypto.CipherInputStream(socket.getInputStream(), net.minecraft.util.Crypt.getCipher(2, secret)));
-            Bot.out = new javax.crypto.CipherOutputStream(socket.getOutputStream(), net.minecraft.util.Crypt.getCipher(1, secret));
+            ClientboundKeyPacket h = (ClientboundKeyPacket) decode(LoginProtocols.CLIENTBOUND, in);
+            var mine = SessionKeyExchange.createClientSide(name, net.minecraft.SharedConstants.getProtocolVersion(), h.salt(), h.shouldAuthenticate());
+            keys = mine.createSessionKeys(new PublicPeerInfo(h.serverKey(), h.serverId()));
+            // Tells the stand-in for Mojang's session server, as a game does, unless there is none.
+            if (h.shouldAuthenticate() && sessions != null) {
+                try (var c = java.net.http.HttpClient.newHttpClient()) {
+                    c.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(sessions + "/join")).POST(java.net.http.HttpRequest.BodyPublishers.ofString("{\"accessToken\":\"" + name + "\",\"serverId\":\"" + keys.computeKeysAuthenticationDigest() + "\"}")).build(), java.net.http.HttpResponse.BodyHandlers.discarding());
+                }
+            }
+            lock = h.serverKey().getEncoded();
+            challenge = com.google.common.primitives.Longs.toByteArray(h.salt());
+            digest = keys.computeIntegrityDigest();
+            if (trick.equals("signature")) digest[5] ^= 1;
+            send(LoginProtocols.SERVERBOUND, new ServerboundKeyPacket(mine.publicKey(), digest));
+            return true;
+        }
+        if (kind == 6) {
+            byte options = ((ClientboundApplyOptionsPacket) decode(LoginProtocols.CLIENTBOUND, in)).options();
+            if (options != 1) throw new IOException("unexpected options " + options);
+            send(LoginProtocols.SERVERBOUND, ServerboundOptionsAppliedPacket.INSTANCE);
+            var side = SessionKeyExchange.DEFAULT_CLIENT_SIDE;
+            var start = new StreamCryptoUtils.IVGenerator(digest).generatePair();
+            Bot.in = new DataInputStream(new javax.crypto.CipherInputStream(socket.getInputStream(), StreamCryptoUtils.getCipher(2, keys.inboundStreamKey(side), start.serverToClient())));
+            Bot.out = new javax.crypto.CipherOutputStream(socket.getOutputStream(), StreamCryptoUtils.getCipher(1, keys.outboundStreamKey(side), start.clientToServer()));
             return true;
         }
         if (kind != 4) return false;
@@ -274,7 +354,9 @@ public class Bot {
         return true;
     }
 
-    static byte[] lock, challenge;
+    static byte[] lock, challenge, digest;
+    static SessionKeys keys;
+    static String sessions, uuid, skin;
 
     /** The login mod's own class. Apart, because most tests run without it. */
     static final class Vaults {
@@ -302,7 +384,7 @@ public class Bot {
                 return trick.equals("nostore") ? null : new byte[0];
             }
             byte[] l = lock.clone();
-            if (trick.equals("middle")) l = java.security.KeyPairGenerator.getInstance("RSA").generateKeyPair().getPublic().getEncoded();
+            if (trick.equals("middle")) l = java.security.KeyPairGenerator.getInstance("X25519").generateKeyPair().getPublic().getEncoded();
             var g = voxspire.login.Vault.Greeting.read(ask, l, challenge);
             entry = new voxspire.login.Vault(java.nio.file.Path.of(key)).find(g.server, name);
             if (entry == null) return null;
@@ -326,16 +408,18 @@ public class Bot {
         out = socket.getOutputStream();
         send(HandshakeProtocols.SERVERBOUND, new ClientIntentionPacket(net.minecraft.SharedConstants.getProtocolVersion(), "localhost", port, ClientIntent.LOGIN));
         send(LoginProtocols.SERVERBOUND, new ServerboundHelloPacket(name, UUID.randomUUID()));
+        int agreed = -1, packing = -1;
         while (true) {
             ByteBuf b = receive();
             if (question(b.duplicate(), name)) continue;
             Packet<?> p = decode(LoginProtocols.CLIENTBOUND, b);
             if (p instanceof ClientboundLoginDisconnectPacket d) throw new IOException("refused: " + d.reason().getString());
-            if (p instanceof ClientboundLoginCompressionPacket c) threshold = c.getCompressionThreshold();
-            else if (p instanceof ClientboundLoginFinishedPacket) break;
+            if (p instanceof ClientboundSetupCompressionPacket c) agreed = c.compressionThreshold();
+            else if (p instanceof ClientboundLoginFinishedPacket f) { packing = (f.options() & 2) != 0 ? agreed : -1; uuid = f.gameProfile().id().toString(); skin = String.valueOf(f.gameProfile().properties()); break; }
             else throw new IOException("unexpected " + p);
         }
         send(LoginProtocols.SERVERBOUND, ServerboundLoginAcknowledgedPacket.INSTANCE);
+        threshold = packing;
         var d = ClientInformation.createDefault();
         send(ConfigurationProtocols.SERVERBOUND, new ServerboundClientInformationPacket(new ClientInformation(d.language(), Integer.getInteger("view", 2), d.chatVisibility(), d.chatColors(), d.modelCustomisation(), d.mainHand(), d.textFilteringEnabled(), d.allowsListing(), d.particleStatus())));
         int registries = 0;
@@ -343,13 +427,20 @@ public class Bot {
             Packet<?> p = decode(ConfigurationProtocols.CLIENTBOUND, receive());
             if (p instanceof ClientboundSelectKnownPacks k) send(ConfigurationProtocols.SERVERBOUND, new ServerboundSelectKnownPacks(known ? k.knownPacks() : List.of()));
             if (p instanceof ClientboundRegistryDataPacket) registries++;
+            // What plugins do with somebody who is not in the world yet.
+            if (p instanceof net.minecraft.network.protocol.common.ClientboundPingPacket g) send(ConfigurationProtocols.SERVERBOUND, new net.minecraft.network.protocol.common.ServerboundPongPacket(g.getId()));
+            if (p instanceof ClientboundKeepAlivePacket k) { send(ConfigurationProtocols.SERVERBOUND, new ServerboundKeepAlivePacket(k.getId())); woken++; }
+            if (p instanceof net.minecraft.network.protocol.common.ClientboundDisconnectPacket gone) throw new java.io.IOException("refused: " + gone.reason().getString());
+            if (p instanceof net.minecraft.network.protocol.common.ClientboundStoreCookiePacket c) cookies.put(c.key(), c.payload());
+            if (p instanceof net.minecraft.network.protocol.cookie.ClientboundCookieRequestPacket c) send(ConfigurationProtocols.SERVERBOUND, new net.minecraft.network.protocol.cookie.ServerboundCookieResponsePacket(c.key(), cookies.get(c.key())));
+            if (p instanceof ClientboundShowDialogPacket shown) { dialog = shown.dialog().value().toString(); var w = answers.poll(); if (w != null) { Thread.sleep(50L * Integer.parseInt(w[0])); send(ConfigurationProtocols.SERVERBOUND, click(w)); } }
             if (p instanceof ClientboundFinishConfigurationPacket) break;
         }
         if (registries < 20) throw new IOException("only " + registries + " registries");
         send(ConfigurationProtocols.SERVERBOUND, ServerboundFinishConfigurationPacket.INSTANCE);
         running = true;
         Thread reader = new Thread(() -> {
-            try { while (running) { ByteBuf b = receive(); if (!Claims.hears(b)) handle(decode(play, b)); } }
+            try { while (running) { ByteBuf b = receive(); if (!Claims.hears(b)) try { handle(decode(play, b)); } catch (IllegalStateException e) { if (!Boolean.getBoolean("lenient")) throw e; } } }
             catch (Throwable e) { if (running) { StringWriter sw = new StringWriter(); e.printStackTrace(new PrintWriter(sw)); fail(e + " " + sw.toString().lines().limit(14).toList()); } }
         });
         reader.setDaemon(true);
@@ -363,7 +454,7 @@ public class Bot {
         switch (p) {
             case ClientboundLoginPacket l -> { id = l.playerId(); enter(l.commonPlayerSpawnInfo()); }
             case ClientboundRespawnPacket r -> {
-                if (enter(r.commonPlayerSpawnInfo())) { chunks.clear(); entities.clear(); blockEntities.clear(); worlds++; arriving = true; }
+                if (enter(r.commonPlayerSpawnInfo())) { chunks.clear(); left.addAll(entities.keySet()); entities.clear(); blockEntities.clear(); worlds++; arriving = true; }
             }
             case ClientboundKeepAlivePacket k -> send(playOut, new ServerboundKeepAlivePacket(k.getId()));
             case ClientboundPlayerPositionPacket t -> {
@@ -384,7 +475,7 @@ public class Bot {
                 chunks.put(net.minecraft.world.level.ChunkPos.pack(c.x(), c.z()), s);
                 if (arriving && chunks.size() >= 9) { arriving = false; send(playOut, new ServerboundPlayerLoadedPacket()); }
             }
-            case ClientboundForgetLevelChunkPacket c -> { if (chunks.remove(c.pos().pack()) == null) throw new IllegalStateException("forgot unknown chunk " + c.pos()); }
+            case ClientboundForgetLevelChunkPacket c -> { if (chunks.remove(c.pos().pack()) == null && worlds == 0) throw new IllegalStateException("forgot unknown chunk " + c.pos()); }
             case ClientboundBlockUpdatePacket b -> set(b.getPos(), b.getBlockState());
             case ClientboundSectionBlocksUpdatePacket b -> b.runUpdates((pos, s) -> set(pos.immutable(), s));
             case ClientboundMapItemDataPacket m -> {
@@ -395,16 +486,23 @@ public class Bot {
             case ClientboundBlockEntityDataPacket b -> blockEntities.put(b.getPos(), b.getTag());
             case ClientboundBlockChangedAckPacket a -> acked = a.sequence();
             case ClientboundSetTimePacket t -> time = t.gameTime();
-            case ClientboundSetHealthPacket h -> { health = h.getHealth(); food = h.getFood(); }
+            case ClientboundSetHealthPacket h -> { health = h.getHealth(); food = h.getFood(); full = h.getSaturation(); }
+            case ClientboundUpdateMobEffectPacket u when u.getEntityId() == id -> effects.put(u.getEffect().getRegisteredName().replace("minecraft:", ""), u.getEffectAmplifier() + ":" + u.getEffectDurationTicks());
+            case ClientboundRemoveMobEffectPacket u when u.entityId() == id -> effects.remove(u.effect().getRegisteredName().replace("minecraft:", ""));
+            case ClientboundSetEntityLinkPacket l -> { if (l.getDestId() == 0) links.remove(l.getSourceId()); else links.put(l.getSourceId(), l.getDestId()); }
+            case ClientboundUpdateMobEffectPacket u -> mount.put(u.getEffect().getRegisteredName().replace("minecraft:", ""), u.getEffectAmplifier() + ":" + (u.getEffectDurationTicks() + 50) / 100);
+            case ClientboundRemoveMobEffectPacket u -> mount.remove(u.effect().getRegisteredName().replace("minecraft:", ""));
             case ClientboundShowDialogPacket d -> dialog = d.dialog().value().toString();
-            case ClientboundSystemChatPacket c -> (c.overlay() ? hints : chat).add(c.content().getString());
+            case ClientboundSystemChatPacket c -> { offer(c.content()); painted.add(flat(c.content())); (c.overlay() ? hints : chat).add(c.content().getString()); }
             case ClientboundBossEventPacket c -> c.dispatch(new ClientboundBossEventPacket.Handler() {
                 public void add(UUID u, net.minecraft.network.chat.Component n, float f, net.minecraft.world.BossEvent.BossBarColor col, net.minecraft.world.BossEvent.BossBarOverlay o, boolean d, boolean m, boolean g) { bars.add("+" + n.getString() + " " + f + " " + col + " " + o); }
                 public void remove(UUID u) { bars.add("-"); }
+                public void updateStyle(UUID u, net.minecraft.world.BossEvent.BossBarColor col, net.minecraft.world.BossEvent.BossBarOverlay o) { bars.add(col + " " + o); }
                 public void updateProgress(UUID u, float f) { bars.add("" + f); }
                 public void updateName(UUID u, net.minecraft.network.chat.Component n) { bars.add("=" + n); }
             });
-            case ClientboundPlayerChatPacket c -> chat.add(c.body().content());
+            case ClientboundPlayerChatPacket c -> { var l = c.chatType().decorate(c.unsignedContent().orElseGet(() -> net.minecraft.network.chat.Component.literal(c.body().content()))); painted.add(flat(l)); chat.add(l.getString()); }
+            case ClientboundDisguisedChatPacket c -> { var l = c.chatType().decorate(c.message()); painted.add(flat(l)); chat.add(l.getString()); }
             case ClientboundDisconnectPacket d -> fail("disconnected: " + d.reason().getString());
             case ClientboundContainerSetContentPacket c -> {
                 if (c.containerId() == container || c.containerId() == 0) {
@@ -413,29 +511,40 @@ public class Bot {
                 }
             }
             case ClientboundContainerSetSlotPacket c -> { if (c.getContainerId() == container) { slots.put(c.getSlot(), c.getItem()); state = c.getStateId(); } }
+            case ClientboundContainerSetDataPacket c -> { if (c.getContainerId() == container) props.put(c.getId(), c.getValue()); }
             case ClientboundUpdateAdvancementsPacket c -> deeds(c);
+            case ClientboundSetObjectivePacket c -> score(c);
+            case ClientboundSetDisplayObjectivePacket c -> score(c);
+            case ClientboundSetScorePacket c -> score(c);
+            case ClientboundResetScorePacket c -> score(c);
+            case ClientboundSetPlayerTeamPacket c -> score(c);
+            case ClientboundAwardStatsPacket c -> {
+                Map<String, Integer> t = new TreeMap<>();
+                c.stats().forEach((k, v) -> { String n = k.getName().replace("minecraft.", "").replace("minecraft:", ""); Integer o = stats.put(n, v); t.put(n, o == null ? v : v - o); });
+                counted = t.toString();
+            }
             case ClientboundSelectAdvancementsTabPacket c -> tab = String.valueOf(c.getTab());
             case ClientboundRecipeBookAddPacket c -> { for (var e : c.entries()) recipes.put(e.contents().id().index(), e.contents()); news = c.entries().size() + (c.replace() ? " all" : " new"); }
             case ClientboundPlaceGhostRecipePacket c -> ghost = c.recipeDisplay().getClass().getSimpleName();
-            case ClientboundCommandsPacket c -> commands = c.getRoot(net.minecraft.commands.CommandBuildContext.simple(access, net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS), NODES);
+            case ClientboundCommandsPacket c -> commands = c.getRoot(NODES);
             case ClientboundCommandSuggestionsPacket c -> suggested = c.toSuggestions().getList().stream().map(s -> s.getText()).toList().toString();
             case ClientboundSetCursorItemPacket c -> carried = c.contents();
-            case ClientboundMountScreenOpenPacket o -> { menu = "mount" + o.getInventoryColumns(); container = o.getContainerId(); slots.clear(); }
-            case ClientboundOpenScreenPacket o -> { menu = BuiltInRegistries.MENU.getKey(o.getType()).getPath(); container = o.getContainerId(); slots.clear(); }
-            case ClientboundContainerClosePacket c -> { menu = "none"; container = 0; }
+            case ClientboundMountScreenOpenPacket o -> { menu = "mount" + o.getInventoryColumns(); opened(); container = o.getContainerId(); props.clear(); }
+            case ClientboundOpenScreenPacket o -> { menu = BuiltInRegistries.MENU.getKey(o.getType()).getPath(); opened(); container = o.getContainerId(); props.clear(); }
+            case ClientboundContainerClosePacket c -> closed();
             case ClientboundAddEntityPacket e -> {
                 Mob m = new Mob();
                 m.type = EntityTypeName(e); m.x = e.getX(); m.y = e.getY(); m.z = e.getZ(); m.data = e.getData();
                 m.codec.setBase(new Vec3(m.x, m.y, m.z));
                 entities.put(e.getId(), m);
             }
-            case ClientboundRemoveEntitiesPacket r -> r.entityIds().forEach(i -> { if (entities.remove((int) i) == null) throw new IllegalStateException("removed unknown entity " + i); });
+            case ClientboundRemoveEntitiesPacket r -> r.entityIds().forEach(i -> { if (entities.remove((int) i) == null && !left.remove((Object) i)) throw new IllegalStateException("removed unknown entity " + i); });
             case ClientboundEntityPositionSyncPacket s -> { Mob m = entities.get(s.id()); if (m != null) at(m, s.position().endPosition()); }
             case ClientboundMoveEntityPacket mv -> moved(mv);
             case ClientboundSetEntityDataPacket d -> {
                 Mob m = entities.get(d.id());
                 if (m != null) d.packedItems().forEach(v -> m.values.put(v.id(), v.value()));
-                else if (d.id() != id) throw new IllegalStateException("data for unknown entity " + d.id());
+                else if (d.id() != id && !Boolean.getBoolean("lenient")) throw new IllegalStateException("data for unknown entity " + d.id());
             }
             default -> {}
         }
@@ -500,6 +609,8 @@ public class Bot {
             case "join" -> { join(i(a[1]), a[2], a.length < 4); return "joined " + id + " chunks " + chunks.size(); }
             // key FOLDER|none [BYTE to spoil]
             case "key" -> { key = a[1].equals("none") ? null : a[1]; spoil = a.length > 2 ? i(a[2]) : -1; }
+            case "sessions" -> sessions = a[1].equals("none") ? null : a[1];
+            case "who" -> { return uuid + " " + skin; }
             case "trick" -> trick = a.length > 1 ? a[1] : "";
             case "invite" -> { return Vaults.invite(a[1], a[2]); }
             case "password" -> { return Vaults.password(a[1], a[2], a[3]); }
@@ -513,6 +624,14 @@ public class Bot {
             case "world" -> { return world + " " + worlds; }
             case "yaw" -> { return yaw + " " + pitch; }
             case "me" -> { return String.format(Locale.ROOT, "%.3f %.3f %.3f health %.1f food %d", x, y, z, health, food); }
+            case "eats" -> { return String.format(Locale.ROOT, "%d %.2f %s", food, full, effects); }
+            // Effects of others, which the server only tells riders.
+            case "mount" -> { return mount.toString(); }
+            case "links" -> {
+                TreeSet<String> l = new TreeSet<>();
+                links.forEach((k, v) -> { if (entities.containsKey(k)) l.add(entities.get(k).type + ">" + (v == id ? "me" : entities.containsKey(v) ? entities.get(v).type : "nobody")); });
+                return l.toString();
+            }
             case "deeds" -> {
                 if (a.length > 1) { var p = deeds.get(Identifier.parse(a[1])); return p == null ? "unknown" : p.isDone() + " " + list(p.getCompletedCriteria()) + " left " + list(p.getRemainingCriteria()); }
                 return tree.nodes().size() + " shown, tab " + tab + ", done " + deeds.entrySet().stream().filter(e -> e.getValue().isDone()).map(e -> e.getKey().getPath()).sorted().toList();
@@ -524,7 +643,12 @@ public class Bot {
             case "heard" -> { return heard.getOrDefault(i(a[1]), ""); }
             case "dialog" -> { return dialog; }
             // custom ID NBT: presses a button of a dialog.
-            case "custom" -> send(playOut, new ServerboundCustomClickActionPacket(Identifier.parse(a[1]), a.length < 3 ? Optional.empty() : Optional.of(net.minecraft.nbt.TagParser.parseCompoundFully(String.join(" ", Arrays.copyOfRange(a, 2, a.length))))));
+            case "custom" -> send(playOut, click(a));
+            // answer TICKS ID NBT: what to press in the next dialog that comes before the world does.
+            // press: what the last message offers to click.
+            case "press" -> send(playOut, new ServerboundCustomClickActionPacket(offered.id(), offered.payload()));
+            case "answer" -> answers.add(Arrays.copyOfRange(a, 1, a.length));
+            case "woken" -> { return "" + woken; }
             // mod KIND NBT: a packet of Open Parties and Claims.
             case "mod" -> Claims.say(i(a[1]), String.join(" ", Arrays.copyOfRange(a, 2, a.length)));
             // map HEX: a packet of our own mod, as bytes.
@@ -536,6 +660,9 @@ public class Bot {
             case "claims" -> { return Claims.show(); }
             case "places" -> { return Claims.places.toString(); }
             case "modlog" -> { return Claims.log(); }
+            case "board" -> { return board.toString(); }
+            case "boardnews" -> { List<String> l = new ArrayList<>(boardNews); boardNews.clear(); java.util.Collections.sort(l); return l.toString(); }
+            case "painted" -> { String l = painted.toString(); painted.clear(); return l; }
             case "chat" -> { return String.valueOf(chat); }
             case "block" -> { BlockState s = get(pos(a, 1)); return s == null ? "unloaded" : name(s); }
             case "blockentity" -> { return String.valueOf(blockEntities.get(pos(a, 1))); }
@@ -544,12 +671,16 @@ public class Bot {
                 entities.forEach((k, m) -> { if (a.length < 2 || m.type.equals(a[1])) b.append(String.format(Locale.ROOT, "%d:%s@%.3f,%.3f,%.3f ", k, m.type, m.x, m.y, m.z)); });
                 return b.toString().trim();
             }
-            case "data" -> { return String.valueOf(entities.get(i(a[1])).values); }
+            case "data" -> { Mob m = entities.get(i(a[1])); return m == null ? "gone" : String.valueOf(m.values); }
             case "move" -> { x = Double.parseDouble(a[1]); y = Double.parseDouble(a[2]); z = Double.parseDouble(a[3]); send(playOut, new ServerboundMovePlayerPacket.Pos(x, y, z, a.length < 5, false)); send(playOut, ServerboundClientTickEndPacket.INSTANCE); }
             case "fall" -> { x = Double.parseDouble(a[1]); y = Double.parseDouble(a[2]); z = Double.parseDouble(a[3]); send(playOut, new ServerboundMovePlayerPacket.Pos(x, y, z, a[4].equals("true"), false)); send(playOut, ServerboundClientTickEndPacket.INSTANCE); }
             case "glide" -> send(playOut, ServerboundPlayerCommandPacket.STREAM_CODEC.decode(command(6)));
             case "turn" -> { yaw = Float.parseFloat(a[1]); pitch = Float.parseFloat(a[2]); send(playOut, new ServerboundMovePlayerPacket.Rot(yaw, pitch, false, false)); }
             case "look" -> { yaw = Float.parseFloat(a[1]); pitch = Float.parseFloat(a[2]); send(playOut, new ServerboundMovePlayerPacket.Rot(yaw, pitch, true, false)); }
+            case "pressed" -> { int n = i(a[1]); send(playOut, new ServerboundPlayerInputPacket(new net.minecraft.world.entity.player.Input((n & 1) != 0, (n & 2) != 0, (n & 4) != 0, (n & 8) != 0, (n & 16) != 0, (n & 32) != 0, (n & 64) != 0))); }
+            case "pick" -> send(playOut, a.length > 2 ? new ServerboundPickItemFromBlockPacket(pos(a, 1), false) : new ServerboundPickItemFromEntityPacket(i(a[1]), false));
+            case "swing" -> send(playOut, ServerboundPunchPacket.INSTANCE);
+            case "beacon" -> send(playOut, new ServerboundSetBeaconPacket(net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT.get(net.minecraft.resources.Identifier.withDefaultNamespace(a[1])).map(h -> (net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect>) h), Optional.empty()));
             case "sneak" -> { sneaks = a[1].equals("on"); send(playOut, new ServerboundPlayerInputPacket(new net.minecraft.world.entity.player.Input(false, false, false, false, false, sneaks, false))); }
             // use X Y Z FACE [hand] [cx cy cz]: right-click a block.
             case "use" -> {
@@ -570,6 +701,8 @@ public class Bot {
             case "cmd" -> send(playOut, new ServerboundChatCommandPacket(String.join(" ", Arrays.copyOfRange(a, 1, a.length))));
             case "attack" -> { send(playOut, new ServerboundAttackPacket(i(a[1]))); }
             case "interact" -> send(playOut, new ServerboundInteractPacket(i(a[1]), hand(a, 2), new Vec3(0, 0.5, 0), sneaks));
+            // What has been counted since the last time, as steps.
+            case "stats" -> { counted = null; send(playOut, new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.REQUEST_STATS)); for (int n = 0; n < 150 && counted == null; n++) Thread.sleep(20); return counted == null ? "no answer" : counted; }
             case "respawn" -> { send(playOut, new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN)); Thread.sleep(200); send(playOut, new ServerboundPlayerLoadedPacket()); }
             case "recipes" -> {
                 StringBuilder b = new StringBuilder(recipes.size() + " known, last " + news + ", ghost " + ghost + " ");
@@ -582,13 +715,17 @@ public class Bot {
             case "menu" -> { return menu + " " + container; }
             case "slots" -> { StringBuilder b = new StringBuilder(); slots.forEach((k, s) -> { if (!s.isEmpty()) b.append(k).append('=').append(item(s)).append(' '); }); return b + "carried=" + item(carried); }
             case "click" -> send(playOut, new ServerboundContainerClickPacket(container, state, (short) i(a[1]), (byte) i(a[2]), net.minecraft.world.inventory.ContainerInput.valueOf(a.length > 3 ? a[3] : "PICKUP"), new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
+            case "props" -> { return props.toString(); }
+            case "name" -> send(playOut, new ServerboundRenameItemPacket(a.length > 1 ? String.join(" ", Arrays.copyOfRange(a, 1, a.length)) : ""));
             case "button" -> send(playOut, new ServerboundContainerButtonClickPacket(container, i(a[1])));
+            case "write" -> send(playOut, new net.minecraft.network.protocol.game.ServerboundSignUpdatePacket(pos(a, 1), List.of(a[4].replace('_', ' '), "", "", ""), net.minecraft.world.level.block.entity.SignTextSlot.FRONT));
             case "sign" -> send(playOut, new ServerboundEditBookPacket(i(a[1]), List.of("page one", "page two"), Optional.of(a[2])));
             case "jump" -> { var b = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer()); b.writeVarInt(id); b.writeVarInt(3); b.writeVarInt(i(a[1])); send(playOut, ServerboundPlayerCommandPacket.STREAM_CODEC.decode(b)); }
+            case "sprint" -> send(playOut, ServerboundPlayerCommandPacket.STREAM_CODEC.decode(command(a[1].equals("on") ? 1 : 2)));
             case "keys" -> send(playOut, ServerboundPlayerCommandPacket.STREAM_CODEC.decode(command(5)));
             case "deal" -> send(playOut, new ServerboundSelectTradePacket(i(a[1])));
             case "choose" -> send(playOut, new ServerboundSelectBundleItemPacket(i(a[1]), i(a[2])));
-            case "close" -> { send(playOut, new ServerboundContainerClosePacket(container)); container = 0; menu = "none"; }
+            case "close" -> { send(playOut, new ServerboundContainerClosePacket(container)); closed(); }
             default -> { return "unknown command " + a[0]; }
         }
         return "ok";

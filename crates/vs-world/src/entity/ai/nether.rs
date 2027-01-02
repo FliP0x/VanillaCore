@@ -3,6 +3,8 @@
 //! What they notice is looked up once a second and kept. Every tick they first note what always applies,
 //! then follow the activity that comes first. Times are ticks of the world at which something ends.
 
+use crate::rare::{self, Rare};
+use vs_plugin::kit::Event;
 use super::*;
 use crate::entity::living::Using;
 use crate::loot::Case;
@@ -156,7 +158,7 @@ fn holds_gold(t: &Entity) -> bool {
 
 /// Whether the air here turns them into zombies.
 pub fn turning(e: &Entity, w: &World) -> bool {
-    e.kind != entity::ZOGLIN && w.env.dimension != vs_data::Dimension::Nether && !e.has_bit(bit::NO_AI) && of(e).is_none_or(|c| !c.immune)
+    e.kind != entity::ZOGLIN && w.env.dimension.kind() != vs_data::Dimension::Nether && !e.has_bit(bit::NO_AI) && of(e).is_none_or(|c| !c.immune)
 }
 
 /// `isEntityAttackableIgnoringLineOfSight`.
@@ -198,7 +200,15 @@ fn enough_hunting(e: &mut Entity, now: i64) {
 }
 
 /// Takes over what a file or a command says about it.
+/// Has a piglin dance until some time.
+pub fn party(e: &mut Entity, until: i64) {
+    clan(e).dance_until = until;
+}
+
 pub fn told(e: &mut Entity, c: &vs_net::nbt::Compound) {
+    if let Some(v) = c.int("dances").filter(|_| e.kind == entity::PIGLIN) {
+        party(e, if v != 0 { i64::MAX } else { 0 });
+    }
     if e.kind == entity::SHULKER {
         let m = e.m();
         if let Some(d) = c.int("AttachFace") {
@@ -488,7 +498,7 @@ fn put_in(e: &mut Entity, g: Gear, s: Stack, stays: bool) {
 /// Takes gold into the other hand and looks at it.
 pub fn admire(e: &mut Entity, w: &mut World, s: Stack) {
     if let Some(old) = e.gear_mut(Gear::OffHand).map(Stack::take).filter(|s| !s.is_empty()) {
-        w.spawn_item(e.pos, old);
+        w.let_fall(e, e.pos, old);
     }
     let stays = !s.is(item::GOLD_INGOT);
     put_in(e, Gear::OffHand, s, stays);
@@ -516,7 +526,14 @@ fn let_go(e: &mut Entity, w: &mut World, trade: bool) {
     } else if s.is(item::GOLD_INGOT) {
         if trade {
             let case = Case { pos: e.block(), this: Some(e.describe(w)), ..Case::default() };
-            let all = w.loot("gameplay/piglin_bartering", &case);
+            let mut all = w.loot("gameplay/piglin_bartering", &case);
+            if rare::on(Rare::Barter) {
+                let ev = rare::with_item(Event { data: rare::pack(&all), ..rare::about(e) }, &s);
+                all = match w.rare(Some(&mut *e), Rare::Barter, ev) {
+                    Some(ev) => crate::paper::unpack_items(&ev.data),
+                    None => return,
+                };
+            }
             swing_and_toss(e, w, all, to);
         }
     } else if equip(e, w, &s) == 0 {
@@ -690,13 +707,13 @@ impl Turn<'_> {
         if clan(self.e).admire > self.w.env.game_time
             && let Some(s) = self.e.gear_mut(Gear::OffHand).map(Stack::take).filter(|s| !s.is_empty())
         {
-            self.w.spawn_item(self.e.pos, s);
+            self.w.let_fall(self.e, self.e.pos, s);
         }
         for s in self.e.m().items.take().into_iter().flatten().filter(|s| !s.is_empty()) {
-            self.w.spawn_item(self.e.pos, s);
+            self.w.let_fall(self.e, self.e.pos, s);
         }
         let id = mob::turn_into(self.e, self.w, kind);
-        self.w.with_entity(id, |w, z| z.add_effect(w, effect::NAUSEA, 200, 0));
+        self.w.with_entity(id, |w, z| crate::rare::because("conversion", || z.add_effect(w, effect::NAUSEA, 200, 0)));
     }
 
     fn call(&mut self, s: u16) {
@@ -710,7 +727,7 @@ impl Turn<'_> {
         let target = self.e.m().target.is_some();
         let c = clan(self.e);
         if c.party.is_none() || c.party_until <= now {
-            (c.party, c.dance_until) = (None, 0);
+            c.party = None;
         }
         if c.avoid_until <= now {
             c.avoid = None;

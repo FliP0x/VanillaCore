@@ -374,7 +374,7 @@ impl Land {
                 }
                 c.set("friends", o.friends.iter().map(|f| Compound::new().with("id", uuid(f.id)).with("name", f.name.as_str()).with("trust", f.trust.name()).into()).collect::<Vec<Nbt>>());
                 let chunks = self.chunks_of(*id);
-                for d in Dimension::ALL {
+                for d in Dimension::all() {
                     let [k, f] = keys(d);
                     c.set(&k, pack(&chunks, d));
                     c.set(&f, pack(&o.forced, d));
@@ -414,7 +414,7 @@ impl Land {
             };
             let friends = o.list("friends").iter().filter_map(friend).collect();
             l.owners.insert(id, Owner { friends, name: text("name"), title: text("title"), colour, allows: o.int("allows").unwrap_or(0) as u8, ..Owner::default() });
-            for d in Dimension::ALL {
+            for d in Dimension::all() {
                 let [k, f] = keys(d);
                 let forced = o.longs(&f).unwrap_or_default();
                 for v in o.longs(&k).unwrap_or_default() {

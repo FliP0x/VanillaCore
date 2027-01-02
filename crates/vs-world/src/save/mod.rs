@@ -8,6 +8,7 @@ pub mod chunk;
 pub mod entity;
 pub mod region;
 pub mod level;
+pub mod older;
 pub mod store;
 pub mod writer;
 
@@ -15,6 +16,9 @@ use crate::item::Stack;
 use crate::pos::{BlockPos, Dir};
 use vs_data::State;
 use vs_net::nbt::{Compound, Nbt};
+
+/// The version of the game whose worlds these are.
+pub const VERSION_NAME: &str = "26.4.1";
 
 /// Goes to disk and back. `load` changes a fresh value, so anything missing keeps its default.
 pub trait Save {

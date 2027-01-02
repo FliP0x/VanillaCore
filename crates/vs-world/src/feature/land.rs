@@ -56,13 +56,13 @@ impl Ore {
         let ys = [0; 2].map(|_: i32| (p.y + r.next_int_bounded(3) - 2) as f64);
         let out = spread.ceil() as i32 + reach;
         let low = BlockPos::new(p.x - out, p.y - 2 - reach, p.z - out);
-        let (wide, high) = (2 * out, 2 * (2 + reach));
+        let wide = 2 * out;
         // Under the open sky there is nothing to fill.
-        let covered = (low.x..=low.x + wide).any(|x| (low.z..=low.z + wide).any(|z| low.y <= w.bare_height(true, BlockPos::new(x, 0, z))));
-        covered && self.fill(w, r, [xs, ys, zs], low, wide, high)
+        let covered = (low.x..low.x + wide).any(|x| (low.z..low.z + wide).any(|z| low.y <= w.bare_height(true, BlockPos::new(x, 0, z))));
+        covered && self.fill(w, r, [xs, ys, zs], low, wide)
     }
 
-    fn fill(&self, w: &mut World, r: &mut impl RandomSource, [xs, ys, zs]: [[f64; 2]; 3], low: BlockPos, wide: i32, high: i32) -> bool {
+    fn fill(&self, w: &mut World, r: &mut impl RandomSource, [xs, ys, zs]: [[f64; 2]; 3], low: BlockPos, wide: i32) -> bool {
         let mut balls: Vec<[f64; 4]> = (0..self.size)
             .map(|i| {
                 let step = i as f32 / self.size as f32;
@@ -72,60 +72,69 @@ impl Ore {
                 [lerp(t, xs[0], xs[1]), lerp(t, ys[0], ys[1]), lerp(t, zs[0], zs[1]), radius]
             })
             .collect();
+        // Balls inside others are left out. They lie on a line, so their numbers tell how far apart they are.
+        let widest = balls.iter().fold(0.0f64, |a, b| a.max(b[3]));
+        let d = [xs, ys, zs].map(|v| v[1] - v[0]);
+        let step = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt() / self.size as f64;
         for a in 0..balls.len() {
+            if balls[a][3] <= 0.0 {
+                continue;
+            }
             for b in a + 1..balls.len() {
-                let (p, q) = (balls[a], balls[b]);
-                if p[3] <= 0.0 {
-                    break;
-                }
-                if q[3] <= 0.0 {
+                if balls[b][3] <= 0.0 {
                     continue;
                 }
-                let d: [f64; 4] = std::array::from_fn(|i| p[i] - q[i]);
-                if d[3] * d[3] > d[0] * d[0] + d[1] * d[1] + d[2] * d[2] {
-                    balls[if d[3] > 0.0 { b } else { a }][3] = -1.0;
+                let apart = (b - a) as f64 * step;
+                let differ = balls[a][3] - balls[b][3];
+                if differ * differ > apart * apart {
+                    if differ <= 0.0 {
+                        balls[a][3] = -1.0;
+                        break;
+                    }
+                    balls[b][3] = -1.0;
+                }
+                if apart > widest {
+                    break;
                 }
             }
         }
-        // Mojang's numbering of places overlaps at the edges, and what overlaps is only tried once.
-        let number = |x: i32, y: i32, z: i32| (x - low.x + (y - low.y) * wide + (z - low.z) * wide * high) as usize;
-        let mut seen = vec![0u64; (number(low.x + wide, low.y + high, low.z + wide) >> 6) + 2];
-        let mut placed = false;
+        // Every column is filled from its lowest to its highest block.
+        let mut spans = vec![(i32::MAX, i32::MIN); (wide * wide) as usize];
         for [cx, cy, cz, n] in balls {
             if n < 0.0 {
                 continue;
             }
             let range = |c: f64, low: i32| {
                 let from = floor(c - n).max(low);
-                (from, floor(c + n).max(from))
+                from..=floor(c + n).clamp(from, low + wide - 1)
             };
-            let ((x0, x1), (y0, y1), (z0, z1)) = (range(cx, low.x), range(cy, low.y), range(cz, low.z));
-            for x in x0..=x1 {
-                let dx = (x as f64 + 0.5 - cx) / n;
-                if dx * dx >= 1.0 {
+            for x in range(cx, low.x) {
+                let dx = x as f64 + 0.5 - cx;
+                let left = n * n - dx * dx;
+                if left <= 0.0 {
                     continue;
                 }
-                for y in y0.max(w.low())..=y1.min(w.high() - 1) {
-                    let dy = (y as f64 + 0.5 - cy) / n;
-                    if dx * dx + dy * dy >= 1.0 {
+                for z in range(cz, low.z) {
+                    let dz = z as f64 + 0.5 - cz;
+                    let left = left - dz * dz;
+                    if left <= 0.0 {
                         continue;
                     }
-                    for z in z0..=z1 {
-                        let dz = (z as f64 + 0.5 - cz) / n;
-                        if dx * dx + dy * dy + dz * dz >= 1.0 {
-                            continue;
-                        }
-                        let i = number(x, y, z);
-                        if i >> 6 >= seen.len() {
-                            seen.resize((i >> 6) + 1, 0);
-                        }
-                        if seen[i >> 6] >> (i & 63) & 1 != 0 {
-                            continue;
-                        }
-                        seen[i >> 6] |= 1 << (i & 63);
-                        placed |= self.put(w, r, BlockPos::new(x, y, z));
+                    let half = left.sqrt();
+                    let from = (floor(cy - 0.5 - half) + 1).max(w.low());
+                    let to = ((cy - 0.5 + half).ceil() as i32 - 1).min(w.high() - 1);
+                    if from <= to {
+                        let s = &mut spans[((x - low.x) * wide + z - low.z) as usize];
+                        *s = (s.0.min(from), s.1.max(to));
                     }
                 }
+            }
+        }
+        let mut placed = false;
+        for (i, (from, to)) in spans.into_iter().enumerate() {
+            let (x, z) = (low.x + i as i32 / wide, low.z + i as i32 % wide);
+            for y in from..=to {
+                placed |= self.put(w, r, BlockPos::new(x, y, z));
             }
         }
         placed
@@ -157,7 +166,7 @@ impl Ore {
             }
             let bold = self.shy <= 0.0 || self.shy < 1.0 && r.next_float() >= self.shy;
             if !bold && Dir::ALL.iter().any(|d| w.get(p.rel(*d)).is_air()) {
-                continue;
+                return false;
             }
             if let Some(c) = w.chunks.get_mut(&ChunkPos::new(p.x >> 4, p.z >> 4)) {
                 let row = (p.y - MIN_Y) as usize;

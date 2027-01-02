@@ -75,8 +75,8 @@ public final class Suite implements ClientModInitializer {
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("voxspire", "minimap"), Minimap::draw);
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("voxspire", "helpers"), Suite::helpers);
         // Ours takes the place of the game's symbols.
-        HudElementRegistry.replaceElement(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.MOB_EFFECTS, old -> (g, t) -> {
-            if (!Status.effects()) old.extractRenderState(g, t);
+        HudElementRegistry.replaceElement(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.MOB_EFFECTS, old -> g -> {
+            if (!Status.effects()) old.extractRenderState(g);
         });
         ClientTickEvents.END_CLIENT_TICK.register(Suite::tick);
         ClientPlayConnectionEvents.DISCONNECT.register((l, m) -> m.execute(Suite::leave));
@@ -92,7 +92,7 @@ public final class Suite implements ClientModInitializer {
         return settings.recipes && recipes.matches(e);
     }
 
-    private static void helpers(net.minecraft.client.gui.GuiGraphicsExtractor g, net.minecraft.client.DeltaTracker time) {
+    private static void helpers(net.minecraft.client.gui.GuiGraphicsExtractor g) {
         Minecraft m = Minecraft.getInstance();
         if (m.player == null || m.level == null || m.debugEntries.isOverlayVisible()) return;
         if (m.gui.screen() == null || m.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen) {

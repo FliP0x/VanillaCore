@@ -4,9 +4,10 @@ param([string]$Folder = "$PSScriptRoot\data", [switch]$AcceptEula, [string]$Java
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # Downloads are many times slower with the progress bar.
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$version = '26.3'
+$version = '26.4.1'
 $done = "$Folder\ready.txt"
-if (Test-Path $done) { exit 0 }
+# An update of Voxspire can need the data of a newer Minecraft.
+if ((Test-Path $done) -and (Get-Content $done -Raw).Contains("Minecraft $version,")) { exit 0 }
 
 Write-Host ''
 Write-Host "Voxspire needs some data of Minecraft $version that we may not give you ourselves."

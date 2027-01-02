@@ -184,14 +184,15 @@ final class Finder extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mx, int my, float part) {
-        super.extractBackground(g, mx, my, part);
+    public void extractBackground(GuiGraphicsExtractor g) {
+        super.extractBackground(g);
         Canvas.panel(g, width / 2 - 128, 8, width / 2 + 128, height - 4);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float part) {
-        super.extractRenderState(g, mx, my, part);
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        int mx = g.mouseX(), my = g.mouseY();
+        super.extractRenderState(g);
         g.centeredText(font, title, width / 2, 16, Canvas.TEXT);
         String none = !Land.finds ? "This server cannot search chests" : Land.claimed == 0 ? "Claim the land around your chests first" : busy ? "Looking ..." : BOXES.isEmpty() ? "There is nothing in containers on your land" : "None of that on your land";
         if (rows.isEmpty()) g.centeredText(font, none, width / 2, 66, Canvas.FAINT);

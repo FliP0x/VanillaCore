@@ -81,7 +81,7 @@ fn fingerprint(w: &World, packets: u64) -> [u64; 4] {
 }
 
 fn load() {
-    crate::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../reference/26.3")).unwrap();
+    crate::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../reference/26.4.1")).unwrap();
 }
 
 /// Runs the same thing without skipping anything, then with different numbers of threads.

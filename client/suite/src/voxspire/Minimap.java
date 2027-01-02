@@ -1,6 +1,5 @@
 package voxspire;
 
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.phys.Vec3;
@@ -9,13 +8,13 @@ import net.minecraft.world.phys.Vec3;
 final class Minimap {
     private Minimap() {}
 
-    static void draw(GuiGraphicsExtractor g, DeltaTracker time) {
+    static void draw(GuiGraphicsExtractor g) {
         Minecraft m = Minecraft.getInstance();
         if (m.player == null || m.level == null || Suite.atlas == null) return;
         // The world map has a picture of its own.
         if (m.gui.screen() instanceof MapScreen || m.debugEntries.isOverlayVisible()) return;
         Suite.atlas.frame();
-        float part = time.getGameTimeDeltaPartialTick(true);
+        float part = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
         if (Suite.settings.markersInWorld) markers(g, m, part);
         if (Suite.settings.minimap) map(g, m, part);
         guide(g, m, part);

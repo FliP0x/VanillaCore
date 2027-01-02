@@ -1,0 +1,11 @@
+[package]
+name = "faulty"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+voxspire-plugin = { path = "../../crates/voxspire-plugin" }

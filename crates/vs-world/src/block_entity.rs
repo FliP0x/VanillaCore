@@ -75,7 +75,8 @@ pub enum Work {
     /// Disabled slots, one bit each, and ticks left of showing the crafting animation.
     Crafter { off: u16, flash: i32 },
     Book { page: i32 },
-    Disc { since: i64, length: i64 },
+    /// When the music began, how long it lasts (0 while nothing plays), and the slot of the chest above it came from.
+    Disc { since: i64, length: i64, slot: Option<i32> },
     /// Items a decorated pot shows behind, left, right and in front. Zero for none.
     Pot { sides: [u16; 4] },
 }
@@ -227,6 +228,8 @@ impl BlockEntity {
                 .with("front_text", s.sides[0].nbt())
                 .with("back_text", s.sides[1].nbt())
                 .with("is_waxed", s.waxed),
+            // Its command is for operators only.
+            Data::Other(_) if self.state.kind() == Kind::CommandBlock => Compound::new(),
             Data::Other(c) => (**c).clone(),
             Data::Items(i) if matches!(self.state.kind(), Kind::CampfireBlock | Kind::ShelfBlock) => {
                 Compound::new().with("Items", saved_items(&i.slots))
@@ -265,6 +268,11 @@ impl Moving {
     }
 }
 
+/// The same as Mojang's files have it since 26.4: a block as it usually is goes by its name alone.
+pub fn state_short(s: State) -> Nbt {
+    if vs_data::default_state(s.block()) == s { format!("minecraft:{}", s.block_info().name).as_str().into() } else { state_nbt(s).into() }
+}
+
 pub fn state_nbt(s: State) -> Compound {
     let info = s.block_info();
     let mut c = Compound::new().with("id", format!("minecraft:{}", info.name).as_str());
@@ -272,7 +280,7 @@ pub fn state_nbt(s: State) -> Compound {
     let mut any = false;
     for (p, v) in info.properties(s) {
         any = true;
-        props.set(vs_data::ids::Prop::NAMES[p as usize], vs_data::value_name(p, v).as_str());
+        props.set(vs_data::ids::Prop::NAMES[p as usize], info.value_name(p, v).as_str());
     }
     if any {
         c.set("properties", props);

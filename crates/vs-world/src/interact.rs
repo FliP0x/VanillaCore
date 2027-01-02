@@ -1,5 +1,6 @@
 //! Using items, blocks and entities.
 
+use crate::rare::{self, Rare};
 use crate::advance::{Feat, Snap};
 use crate::block_entity::Data;
 use crate::blocks::{click, connect, fluid, place, redstone};
@@ -13,17 +14,19 @@ use crate::loot::Case;
 use crate::menu;
 use crate::player::wrap_degrees;
 use crate::pos::{BlockPos, Dir, PosExt};
+use crate::stats::Stat;
 use crate::update::{Source, flag};
 use crate::world::World;
 use rustc_hash::FxHashMap;
 use std::path::Path;
 use std::sync::OnceLock;
 use vs_data::ids::{
-    game_event as ev,
+    custom_stat, game_event as ev,
     BlockTag, EFFECT_NAMES, ItemKind, Kind, POTION_NAMES, Prop, block, component, damage, effect, item, particle, play_out, sound, val,
 };
 use vs_data::{AIR, DataError, State, data, default_state};
 use vs_math::random::RandomSource;
+use vs_plugin::kit::{Event, On};
 use vs_net::nbt::{Compound, Nbt};
 use vs_net::{Reader, Result, Writer};
 
@@ -126,7 +129,7 @@ pub fn load(root: &Path) -> std::result::Result<(), DataError> {
     let mut all: [FxHashMap<u16, Change>; 3] = Default::default();
     for (t, name) in all.iter_mut().zip(TOOL_NAMES) {
         let f = root.join(format!("datagen/generated/data/minecraft/block_transformer/{name}.json"));
-        let text = std::fs::read(&f).map_err(|e| DataError::Io(f.display().to_string(), e))?;
+        let text = vs_data::files::read(&f).map_err(|e| DataError::Io(f.display().to_string(), e))?;
         let json: serde_json::Value = serde_json::from_slice(&text).map_err(|e| DataError::Json(f.display().to_string(), e))?;
         for j in json.as_array().into_iter().flatten() {
             for r in j["block_state_provider"]["rules"].as_array().into_iter().flatten() {
@@ -245,14 +248,17 @@ pub fn use_on(e: &mut Entity, w: &mut World, r: &mut Reader) -> Result<()> {
         return Ok(());
     }
     let c = p.corner();
-    let h = Hit { at: [c[0] + at[0] as f64, c[1] + at[1] as f64, c[2] + at[2] as f64], block: p, face, inside };
+    let h = Hit { at: [c[0] + at[0] as f64, c[1] + at[1] as f64, c[2] + at[2] as f64], block: p, face, inside, edge: false };
     if at.iter().any(|v| !((*v as f64 - 0.5).abs() < 1.0000001)) {
         return Ok(());
     }
     if p.y >= w.high() || p.y < w.low() {
-        let key = if p.y >= w.high() { "build.tooHigh" } else { "build.tooLow" };
-        let limit = if p.y >= w.high() { w.high() - 1 } else { w.low() };
-        e.p().hint(Compound::new().with("translate", key).with("color", "red").with("with", vec![Nbt::from(limit)]).into());
+        let high = p.y >= w.high();
+        beyond(e, high, if high { w.high() - 1 } else { w.low() });
+    } else if !w.env.border().has(p) {
+        // Nothing can be done out there.
+    } else if !crate::plugins::allow_on(e, w, On::Use, p, face.name(), off) {
+        // It has been told why.
     } else if off && w.env.game_time < e.p().calm {
         // Belongs to the click that the other hand has done.
     } else if !off && !e.p().is_teleporting() && w.is_customer(p, e) {
@@ -277,9 +283,12 @@ pub fn use_on(e: &mut Entity, w: &mut World, r: &mut Reader) -> Result<()> {
     } else if !e.p().is_teleporting() {
         match click_block(e, w, &h, off) {
             Did::Told => e.swing(w, off, true),
-            Did::Pass | Did::Fail if face == Dir::Up && p.y >= w.high() - 1 && !e.p().inv.hand(off).is_empty() => {
-                let key = Compound::new().with("translate", "build.tooHigh").with("color", "red").with("with", vec![Nbt::from(w.high() - 1)]);
-                e.p().hint(key.into());
+            Did::Pass | Did::Fail if wants_to_place(e, off) => {
+                if face == Dir::Up && p.y >= w.high() - 1 {
+                    beyond(e, true, w.high() - 1);
+                } else if face == Dir::Down && p.y <= w.low() {
+                    beyond(e, false, w.low());
+                }
             }
             _ => {}
         }
@@ -287,6 +296,19 @@ pub fn use_on(e: &mut Entity, w: &mut World, r: &mut Reader) -> Result<()> {
     crate::dig::resend(e, w, p);
     crate::dig::resend(e, w, p.rel(face));
     Ok(())
+}
+
+/// Tells that nothing can be built any higher or lower.
+fn beyond(e: &mut Entity, high: bool, limit: i32) {
+    let key = if high { "build.tooHigh" } else { "build.tooLow" };
+    e.p().hint(Compound::new().with("translate", key).with("color", "red").with("with", vec![Nbt::from(limit)]).into());
+}
+
+/// `wasBlockPlacementAttempt`.
+fn wants_to_place(e: &Entity, off: bool) -> bool {
+    let Some(it) = e.player().map(|p| p.inv.hand(off)) else { return false };
+    let puts = it.info().block.is_some() || matches!(it.info().kind, ItemKind::BucketItem | ItemKind::MobBucketItem) && !it.is(item::BUCKET);
+    !it.is_empty() && (puts || it.is(item::FLINT_AND_STEEL) || it.is(item::FIRE_CHARGE)) && !cooling(e, it)
 }
 
 /// Whether a click with this on a waystone is meant for the waystone.
@@ -331,17 +353,39 @@ fn click(e: &mut Entity, w: &mut World, h: &Hit, off: bool) -> Did {
         return Did::Pass;
     }
     let d = item_on(e, w, h, off, &it);
+    if d.worked() {
+        e.count(Stat::used(it.item), 1);
+    }
     if e.creative() && e.p().inv.hand(off).item == it.item {
         e.p().inv.hand_mut(off).count = it.count;
     }
     d
 }
 
+/// `FlintAndSteelItem.playSound`.
+pub fn flint_sound(w: &mut World, p: BlockPos, by: crate::update::Source) {
+    let pitch = w.rng.next_float() * 0.4 + 0.8;
+    w.sound_at(None, p.center(), sound::ITEM_FLINTANDSTEEL_USE, by, 1.0, pitch);
+}
+
+/// `FireChargeItem.playSound`.
+pub fn charge_sound(w: &mut World, p: BlockPos) {
+    let pitch = (w.rng.next_float() - w.rng.next_float()) * 0.2 + 1.0;
+    w.sound(None, p, sound::ITEM_FIRECHARGE_USE, 1.0, pitch);
+}
+
 fn cooling(e: &Entity, it: &Stack) -> bool {
     e.player().is_some_and(|p| p.cooldowns.iter().any(|c| c.0 == it.item && c.1 > e.ticks))
 }
 
-pub fn cool_down(e: &mut Entity, kind: u16, ticks: i32) {
+pub fn cool_down(e: &mut Entity, w: &mut World, kind: u16, mut ticks: i32) {
+    if rare::on(Rare::Cooldown) {
+        let ev = rare::with_item(Event { number: ticks as f64, ..rare::some() }, &Stack::new(kind, 1));
+        match w.rare(Some(e), Rare::Cooldown, ev) {
+            Some(ev) => ticks = ev.number as i32,
+            None => return,
+        }
+    }
     let until = e.ticks + ticks;
     let p = e.p();
     p.cooldowns.retain(|c| c.0 != kind);
@@ -362,7 +406,7 @@ fn item_on(e: &mut Entity, w: &mut World, h: &Hit, off: bool, it: &Stack) -> Did
         return Did::Pass;
     }
     match it.info().kind {
-        PlaceOnWaterBlockItem => Did::Pass,
+        PlaceOnFluidBlockItem => Did::Pass,
         SolidBucketItem => {
             let d = put_block(e, w, h, off, it);
             if d.worked() && !e.creative() {
@@ -376,7 +420,7 @@ fn item_on(e: &mut Entity, w: &mut World, h: &Hit, off: bool, it: &Stack) -> Did
             }
             let c = place::Place::new(w, p, h.face, h.at, h.inside, (e.yaw, e.pitch), e.flags.sneaking, it.item);
             let yaw = ((wrap_degrees(e.yaw - 180.0) + 22.5) / 45.0).floor() * 45.0;
-            let ok = mob::place_armor_stand(w, c.pos, yaw, it);
+            let ok = mob::place_armor_stand(w, c.pos, yaw, it).is_some_and(|id| rare::put(e, w, id, p, h.face, off));
             if ok {
                 let at = c.pos.corner();
                 w.notice_at(ev::ENTITY_PLACE, [at[0] + 0.5, at[1], at[2] + 0.5], e, None);
@@ -385,7 +429,9 @@ fn item_on(e: &mut Entity, w: &mut World, h: &Hit, off: bool, it: &Stack) -> Did
             done(ok)
         }
         BoneMealItem => {
-            let top = if crate::blocks::grow::bone_meal(w, p) {
+            let top = if !w.rare_ok(Some(&mut *e), Rare::Fertilize, |w, _| rare::at(w, p)) {
+                return Did::Fail;
+            } else if crate::blocks::grow::bone_meal(w, p) {
                 p
             } else if w.firm(s, p, h.face, vs_data::Support::Full) && crate::blocks::grow::water_plants(w, next, Some(h.face)) {
                 next
@@ -403,7 +449,7 @@ fn item_on(e: &mut Entity, w: &mut World, h: &Hit, off: bool, it: &Stack) -> Did
             w.sound_at(None, p.center(), sound::ITEM_LODESTONE_COMPASS_LOCK, Source::Players, 1.0, 1.0);
             let mut c = it.with_count(1);
             let mut o = Writer::new();
-            o.bool(true).str(&format!("minecraft:{}", w.env.dimension.name())).pos(p.x, p.y, p.z).bool(true);
+            o.bool(true).str(&w.env.dimension.full()).pos(p.x, p.y, p.z).bool(true);
             c.set(component::LODESTONE_TRACKER, Value::Raw(o.0.into()));
             if !e.creative() && it.count == 1 {
                 *e.p().inv.hand_mut(off) = c;
@@ -429,7 +475,10 @@ fn item_on(e: &mut Entity, w: &mut World, h: &Hit, off: bool, it: &Stack) -> Did
             if !s.is(block::OBSIDIAN) && !s.is(block::BEDROCK) || !w.get(up).is_air() || w.entities.any(&area, |o| !o.is_spectator()) {
                 return Did::Fail;
             }
-            vehicle::place_crystal(w, [c[0] + 0.5, c[1], c[2] + 0.5], false);
+            let id = vehicle::place_crystal(w, [c[0] + 0.5, c[1], c[2] + 0.5], false);
+            if !rare::put(e, w, id, p, h.face, off) {
+                return Did::Fail;
+            }
             w.notice_by(ev::ENTITY_PLACE, up, e);
             crate::fight::crystal_placed(w);
             use_up(e, off);
@@ -438,18 +487,16 @@ fn item_on(e: &mut Entity, w: &mut World, h: &Hit, off: bool, it: &Stack) -> Did
         FireChargeItem | FlintAndSteelItem => {
             let Some((at, fire)) = click::try_light(w, p, h.face, e.yaw) else { return Did::Fail };
             if it.info().kind == FlintAndSteelItem {
-                let pitch = w.rng.next_float() * 0.4 + 0.8;
-                w.sound(me, at, sound::ITEM_FLINTANDSTEEL_USE, 1.0, pitch);
+                flint_sound(w, at, crate::update::Source::Players);
                 w.set(at, fire, flag::ALL | 8);
                 e.wear_down(w, gear(off), 1);
             } else {
-                let pitch = (w.rng.next_float() - w.rng.next_float()) * 0.2 + 1.0;
-                w.sound(None, at, sound::ITEM_FIRECHARGE_USE, 1.0, pitch);
+                charge_sound(w, at);
                 w.set_all(at, fire);
                 use_up(e, off);
             }
             w.notice_by(if at == p { ev::BLOCK_CHANGE } else { ev::BLOCK_PLACE }, at, e);
-            if w.env.dimension != vs_data::Dimension::End && w.get(at).tag(BlockTag::Fire) && w.get(at.rel(Dir::Down)).is(block::OBSIDIAN) {
+            if w.env.dimension.kind() != vs_data::Dimension::End && w.get(at).tag(BlockTag::Fire) && w.get(at.rel(Dir::Down)).is(block::OBSIDIAN) {
                 crate::note!("{} lit a fire on obsidian at {} {} {}, but there is no complete portal frame around it", e.p().profile.name, at.x, at.y, at.z);
             }
             Did::Done
@@ -464,7 +511,7 @@ fn item_on(e: &mut Entity, w: &mut World, h: &Hit, off: bool, it: &Stack) -> Did
             use_up(e, off);
             Did::Done
         }
-        HangingEntityItem | ItemFrameItem => match vehicle::hang(w, next, h.face, it) {
+        HangingEntityItem | ItemFrameItem => match vehicle::hang(w, Some(e), next, h.face, it) {
             Some(true) => {
                 use_up(e, off);
                 Did::Done
@@ -485,8 +532,7 @@ fn item_on(e: &mut Entity, w: &mut World, h: &Hit, off: bool, it: &Stack) -> Did
             Some(false) => Did::Fail,
             _ => Did::Done,
         },
-        LeadItem if s.tag(BlockTag::Fences) => if mob::tie_to(w, p, e.id) {
-            w.notice_by(ev::BLOCK_ATTACH, p, e);
+        LeadItem if s.tag(BlockTag::Fences) => if crate::entity::lead::tie_to(w, p, e) {
             Did::Told
         } else {
             Did::Pass
@@ -497,7 +543,10 @@ fn item_on(e: &mut Entity, w: &mut World, h: &Hit, off: bool, it: &Stack) -> Did
             }
             let up = if s.val(Prop::Shape) >= 2 && s.val(Prop::Shape) <= 5 { 0.5 } else { 0.0 };
             let c = p.corner();
-            vehicle::place_cart(w, [c[0] + 0.5, c[1] + 0.0625 + up, c[2] + 0.5], it);
+            let id = vehicle::place_cart(w, [c[0] + 0.5, c[1] + 0.0625 + up, c[2] + 0.5], it);
+            if id.is_some_and(|id| !rare::put(e, w, id, p, h.face, off)) {
+                return Did::Fail;
+            }
             w.notice_by(ev::ENTITY_PLACE, p, e);
             use_up(e, off);
             Did::Done
@@ -599,9 +648,14 @@ fn put_block(e: &mut Entity, w: &mut World, h: &Hit, off: bool, it: &Stack) -> D
     let c = place::Place::new(w, h.block, h.face, h.at, h.inside, (e.yaw, e.pitch), e.flags.sneaking, it.item);
     let Some((p, s)) = place_at(w, &c, it, Some(e)) else { return Did::Fail };
     let t = s.block_info();
-    w.sound(Some(e.id), p, t.place_sound, (t.volume + 1.0) / 2.0, t.pitch * 0.8);
+    let snd = if it.is(item::POWDER_SNOW_BUCKET) { sound::ITEM_BUCKET_EMPTY_POWDER_SNOW as _ } else { t.place_sound };
+    w.sound(Some(e.id), p, snd, (t.volume + 1.0) / 2.0, t.pitch * 0.8);
     crate::advance::did(e, w, &Feat::Placed(p));
     use_up(e, off);
+    if w.heeds(On::Placed) {
+        let ev = Event { block: crate::plugins::block(w, p, s), ..crate::plugins::event(On::Placed) };
+        crate::plugins::tell(Some(e), w, ev);
+    }
     Did::Done
 }
 
@@ -624,6 +678,13 @@ pub fn place_at(w: &mut World, c: &place::Place, it: &Stack, by: Option<&mut Ent
     }
     let mut s = place::item_state(w, c)?;
     let p = c.pos;
+    let mut by = by;
+    if let Some(e) = by.as_deref_mut()
+        && w.heeds(On::Place)
+        && !crate::plugins::allow(e, w, Event { block: crate::plugins::block(w, p, s), item: crate::plugins::an_item(it), text: c.face.name().into(), screen: crate::paper::state_name(s), ..crate::plugins::event(On::Place) })
+    {
+        return None;
+    }
     if kind == ItemKind::DoubleHighBlockItem {
         let up = p.rel(Dir::Up);
         let to = if w.get(up).is_water() { default_state(block::WATER) } else { AIR };
@@ -726,7 +787,7 @@ fn placed_by(w: &mut World, s: State, p: BlockPos, _it: &Stack, by: Option<&mut 
         }
         StandingSignBlock | WallSignBlock | CeilingHangingSignBlock | WallHangingSignBlock => {
             if let Some(e) = by {
-                click::edit_sign(e, w, p, 0);
+                click::edit_sign(e, w, p, 0, "place");
             }
         }
         DriedGhastBlock => {
@@ -749,6 +810,9 @@ pub fn use_item(e: &mut Entity, w: &mut World, r: &mut Reader) -> Result<()> {
     *a = (*a).max(number);
     let it = e.p().inv.hand(off).clone();
     if it.is_empty() || e.is_dead() || e.is_spectator() || cooling(e, &it) || w.env.game_time < e.p().calm {
+        return Ok(());
+    }
+    if w.heeds(On::UseItem) && !crate::plugins::allow(e, w, Event { item: crate::plugins::an_item(&it), screen: crate::plugins::hand(off), ..crate::plugins::event(On::UseItem) }) {
         return Ok(());
     }
     if yaw.is_finite() && pitch.is_finite() {
@@ -777,18 +841,24 @@ fn use_in_air(e: &mut Entity, w: &mut World, off: bool, it: &Stack) -> Did {
     use ItemKind::*;
     let me = Some(e.id);
     let near = it.info();
-    let thrown = matches!(near.kind, EggItem | SnowballItem | EnderpearlItem | ExperienceBottleItem | WindChargeItem | SpawnEggItem);
+    let thrown = matches!(near.kind, EggItem | SnowballItem | IceBallItem | EnderpearlItem | ExperienceBottleItem | WindChargeItem | SpawnEggItem);
     if thrown && w.protected_around(e.block(), e.uuid) {
         e.refuse();
         menu::resend(e, w);
         return Did::Fail;
     }
+    let flies = thrown && near.kind != SpawnEggItem || matches!(near.kind, SplashPotionItem | LingeringPotionItem | EnderEyeItem) || near.kind == CrossbowItem && !shot::loaded(it).is_empty();
+    if flies && !shot::allowed(e, w, it) {
+        return Did::Fail;
+    }
     let seconds = near.components["minecraft:use_cooldown"]["seconds"].as_f64();
+    let casts = e.player().is_some_and(|p| p.fishing.is_none_or(|f| w.entities.get(f).is_none()));
     let d = match near.kind {
-        EggItem | SnowballItem | EnderpearlItem | ExperienceBottleItem | SplashPotionItem | LingeringPotionItem => {
+        EggItem | SnowballItem | IceBallItem | EnderpearlItem | ExperienceBottleItem | SplashPotionItem | LingeringPotionItem => {
             let (snd, from, up, power) = match near.kind {
                 EggItem => (sound::ENTITY_EGG_THROW, Source::Players, 0.0, 1.5),
                 SnowballItem => (sound::ENTITY_SNOWBALL_THROW, Source::Neutral, 0.0, 1.5),
+                IceBallItem => (sound::ENTITY_ICE_BALL_THROW, Source::Players, 0.0, 1.5),
                 EnderpearlItem => (sound::ENTITY_ENDER_PEARL_THROW, Source::Neutral, 0.0, 1.5),
                 ExperienceBottleItem => (sound::ENTITY_EXPERIENCE_BOTTLE_THROW, Source::Neutral, -20.0, 0.7),
                 SplashPotionItem => (sound::ENTITY_SPLASH_POTION_THROW, Source::Players, -20.0, 0.5),
@@ -811,6 +881,8 @@ fn use_in_air(e: &mut Entity, w: &mut World, off: bool, it: &Stack) -> Did {
             let me = e.id;
             let ride = e.vehicle.filter(|v| w.entities.get(*v).is_some_and(|v| v.kind == kind && v.riders.first() == Some(&me) && !v.gear(Gear::Saddle).is_empty()));
             if !ride.and_then(|v| w.with_entity(v, |_, v| crate::entity::ai::boost(v))).unwrap_or(false) {
+                // Driving an animal on wears it down instead of counting.
+                e.count(Stat::used(it.item), 1);
                 return Did::Pass;
             }
             let g = if off { Gear::OffHand } else { Gear::Hand };
@@ -831,12 +903,18 @@ fn use_in_air(e: &mut Entity, w: &mut World, off: bool, it: &Stack) -> Did {
             if !e.flags.gliding {
                 return Did::Pass;
             }
+            if !w.rare_ok(Some(&mut *e), Rare::Boost, |_, _| rare::with_item(Event { screen: crate::plugins::hand(off), ..rare::some() }, it)) {
+                return Did::Fail;
+            }
+            if crate::entity::lead::cut(e, w, None) {
+                w.sound_at(None, e.pos, vs_data::ids::sound::ITEM_LEAD_BREAK, crate::update::Source::Neutral, 1.0, 1.0);
+            }
             shot::firework(w, e.pos, it, me, true, false);
             use_up(e, off);
             Did::Done
         }
         BowItem => {
-            if !e.creative() && shot::ammo(e, false).is_none() {
+            if !e.creative() && shot::ready(e, w, it, false).is_none() {
                 return Did::Fail;
             }
             start(e, off);
@@ -849,9 +927,10 @@ fn use_in_air(e: &mut Entity, w: &mut World, off: bool, it: &Stack) -> Did {
                 e.p().inv.hand_mut(off).unset(component::CHARGED_PROJECTILES);
                 shot::volley(e, w, off, loaded, power, true, true);
                 w.feat(e.id, Feat::FiredCrossbow);
+                e.count(Stat::used(it.item), 1);
                 return Did::Quiet;
             }
-            if shot::ammo(e, true).is_none() {
+            if shot::ready(e, w, it, true).is_none() {
                 return Did::Fail;
             }
             start(e, off);
@@ -872,7 +951,11 @@ fn use_in_air(e: &mut Entity, w: &mut World, off: bool, it: &Stack) -> Did {
         EmptyMapItem => {
             use_up(e, off);
             w.sound_at(None, e.pos, sound::UI_CARTOGRAPHY_TABLE_TAKE_RESULT, Source::Players, 1.0, 1.0);
-            let map = crate::maps::start(w, e.block());
+            let mut map = crate::maps::start(w, e.block());
+            if rare::on(Rare::Map) {
+                let ev = rare::with_item(Event { data: rare::pack(&[map.clone()]), ..rare::some() }, &Stack::new(vs_data::ids::item::MAP, 1));
+                map = w.rare(Some(&mut *e), Rare::Map, ev).and_then(|ev| crate::paper::unpack_items(&ev.data).pop()).unwrap_or(map);
+            }
             if e.p().inv.hand(off).is_empty() { *e.p().inv.hand_mut(off) = map } else { e.give(w, map) }
             Did::Done
         }
@@ -890,7 +973,7 @@ fn use_in_air(e: &mut Entity, w: &mut World, off: bool, it: &Stack) -> Did {
             start(e, off);
             w.sound_at(me, e.pos, snd, Source::Records, 16.0, 1.0);
             w.notice_at(ev::INSTRUMENT_PLAY, e.pos, e, None);
-            cool_down(e, it.item, 140);
+            cool_down(e, w, it.item, 140);
             Did::Quiet
         }
         BoatItem => use_boat(e, w, off, it),
@@ -899,6 +982,7 @@ fn use_in_air(e: &mut Entity, w: &mut World, off: bool, it: &Stack) -> Did {
                 w.sound_at(None, e.pos, sound::ITEM_BOTTLE_FILL_DRAGONBREATH, Source::Neutral, 1.0, 1.0);
                 w.notice_at(ev::FLUID_PICKUP, e.pos, e, None);
                 fill(e, w, off, Stack::new(item::DRAGON_BREATH, 1), true);
+                e.count(Stat::used(it.item), 1);
                 return Did::Done;
             }
             let Some(h) = looked_at(e, w, Aim::OutlineOrSource) else { return Did::Pass };
@@ -911,7 +995,7 @@ fn use_in_air(e: &mut Entity, w: &mut World, off: bool, it: &Stack) -> Did {
             Did::Done
         }
         BucketItem | MobBucketItem => use_bucket(e, w, off, it),
-        PlaceOnWaterBlockItem => {
+        PlaceOnFluidBlockItem => {
             let Some(h) = looked_at(e, w, Aim::OutlineOrSource) else { return Did::Fail };
             put_block(e, w, &Hit { block: h.block.rel(Dir::Up), ..h }, off, it)
         }
@@ -935,8 +1019,21 @@ fn use_in_air(e: &mut Entity, w: &mut World, off: bool, it: &Stack) -> Did {
         }
         _ => use_component(e, w, off, it),
     };
+    let done = match near.kind {
+        EggItem | SnowballItem | IceBallItem | EnderpearlItem | ExperienceBottleItem | SplashPotionItem | LingeringPotionItem | WindChargeItem | FireworkRocketItem
+        | EmptyMapItem | BoatItem | BottleItem | BucketItem | MobBucketItem | SpawnEggItem | WritableBookItem | WrittenBookItem | SpyglassItem | InstrumentItem
+        | PlaceOnFluidBlockItem => d.worked(),
+        EnderEyeItem => d == Did::Told,
+        FishingRodItem => casts,
+        BowItem | CrossbowItem | TridentItem | BundleItem | FoodOnAStickItem => false,
+        // Clothes are put on; everything else ends later.
+        _ => d == Did::Done,
+    };
+    if done {
+        e.count(Stat::used(it.item), 1);
+    }
     if let (Some(s), true) = (seconds, d == Did::Done) {
-        cool_down(e, it.item, (s * 20.0) as i32);
+        cool_down(e, w, it.item, (s * 20.0) as i32);
     }
     d
 }
@@ -954,7 +1051,7 @@ fn use_component(e: &mut Entity, w: &mut World, off: bool, it: &Stack) -> Did {
     if !c["minecraft:equippable"].is_null() && c["minecraft:equippable"]["swappable"] != false {
         let Some(g) = menu::gear_of(it).filter(|g| Gear::ARMOR.contains(g)) else { return Did::Pass };
         let worn = e.gear(g).clone();
-        if worn.enchantment(Some(ENCHANTS.binding)) > 0 && !e.creative() || worn.same(it) {
+        if crate::charms::binds(&worn) && !e.creative() || worn.same(it) {
             return Did::Fail;
         }
         if let Some(slot) = e.gear_mut(g) {
@@ -987,7 +1084,7 @@ fn use_boat(e: &mut Entity, w: &mut World, off: bool, it: &Stack) -> Did {
     if w.entities.any(&area, |o| o.id != me && !o.is_spectator() && !o.removed && crate::geo::inside(&o.aabb(), eyes)) {
         return Did::Pass;
     }
-    if !vehicle::place_boat(w, Some(e), h.at, e.yaw, it) {
+    if !vehicle::place_boat(w, Some(e), h.at, e.yaw, it).is_some_and(|id| rare::put(e, w, id, h.block, h.face, off)) {
         return Did::Fail;
     }
     w.notice_at(ev::ENTITY_PLACE, h.at, e, None);
@@ -1000,14 +1097,23 @@ fn use_bucket(e: &mut Entity, w: &mut World, off: bool, it: &Stack) -> Did {
     let empty = it.is(item::BUCKET);
     let Some(h) = looked_at(e, w, if empty { Aim::OutlineOrSource } else { Aim::Outline }) else { return Did::Pass };
     let (p, next) = (h.block, h.block.rel(h.face));
+    if !w.env.border().has(p) {
+        return Did::Fail;
+    }
     if w.protected(p, e.uuid) {
         e.refuse();
         return Did::Fail;
     }
-    if !may_build(e) {
+    if !may_build(e) || !crate::plugins::allow_on(e, w, On::Use, p, h.face.name(), off) {
         return Did::Fail;
     }
     if empty {
+        if let Some(i) = fluid_in(w.get(p))
+            && !w.rare_ok(Some(&mut *e), Rare::FillBucket, |w, _| rare::with_item(Event { screen: h.face.name().into(), ..rare::at(w, p) }, &Stack::new(i, 1)))
+        {
+            crate::menu::resend(e, w);
+            return Did::Fail;
+        }
         let Some((got, snd)) = take_fluid(w, p) else { return Did::Fail };
         w.notice_by(ev::FLUID_PICKUP, p, e);
         e.sound(w, snd, 1.0, 1.0);
@@ -1026,10 +1132,22 @@ fn use_bucket(e: &mut Entity, w: &mut World, off: bool, it: &Stack) -> Did {
     if !pour(w, at, it, me, sneak) && !(at == p && pour(w, next, it, me, false)) {
         return Did::Fail;
     }
-    w.notice_by(ev::FLUID_PLACE, at, e);
     crate::advance::did(e, w, &Feat::Placed(at));
-    fill(e, w, off, Stack::new(item::BUCKET, 1), true);
+    if !e.creative() {
+        fill(e, w, off, Stack::new(item::BUCKET, 1), true);
+    }
     Did::Done
+}
+
+/// What a bucket would be full of.
+fn fluid_in(s: State) -> Option<u16> {
+    match s.kind() {
+        Kind::LiquidBlock if s.val(Prop::Level) != 0 => None,
+        Kind::LiquidBlock if s.is_lava() => Some(item::LAVA_BUCKET),
+        Kind::PowderSnowBlock => Some(item::POWDER_SNOW_BUCKET),
+        Kind::LiquidBlock | Kind::BubbleColumnBlock => Some(item::WATER_BUCKET),
+        _ => s.on(Prop::Waterlogged).then_some(item::WATER_BUCKET),
+    }
 }
 
 /// `BucketPickup.pickupBlock`: takes a block's fluid away as a full bucket.
@@ -1072,6 +1190,7 @@ pub fn pour(w: &mut World, p: BlockPos, it: &Stack, by: Option<i32>, sneaking: b
             return false;
         }
         w.set_all(p, default_state(block::POWDER_SNOW));
+        w.notice_from(ev::FLUID_PLACE, p.center(), by);
         w.sound(by, p, sound::ITEM_BUCKET_EMPTY_POWDER_SNOW, 1.0, 1.0);
         return true;
     }
@@ -1083,21 +1202,26 @@ pub fn pour(w: &mut World, p: BlockPos, it: &Stack, by: Option<i32>, sneaking: b
         return false;
     }
     let kind = it.info().entity;
+    let release = |w: &mut World| {
+        if let Some(k) = kind {
+            mob::from_bucket(w, k, p, it);
+            w.notice_from(ev::ENTITY_PLACE, p.center(), by);
+        }
+    };
     if kind == Some(vs_data::ids::entity::SULFUR_CUBE) {
         w.sound_at(by, p.center(), sound::ITEM_BUCKET_EMPTY_SULFUR_CUBE, Source::Neutral, 1.0, 1.0);
-        mob::from_bucket(w, vs_data::ids::entity::SULFUR_CUBE, p, it);
+        release(w);
         return true;
     }
     if !lava && w.env.is_hot() {
         let pitch = 2.6 + (w.rng.next_float() - w.rng.next_float()) * 0.8;
         w.sound_at(by, p.center(), sound::BLOCK_FIRE_EXTINGUISH, Source::Blocks, 0.5, pitch);
-        w.particles(particle::LARGE_SMOKE, [p.x as f64, p.y as f64, p.z as f64], 8, [1.0; 3], 0.0);
-        if let Some(k) = kind {
-            mob::from_bucket(w, k, p, it);
-        }
+        w.particles_fully(particle::LARGE_SMOKE, |_| {}, [p.x as f64, p.y as f64, p.z as f64], 8, [1.0; 3], [0.0; 3], 1);
+        release(w);
         return true;
     }
-    if into && fluid::holds_liquid(s) {
+    // Water poured into kelp or something that is wet already is simply gone.
+    if !lava && fluid::holds_liquid(s) {
         fluid::fill(w, s, p, true);
     } else {
         if over && !s.is_liquid_block() {
@@ -1109,13 +1233,16 @@ pub fn pour(w: &mut World, p: BlockPos, it: &Stack, by: Option<i32>, sneaking: b
     }
     let (snd, from) = match (lava, kind) {
         (true, _) => (sound::ITEM_BUCKET_EMPTY_LAVA, Source::Blocks),
+        (_, Some(vs_data::ids::entity::AXOLOTL)) => (sound::ITEM_BUCKET_EMPTY_AXOLOTL, Source::Neutral),
+        (_, Some(vs_data::ids::entity::TADPOLE)) => (sound::ITEM_BUCKET_EMPTY_TADPOLE, Source::Neutral),
         (_, Some(_)) => (sound::ITEM_BUCKET_EMPTY_FISH, Source::Neutral),
         _ => (sound::ITEM_BUCKET_EMPTY, Source::Blocks),
     };
     w.sound_at(by, p.center(), snd, from, 1.0, 1.0);
-    if let Some(k) = kind {
-        mob::from_bucket(w, k, p, it);
+    if kind.is_none() {
+        w.notice_from(ev::FLUID_PLACE, p.center(), by);
     }
+    release(w);
     true
 }
 
@@ -1151,6 +1278,14 @@ pub fn stop_using(e: &mut Entity) {
     }
 }
 
+/// `completeUsingItem`.
+pub fn use_to_the_end(e: &mut Entity, w: &mut World) {
+    if let Some(off) = e.living.as_ref().and_then(|l| l.using.as_ref()).map(|u| u.off_hand) {
+        finish(e, w, off);
+        stop_using(e);
+    }
+}
+
 /// `updatingUsingItem`.
 pub fn tick_using(e: &mut Entity, w: &mut World) {
     let Some(u) = e.living.as_ref().and_then(|l| l.using.clone()) else { return };
@@ -1159,7 +1294,7 @@ pub fn tick_using(e: &mut Entity, w: &mut World) {
         return stop_using(e);
     }
     let held = u.total - u.left;
-    if now.is(item::SPYGLASS) && e.player().is_some() {
+    if e.player().is_some() {
         crate::advance::did(e, w, &Feat::Uses(now.item));
     }
     match now.info().kind {
@@ -1204,26 +1339,37 @@ fn finish(e: &mut Entity, w: &mut World, off: bool) {
     if c.is_null() {
         return;
     }
+    if e.player().is_some() && w.heeds(On::Eat) && !crate::plugins::allow(e, w, Event { item: crate::plugins::an_item(&it), screen: crate::plugins::hand(off), ..crate::plugins::event(On::Eat) }) {
+        return;
+    }
     munch(e, w, &it);
+    if it.info().food.is_some() {
+        let snd = c["sound"].as_str().and_then(vs_data::sound_id).unwrap_or(sound::ENTITY_GENERIC_EAT);
+        let pitch = 1.0 + 0.4 * (e.rng.next_float() - e.rng.next_float());
+        e.sound(w, snd, 1.0, pitch);
+    }
     if e.player().is_some() {
-        w.feat(e.id, Feat::Ate(it.item));
+        e.count(Stat::used(it.item), 1);
+        w.feat(e.id, Feat::Ate(it.clone()));
     }
     let drink = c["animation"] == "drink";
     w.notice_at(if drink { ev::DRINK } else { ev::EAT }, e.pos, e, None);
     if let (Some(f), true) = (&it.info().food, e.player().is_some()) {
         e.p().food.eat(f.nutrition, f.saturation);
+        // The one who eats hears it from their own game.
         let pitch = 0.9 + w.rng.next_float() * 0.1;
-        w.sound_at(None, e.pos, sound::ENTITY_PLAYER_BURP, Source::Players, 0.5, pitch);
+        w.sound_at(Some(e.id), e.pos, sound::ENTITY_PLAYER_BURP, Source::Players, 0.5, pitch);
     }
+    let why = if it.is(item::MILK_BUCKET) { "milk" } else if c["animation"] == "drink" { "potion_drink" } else { "food" };
     for x in contents(&it) {
-        apply(e, w, x, 1.0, None);
+        crate::rare::because(why, || apply(e, w, x, 1.0, None));
     }
     for x in c["on_consume_effects"].as_array().into_iter().flatten() {
-        consumed(e, w, x);
+        crate::rare::because(why, || consumed(e, w, x));
     }
     let seconds = it.info().components["minecraft:use_cooldown"]["seconds"].as_f64();
     if let (Some(s), true) = (seconds, e.player().is_some()) {
-        cool_down(e, it.item, (s * 20.0) as i32);
+        cool_down(e, w, it.item, (s * 20.0) as i32);
     }
     if e.creative() {
         return;
@@ -1260,10 +1406,10 @@ fn consumed(e: &mut Entity, w: &mut World, x: &serde_json::Value) {
         }
         "remove_effects" => {
             if let Some(k) = x["effects"].as_str().and_then(effect_id) {
-                e.remove_effect(k);
+                e.lose_effect(w, k);
             }
         }
-        "clear_all_effects" => e.clear_effects(),
+        "clear_all_effects" => e.clear_effects(w),
         "teleport_randomly" => {
             let wide = x["diameter"].as_f64().unwrap_or(16.0);
             mob::jump_away(e, w, wide);
@@ -1309,6 +1455,7 @@ pub fn potion_effects(p: u16) -> Vec<Effect> {
         "weaving" => vec![(f::WEAVING, 3600, 0)],
         "oozing" => vec![(f::OOZING, 3600, 0)],
         "infested" => vec![(f::INFESTED, 3600, 0)],
+        "freezing" => vec![(f::FREEZING, pick(900, 1800, 0), 0)],
         _ => Vec::new(),
     };
     list.into_iter().map(|(kind, time, level)| Effect { kind, time, level, ambient: false, visible: true }).collect()
@@ -1325,7 +1472,11 @@ pub fn contents(it: &Stack) -> Vec<Effect> {
         }
     }
     if it.is(item::OMINOUS_BOTTLE) {
-        out.push(Effect { kind: effect::BAD_OMEN, time: 120000, level: 0, ambient: false, visible: false });
+        let level = match it.get(component::OMINOUS_BOTTLE_AMPLIFIER) {
+            Some(Value::Raw(b)) => Reader::new(b).varint().unwrap_or(0),
+            _ => 0,
+        };
+        out.push(Effect { kind: effect::BAD_OMEN, time: 120000, level, ambient: false, visible: false });
     }
     out
 }
@@ -1336,7 +1487,7 @@ pub fn apply(e: &mut Entity, w: &mut World, x: Effect, part: f64, by: Option<Har
     if !matches!(x.kind, effect::INSTANT_HEALTH | effect::INSTANT_DAMAGE) {
         e.add_effect_with(w, x);
     } else if (x.kind == effect::INSTANT_HEALTH) != undead {
-        e.heal((part * (4 << x.level) as f64 + 0.5) as i32 as f32);
+        e.recover(w, (part * (4 << x.level) as f64 + 0.5) as i32 as f32, "potion");
     } else {
         let n = (part * (6 << x.level) as f64 + 0.5) as i32;
         e.hurt(w, by.unwrap_or_else(|| Harm::plain(damage::MAGIC)), n as f32);
@@ -1349,6 +1500,7 @@ pub fn release(e: &mut Entity, w: &mut World) {
     let off = u.off_hand;
     let held = u.total - u.left;
     let now = e.gear(gear(off)).clone();
+    w.rarely(Some(&mut *e), Rare::LetGo, |_, _| rare::with_item(Event { number: held as f64, ..rare::some() }, &u.stack));
     if now.item == u.stack.item && !now.is_empty() {
         match now.info().kind {
             ItemKind::BowItem => shot::release_bow(e, w, off, held),
@@ -1402,6 +1554,8 @@ pub fn fall_asleep(e: &mut Entity, w: &mut World, bed: BlockPos) {
     }
     if e.player().is_some() {
         e.p().sleep = 0;
+        e.p().counts.reset(custom_stat::TIME_SINCE_REST);
+        e.tick_off(if s.kind() == Kind::StrawBedBlock { custom_stat::SLEEP_IN_STRAW_BED } else { custom_stat::SLEEP_IN_BED });
         w.feat(e.id, Feat::Slept);
     }
 }
@@ -1411,9 +1565,15 @@ pub fn use_entity(e: &mut Entity, w: &mut World, r: &mut Reader) -> Result<()> {
     let off = r.varint()? != 0;
     let at = r.lp_vec3()?;
     e.flags.sneaking = r.bool()?;
+    if w.entities.get(id).is_none() && id != e.id {
+        w.rarely(Some(&mut *e), Rare::Strange, |_, _| Event { number: id as f64, list: vec![crate::plugins::hand(off)], to: Some(rare::vector(at)), ..rare::some() });
+    }
     let Some(t) = w.entities.get(id) else { return Ok(()) };
     let far = e.attr(vs_data::ids::attribute::ENTITY_INTERACTION_RANGE) + 3.0;
     if e.is_dead() || e.is_spectator() || dist2_to(&t.aabb(), e.eyes()) > far * far {
+        return Ok(());
+    }
+    if !w.env.border().has(t.block()) {
         return Ok(());
     }
     if t.player().is_some() && e.flags.sneaking && !off && w.env.set.trading {
@@ -1427,11 +1587,24 @@ pub fn use_entity(e: &mut Entity, w: &mut World, r: &mut Reader) -> Result<()> {
         return Ok(());
     }
     let before = e.p().inv.hand(off).clone();
+    if cooling(e, &before) {
+        return Ok(());
+    }
+    if w.heeds(On::UseEntity) {
+        let target = w.entities.get(id).map(crate::plugins::being);
+        if !crate::plugins::allow(e, w, Event { target, item: crate::plugins::an_item(&before), screen: crate::plugins::hand(off), ..crate::plugins::event(On::UseEntity) }) {
+            return Ok(());
+        }
+    }
     let mut heard = false;
     let d = w.with_entity(id, |w, t| {
         let d = match &t.body {
             crate::entity::Body::Vehicle(_) => vehicle::used(t, e, w, off, at),
             crate::entity::Body::Mob(_) => mob::used(t, e, w, off, at),
+            crate::entity::Body::Touch(_) => {
+                crate::entity::display::used(t, e, w);
+                Did::Quiet
+            }
             _ => Did::Pass,
         };
         // Vehicles, frames and the like are used without a noise of their own.
@@ -1443,7 +1616,7 @@ pub fn use_entity(e: &mut Entity, w: &mut World, r: &mut Reader) -> Result<()> {
             mob::item_on(t, e, w, off, &before)
         };
         if d.worked() {
-            w.feat(e.id, Feat::Met(Snap::of(t), before.item));
+            w.feat(e.id, Feat::Met(Snap::of(t), before.clone()));
         }
         d
     });
@@ -1483,7 +1656,7 @@ pub fn respawn_place(e: &Entity, w: &mut World, h: crate::player::Home, uses: bo
         let d = [p.x as f64 + 0.5 - at[0], p.z as f64 + 0.5 - at[2]];
         (vs_math::mth::atan2(d[1], d[0]) * (180.0f32 / std::f32::consts::PI) as f64 - 90.0) as f32
     };
-    if s.kind() == Kind::RespawnAnchorBlock && w.env.dimension == vs_data::Dimension::Nether && (forced || s.val(Prop::Charges) > 0) {
+    if s.kind() == Kind::RespawnAnchorBlock && w.env.dimension.kind() == vs_data::Dimension::Nether && (forced || s.val(Prop::Charges) > 0) {
         let at = crate::player::stand_around(e, w, p)?;
         if uses && !forced {
             w.set_all(p, s.with(Prop::Charges, s.val(Prop::Charges) - 1));
@@ -1491,7 +1664,7 @@ pub fn respawn_place(e: &Entity, w: &mut World, h: crate::player::Home, uses: bo
         return Some((at, facing(at)));
     }
     // Straw beds never hold anybody's place.
-    if s.kind() == Kind::BedBlock && w.env.dimension == vs_data::Dimension::Overworld {
+    if s.kind() == Kind::BedBlock && w.env.dimension.kind() == vs_data::Dimension::Overworld {
         let at = crate::player::stand_near(e, w, p, Dir::from_id(s.val(Prop::Facing)))?;
         return Some((at, facing(at)));
     }
@@ -1501,9 +1674,17 @@ pub fn respawn_place(e: &Entity, w: &mut World, h: crate::player::Home, uses: bo
 
 // ---- picking blocks, signs and books ----
 
-fn pick(e: &mut Entity, s: Stack) {
+fn pick(e: &mut Entity, w: &mut World, s: Stack, k: Rare, ev: Event) {
     if s.is_empty() {
         return;
+    }
+    if rare::on(k) {
+        let inv = &mut e.p().inv;
+        let (from, to) = (inv.find(&s).map_or(-1, |i| i as i32), inv.best_hotbar_slot());
+        let ev = rare::with_item(Event { number: from as f64, screen: from.clamp(-1, 8).max(if from > 8 || from < 0 { to as i32 } else { from }).to_string(), ..ev }, &s);
+        if w.rare(Some(&mut *e), k, ev).is_none() {
+            return;
+        }
     }
     let creative = e.creative();
     let inv = &mut e.p().inv;
@@ -1539,15 +1720,16 @@ pub fn pick_block(e: &mut Entity, w: &mut World, p: BlockPos) {
     if s.kind() == Kind::FlowerPotBlock && s.block() != block::FLOWER_POT {
         it = s.block_info().other("potted").map_or(it, |b| data().blocks[b as usize].item);
     }
-    pick(e, Stack::new(it, 1));
+    let ev = rare::at(w, p);
+    pick(e, w, Stack::new(it, 1), Rare::PickBlock, ev);
 }
 
 pub fn pick_entity(e: &mut Entity, w: &mut World, id: i32) {
     let Some(t) = w.entities.get(id) else { return };
     let far = e.attr(vs_data::ids::attribute::ENTITY_INTERACTION_RANGE) + 3.0;
     if dist2_to(&t.aabb(), e.eyes()) <= far * far {
-        let s = vehicle::item_of(t);
-        pick(e, s);
+        let (s, ev) = (vehicle::item_of(t), rare::about(t));
+        pick(e, w, s, Rare::PickEntity, ev);
     }
 }
 
@@ -1569,22 +1751,31 @@ pub fn sign_written(e: &mut Entity, w: &mut World, r: &mut Reader) -> Result<()>
         }
         lines.push(clean);
     }
-    let side = (r.varint()? == 1) as usize;
+    let side = (r.varint()? != 1) as usize;
     let me = e.id;
     if let Some(Data::Sign(t)) = w.block_entity(p).map(|b| &mut b.data) {
         if t.waxed || t.editor != Some(me) {
             return Ok(());
         }
         t.editor = None;
+        if w.heeds(On::Sign) {
+            let ev = Event { block: crate::plugins::block(w, p, w.get(p)), text: lines.join("\n"), screen: if side == 0 { "front" } else { "back" }.into(), ..crate::plugins::event(On::Sign) };
+            match crate::plugins::ask(Some(e), w, ev) {
+                Ok(ev) => lines = ev.text.split('\n').chain(std::iter::repeat("")).take(4).map(str::to_owned).collect(),
+                Err(_) => return Ok(()),
+            }
+        }
+        let Some(Data::Sign(t)) = w.block_entity(p).map(|b| &mut b.data) else { return Ok(()) };
         for (a, b) in t.sides[side].lines.iter_mut().zip(&lines) {
-            *a = b.as_str().into();
+            // What a plugin wrote may have colours.
+            *a = b.strip_prefix('\u{1}').and_then(crate::game::message).unwrap_or_else(|| b.as_str().into());
         }
         w.show_block_entity(p);
     }
     Ok(())
 }
 
-pub fn book_written(e: &mut Entity, r: &mut Reader) -> Result<()> {
+pub fn book_written(e: &mut Entity, w: &mut World, r: &mut Reader) -> Result<()> {
     let slot = r.varint()?;
     let mut pages = Vec::new();
     for _ in 0..r.count(100)? {
@@ -1594,11 +1785,26 @@ pub fn book_written(e: &mut Entity, r: &mut Reader) -> Result<()> {
     if !(0..9).contains(&slot) && slot != OFF_HAND as i32 {
         return Ok(());
     }
-    let author = e.p().profile.name.clone();
-    let s = &mut e.p().inv.slots[slot as usize];
-    if !s.is(item::WRITABLE_BOOK) {
+    if !e.p().inv.slots[slot as usize].is(item::WRITABLE_BOOK) {
         return Ok(());
     }
+    let mut title = title;
+    if w.heeds(On::Book) {
+        let ev = Event { item: crate::plugins::an_item(&e.p().inv.slots[slot as usize]), text: title.clone().unwrap_or_default(), list: pages.clone(), number: slot as f64, screen: if title.is_some() { "signed".into() } else { String::new() }, ..crate::plugins::event(On::Book) };
+        match crate::plugins::ask(Some(&mut *e), w, ev) {
+            Ok(ev) => {
+                pages = ev.list;
+                pages.truncate(100);
+                title = title.map(|_| ev.text.chars().take(32).collect());
+            }
+            Err(_) => {
+                crate::menu::resend(e, w);
+                return Ok(());
+            }
+        }
+    }
+    let author = e.p().profile.name.clone();
+    let s = &mut e.p().inv.slots[slot as usize];
     let mut o = Writer::new();
     let Some(title) = title else {
         o.varint(pages.len() as i32);
@@ -1649,7 +1855,7 @@ pub fn egg_escapes(w: &mut World, s: State, p: BlockPos) {
         let mut d = |n| r.next_int_bounded(n) - r.next_int_bounded(n);
         let (x, y, z) = (d(16), d(8), d(16));
         let q = BlockPos::new(p.x + x, p.y + y, p.z + z);
-        if w.get(q).is_air() && !w.get(q.rel(Dir::Down)).is_air() && w.inside(q.y) {
+        if w.get(q).is_air() && !w.get(q.rel(Dir::Down)).is_air() && w.env.border().has(q) && w.inside(q.y) {
             let packed = (x + 16) << 16 | (y + 8) << 8 | (z + 16);
             w.level_event(None, 2015, p, packed);
             w.set(q, s, flag::CLIENTS);

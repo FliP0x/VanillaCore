@@ -125,7 +125,8 @@ pub fn tick(e: &mut Entity, w: &mut World) {
         state(e).birth -= 1;
         if birth(e) == 0 {
             let at = e.eyes();
-            w.explode(&Blast { at, power: 7.0, source: Some(e.id), owner: Some(e.id), foe: Some(crate::entity::Foe::of(e)), breaks: w.griefing(e.block()), decay: w.env.rules.mob_decay, ..Blast::default() });
+            let blast = Blast { at, power: 7.0, source: Some(e.id), side: Some(e.uuid), cause: Some(e.kind), owner: Some(e.id), foe: Some(crate::entity::Foe::of(e)), breaks: w.griefing(e.block()), decay: w.env.rules.mob_decay, ..Blast::default() };
+            w.lending(e, |w| w.explode(&blast));
             if !e.flags.silent {
                 w.global_event(1023, e.block());
             }
@@ -216,7 +217,7 @@ fn smash(e: &mut Entity, w: &mut World) {
             }
         }
     }
-    if any {
+    if any && !e.flags.silent {
         w.level_event(None, 1022, p, 0);
     }
 }
@@ -254,7 +255,8 @@ pub fn shrugs_off(e: &mut Entity, w: &World, by: &Harm) -> bool {
     let foe = by.foe(w).map(|f| f.who.kind);
     if is(DamageTag::WitherImmuneTo)
         || asleep(e) && !is(DamageTag::BypassesInvulnerability)
-        || powered(e) && matches!(by.kind, damage::ARROW | damage::TRIDENT | damage::WIND_CHARGE)
+        || powered(e)
+            && (matches!(by.kind, damage::ARROW | damage::TRIDENT | damage::WIND_CHARGE) || by.direct.and_then(|d| w.entities.get(d)).is_some_and(|d| d.kind == entity::ICE_BALL))
         || foe.is_some_and(|k| k == entity::WITHER || data().entity_tag(EntityTag::WitherFriends, k))
     {
         return true;

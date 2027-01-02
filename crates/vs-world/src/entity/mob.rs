@@ -1,12 +1,14 @@
 //! Mobs: what they are, how players deal with them, how they come and go. What they decide is in `ai`.
 
+use crate::rare::{self, Rare};
+use vs_plugin::kit::{Event, On};
 use crate::advance::{Feat, Snap};
 use super::ai::Brain;
 use super::living::Gear;
 use super::physics::Mover3;
 use super::track::Val;
-use super::{Body, Entity, Harm, vehicle};
-use crate::geo::{V3, add, dist2, grow, scale, sub, unit};
+use super::{Body, Entity, Harm, lead, vehicle};
+use crate::geo::{V3, add, dist2, scale, sub, unit};
 use crate::interact::{Did, fill};
 use crate::item::{Stack, Value};
 use crate::loot::Case;
@@ -20,6 +22,9 @@ use vs_math::random::RandomSource;
 use vs_net::Writer;
 
 /// Things a mob is or has done, one bit each.
+/// The look of the rabbit that hunts.
+pub const KILLER: i32 = 99;
+
 pub mod bit {
     pub const NO_AI: u32 = 1;
     pub const LEFT_HANDED: u32 = 2;
@@ -51,7 +56,17 @@ pub mod bit {
     pub const RESTING: u32 = 1 << 25;
     pub const TRAP: u32 = 1 << 26;
     pub const BREAKS_DOORS: u32 = 1 << 27;
+    /// Armour stands that nothing can touch.
+    pub const GHOSTLY: u32 = 1 << 28;
+    /// Falls and is pushed, but has no will, as plugins may have it.
+    pub const UNAWARE: u32 = 1 << 29;
 }
+
+/// How long zombies stay under water, and zombies and skeletons in powder snow, until they begin to change.
+pub const SOAKED: i32 = 600;
+pub const CHILLED: i32 = 140;
+/// How long the change takes.
+pub const CHANGING: i32 = 300;
 
 #[derive(Default)]
 pub struct Mob {
@@ -67,6 +82,8 @@ pub struct Mob {
     pub look: i32,
     pub look2: i32,
     pub colour: u8,
+    /// Its own voice, for kinds that have several, counted from one. Zero is the classic voice.
+    pub tone: u8,
     pub size: i32,
     pub bits: u32,
     pub swell: i32,
@@ -74,12 +91,21 @@ pub struct Mob {
     pub anger: i64,
     pub hates: Option<u128>,
     pub temper: i32,
+    /// Ticks of growing it was spared by being fed.
+    pub spared: i32,
     pub carries: Option<State>,
-    pub leash: Option<i32>,
+    /// How long a ghast is still known to hold a mob with four ropes.
+    pub ropes: i32,
     pub idle: i32,
     pub quiet: i32,
+    /// What a brown mooshroom makes of the flower it ate.
+    pub stew: Option<Stack>,
     /// Ticks until something of its own happens, such as laying an egg.
     pub clock: i32,
+    /// Ticks a zombie or skeleton has spent in powder snow.
+    pub chill: i32,
+    /// Steps a horse has made with a rider without a break.
+    pub gallop: i32,
     pub drops: [f32; 8],
     pub items: Option<Vec<Stack>>,
     pub trade: Option<Box<super::trade::Trader>>,
@@ -94,6 +120,8 @@ pub struct Mob {
     /// Poses of an armour stand.
     pub posed: [[f32; 3]; 6],
     pub home: Option<BlockPos>,
+    /// The place it stays around, and how far it goes from there.
+    pub bound: Option<(BlockPos, i32)>,
     /// Where a bee found nectar last.
     pub flower: Option<BlockPos>,
     /// Raiders only.
@@ -121,7 +149,7 @@ impl Mob {
         use entity::*;
         if e.kind == ARMOR_STAND {
             let on = |b, v| if self.is(b) { v } else { 0 };
-            out.push((15, Val::Byte(on(bit::SMALL, 1) | on(bit::ARMS, 4) | on(bit::NO_PLATE, 8))));
+            out.push((15, Val::Byte(on(bit::SMALL, 1) | on(bit::ARMS, 4) | on(bit::NO_PLATE, 8) | on(bit::GHOSTLY, 16))));
             for (i, p) in self.posed.iter().enumerate() {
                 let mut w = Writer::new();
                 p.iter().for_each(|a| _ = w.f32(*a));
@@ -143,9 +171,12 @@ impl Mob {
             Val::Raw(kind, w.0)
         };
         let on = |b: u32, v: u32| if self.is(b) { v } else { 0 };
-        let grows = self.brain.ageable || matches!(e.kind, ZOMBIE | HUSK | DROWNED | ZOMBIE_VILLAGER | ZOMBIFIED_PIGLIN | ZOGLIN);
+        let grows = self.brain.ageable || matches!(e.kind, ZOMBIE | HUSK | DROWNED | FROSTBITE | ZOMBIE_VILLAGER | ZOMBIFIED_PIGLIN | ZOGLIN);
         if grows {
             out.push((16, Val::Bool(self.age < 0)));
+        }
+        if self.brain.ageable || e.kind == TADPOLE {
+            out.push((17, Val::Bool(self.is(bit::AGE_LOCKED))));
         }
         let tame = |out: &mut Vec<(u8, Val)>| {
             out.push((18, byte((self.sitting || e.kind == CAT && self.is(bit::BUSY)) as u32 | on(bit::TAME, 4))));
@@ -159,17 +190,38 @@ impl Mob {
         if let Some(b) = &self.band {
             out.push((16, Val::Bool(b.cheers)));
         }
+        let tone = super::voice::number(e.kind, self.tone);
         match e.kind {
+            // They shake while they turn into something else.
+            ZOMBIE | HUSK | DROWNED | FROSTBITE => {
+                out.push((18, Val::Bool(self.clock >= SOAKED)));
+                out.push((19, Val::Bool(self.chill >= CHILLED)));
+            }
+            SKELETON => out.push((16, Val::Bool(self.chill >= CHILLED))),
             NAUTILUS | ZOMBIE_NAUTILUS => {
                 tame(out);
                 out.push((20, Val::Bool(self.is(bit::BUSY))));
+                if e.kind == ZOMBIE_NAUTILUS {
+                    out.push((21, id(32, self.look)));
+                }
             }
             SHEEP => out.push((18, byte(self.colour as u32 & 15 | on(bit::SHEARED, 16)))),
-            COW => out.push((18, id(23, self.look))),
-            CHICKEN => out.push((18, id(30, self.look))),
+            COW => {
+                out.push((18, id(23, self.look)));
+                out.push((19, id(24, tone)));
+            }
+            CHICKEN => {
+                out.push((18, id(30, self.look)));
+                out.push((19, id(31, tone)));
+            }
+            HAPPY_GHAST => {
+                out.push((18, Val::Bool(self.ropes > 0)));
+                out.push((19, Val::Bool(super::ai::glad::waits(e) > 0)));
+            }
             PIG => {
                 out.push((18, Val::Int(self.clock)));
                 out.push((19, id(28, self.look)));
+                out.push((20, id(29, tone)));
             }
             AXOLOTL => {
                 out.push((18, Val::Int(self.look)));
@@ -180,6 +232,7 @@ impl Mob {
                 out.push((19, byte(self.more.as_ref().map_or(0, |m| m.flags as u32) | self.sitting as u32)));
             }
             DOLPHIN => out.push((18, Val::Bool(self.is(bit::BUSY)))),
+            POLAR_BEAR => out.push((18, Val::Bool(self.is(bit::REARING)))),
             PIGLIN | PIGLIN_BRUTE | HOGLIN => {
                 let c = self.clan.as_deref();
                 let immune = Val::Bool(c.is_some_and(|c| c.immune));
@@ -224,7 +277,7 @@ impl Mob {
                 out.push((17, id(37, self.wild.as_ref().map_or(0, |w| w.state))));
             }
             CREEPER => {
-                out.push((16, Val::Int(self.swell_dir)));
+                out.push((16, Val::Int(if self.swell_dir == 0 { -1 } else { self.swell_dir })));
                 out.push((17, Val::Bool(self.is(bit::CHARGED))));
                 out.push((18, Val::Bool(self.is(bit::LIT))));
             }
@@ -247,15 +300,17 @@ impl Mob {
                 out.push((20, Val::Bool(self.is(bit::BUSY))));
                 out.push((21, Val::Int(self.colour as i32)));
                 let mut w = Writer::new();
-                w.varlong(self.anger);
+                w.varlong(if self.anger == 0 { -1 } else { self.anger });
                 out.push((22, Val::Raw(2, w.0)));
                 out.push((23, id(25, self.look)));
+                out.push((24, id(26, tone)));
             }
             CAT => {
                 tame(out);
                 out.push((20, id(21, self.look)));
                 out.push((21, Val::Bool(self.is(bit::RESTING))));
                 out.push((23, Val::Int(self.colour as i32)));
+                out.push((24, id(22, tone)));
             }
             PARROT => {
                 tame(out);
@@ -298,9 +353,9 @@ impl Mob {
                 let mut w = Writer::new();
                 let t = self.trade.as_deref();
                 w.varint(t.map_or(2, |t| t.biome as i32)).varint(t.map_or(0, |t| t.job as i32)).varint(t.map_or(1, |t| t.level));
-                out.push((if e.kind == VILLAGER { 19 } else { 20 }, Val::Raw(18, w.0)));
+                out.push((if e.kind == VILLAGER { 19 } else { 21 }, Val::Raw(18, w.0)));
                 if e.kind == ZOMBIE_VILLAGER {
-                    out.push((19, Val::Bool(self.clock > 0)));
+                    out.push((20, Val::Bool(self.clock > 0)));
                 } else {
                     out.push((18, Val::Int(self.clock)));
                 }
@@ -320,6 +375,7 @@ impl Mob {
                 heads.iter().enumerate().for_each(|(i, h)| out.push((16 + i as u8, Val::Int(*h))));
                 out.push((19, Val::Int(birth)));
             }
+            GLOW_SQUID => out.push((18, Val::Int(self.clock))),
             STRIDER => {
                 out.push((18, Val::Int(self.clock)));
                 out.push((19, Val::Bool(self.look != 0)));
@@ -367,6 +423,12 @@ impl Entity {
         of(self).is_some_and(|m| m.is(b))
     }
 
+    /// An armour stand that is only a place: nothing touches it, and it touches nothing.
+    #[inline]
+    pub fn is_marker(&self) -> bool {
+        self.kind == entity::ARMOR_STAND && self.has_bit(bit::GHOSTLY)
+    }
+
     /// Changes size with age and kind.
     pub fn resize(&mut self) {
         if let Some(l) = &mut self.living {
@@ -385,13 +447,41 @@ impl Entity {
             } else if self.kind == entity::PUFFERFISH && m.look < 2 {
                 let s = if m.look == 0 { 0.5 } else { 0.7 };
                 (w, h, y) = (w * s, h * s, y * s);
+            } else if self.kind == entity::ARMOR_STAND && m.is(bit::GHOSTLY) {
+                (w, h, y) = (0.0, 0.0, 0.0);
             } else if self.kind == entity::ARMOR_STAND && m.is(bit::SMALL) {
                 (w, h, y) = (w * 0.5, h * 0.5, y * 0.5);
             } else if m.age < 0 {
                 (w, h, y) = info.mob.as_ref().and_then(|i| i.baby).map_or((w * 0.5, h * 0.5, y * 0.5), |[a, b, c]| (a, b, c));
             }
         }
+        if let Body::Touch(t) = &self.body {
+            (w, h) = t.size();
+            y = h * 0.85;
+        }
         (self.width, self.height, self.eye) = (w, h, y);
+    }
+}
+
+/// `Squid.spawnInk`
+pub fn squirt(e: &mut Entity, w: &mut World) {
+    let (s, ink) = if e.kind == entity::SQUID { (sound::ENTITY_SQUID_SQUIRT, vs_data::ids::particle::SQUID_INK) } else { (sound::ENTITY_GLOW_SQUID_SQUIRT, vs_data::ids::particle::GLOW_SQUID_INK) };
+    e.say(w, s);
+    // Squids point where they swim.
+    let tilt = -e.vel[0].hypot(e.vel[2]).atan2(e.vel[1]);
+    let turn = -(e.living.as_ref().map_or(e.yaw, |l| l.body_yaw) as f64).to_radians();
+    let point = |[x, y, z]: V3| {
+        let (y, z) = (y * tilt.cos() + z * tilt.sin(), z * tilt.cos() - y * tilt.sin());
+        [x * turn.cos() + z * turn.sin(), y, z * turn.cos() - x * turn.sin()]
+    };
+    let from = add(point([0.0, -1.0, 0.0]), e.pos);
+    let least = if e.is_baby() { 0.1 } else { 0.3 };
+    for _ in 0..30 {
+        let mut some = || e.rng.next_float() as f64;
+        let to = [some() * 0.6 - 0.3, -1.0, some() * 0.6 - 0.3];
+        let far = least + some() * 2.0;
+        // With a count of zero, the spread is the direction.
+        w.particles(ink, [from[0], from[1] + 0.5, from[2]], 0, crate::geo::scale(point(to), far), 0.1);
     }
 }
 
@@ -436,6 +526,26 @@ pub fn make(w: &mut World, kind: u16, at: V3, yaw: f32) -> Entity {
     if kind == entity::TRADER_LLAMA {
         m.clock = 47999;
     }
+    // What it looks like unless something decides otherwise.
+    let usual = match kind {
+        entity::WOLF => Some(("wolf_variant", "pale")),
+        entity::CAT => Some(("cat_variant", "black")),
+        entity::COW => Some(("cow_variant", "temperate")),
+        entity::PIG => Some(("pig_variant", "temperate")),
+        entity::CHICKEN => Some(("chicken_variant", "temperate")),
+        entity::FROG => Some(("frog_variant", "temperate")),
+        entity::ZOMBIE_NAUTILUS => Some(("zombie_nautilus_variant", "temperate")),
+        _ => None,
+    };
+    if let Some((list, name)) = usual {
+        m.look = data().entry(list, name).map_or(0, |i| i as i32);
+    }
+    if matches!(kind, entity::WOLF | entity::CAT) {
+        m.colour = 14;
+    }
+    if matches!(kind, entity::LLAMA | entity::TRADER_LLAMA) {
+        m.size = 1;
+    }
     let mut e = Entity::new(w, kind, at, Body::Mob(Box::new(m)));
     (e.yaw, e.head) = (yaw, yaw);
     if let Some(l) = &mut e.living {
@@ -460,7 +570,7 @@ pub fn local_difficulty(w: &World) -> f32 {
 }
 
 /// `getSpecialMultiplier`.
-fn special(w: &World) -> f32 {
+pub fn special(w: &World) -> f32 {
     ((local_difficulty(w) - 2.0) / 2.0).clamp(0.0, 1.0)
 }
 
@@ -472,6 +582,72 @@ pub struct Group {
     baby: Option<bool>,
 }
 
+/// `SkeletonTrapGoal`: four riders wait for whoever comes close to the horse of a thunderstorm. It gives up after 15 minutes.
+pub fn trap(e: &mut Entity, w: &mut World) {
+    if !e.has_bit(bit::TRAP) {
+        return;
+    }
+    if !e.has_bit(bit::STAYS) && e.ticks > 18000 {
+        e.removed = true;
+        return;
+    }
+    let at = e.pos;
+    let near = |i: &i32| w.entities.get(*i).is_some_and(|p| !p.is_spectator() && !p.is_dead() && crate::geo::dist2(p.pos, at) < 100.0);
+    if !w.entities.players.iter().any(near) {
+        return;
+    }
+    e.m().mark(bit::TRAP, false);
+    e.m().mark(bit::TAME, true);
+    e.m().age = 0;
+    crate::rare::because("trap", || super::bolt::lightning(w, at, true));
+    let id = trap_rider(w, at);
+    w.with_entity(id, |w, r| w.mount(r, e));
+    for _ in 0..3 {
+        let mut h = make(w, entity::SKELETON_HORSE, at, 0.0);
+        settle(&mut h, w, Why::Other);
+        h.m().mark(bit::STAYS, true);
+        h.m().mark(bit::TAME, true);
+        h.m().age = 0;
+        h.safe_until = h.ticks + 60;
+        let id = trap_rider(w, at);
+        let mut push = || 1.1485 * (e.rng.next_double() - e.rng.next_double());
+        h.vel[0] += push();
+        h.vel[2] += push();
+        h.why = "trap";
+        let horse = w.add_entity(h);
+        w.with_entity(id, |w, r| w.with_entity(horse, |w, h| w.mount(r, h)));
+    }
+}
+
+fn trap_rider(w: &mut World, at: V3) -> i32 {
+    let mut e = make(w, entity::SKELETON, at, 0.0);
+    settle(&mut e, w, Why::Other);
+    e.m().mark(bit::STAYS, true);
+    e.safe_until = e.ticks + 60;
+    if e.gear(Gear::Head).is_empty() {
+        wear_one(&mut e, Gear::Head, item::IRON_HELMET);
+    }
+    for g in [Gear::Hand, Gear::Head] {
+        if let Some(s) = e.gear_mut(g) {
+            crate::enchant::put(s, Vec::new());
+            enchant_one(&mut e, w, g);
+        }
+    }
+    e.why = "trap";
+    w.add_entity(e)
+}
+
+/// Turns a rabbit into the killer.
+pub fn make_killer(e: &mut Entity) {
+    e.m().look = KILLER;
+    if let Some(l) = &mut e.living {
+        l.set_base(&[(attr::ARMOR, 8.0), (attr::ATTACK_DAMAGE, 8.0)]);
+    }
+    if e.name.is_none() {
+        e.name = Some(Compound::new().with("translate", "entity.minecraft.killer_bunny").into());
+    }
+}
+
 /// `finalizeSpawn` for one of several mobs that come at once.
 pub fn settle_in_group(e: &mut Entity, w: &mut World, why: Why, g: &mut Group) {
     use entity::*;
@@ -480,7 +656,7 @@ pub fn settle_in_group(e: &mut Entity, w: &mut World, why: Why, g: &mut Group) {
         let look = e.m().look;
         e.m().look = *g.look.get_or_insert(look);
     }
-    if matches!(e.kind, ZOMBIE | HUSK | DROWNED | ZOMBIE_VILLAGER | ZOMBIFIED_PIGLIN) {
+    if matches!(e.kind, ZOMBIE | HUSK | DROWNED | FROSTBITE | ZOMBIE_VILLAGER | ZOMBIFIED_PIGLIN) {
         let baby = e.m().age < 0;
         e.m().age = if *g.baby.get_or_insert(baby) { -24000 } else { 0 };
     } else if e.kind == STRIDER {
@@ -504,7 +680,8 @@ pub fn settle_in_group(e: &mut Entity, w: &mut World, why: Why, g: &mut Group) {
 
 /// The horse that waits where lightning strikes.
 pub fn spawn_trap(w: &mut World, at: V3) {
-    let mut e = make(w, entity::SKELETON_HORSE, at, 0.0);
+    let yaw = w.rng.next_float() * 360.0;
+    let mut e = make(w, entity::SKELETON_HORSE, at, yaw);
     settle(&mut e, w, Why::Other);
     e.m().age = 0;
     e.m().mark(bit::TRAP, true);
@@ -513,6 +690,18 @@ pub fn spawn_trap(w: &mut World, at: V3) {
 
 /// `finalizeSpawn`: gives a new mob its colour, gear and the like.
 pub fn settle(e: &mut Entity, w: &mut World, why: Why) {
+    if e.why.is_empty() && crate::rare::reason().is_empty() {
+        e.why = match why {
+            Why::Natural => "natural",
+            Why::Egg => "spawner_egg",
+            Why::Bred => "breeding",
+            Why::Spawner => "spawner",
+            Why::Structure => "chunk_gen",
+            Why::Patrol => "patrol",
+            Why::Event => "raid",
+            Why::Other => "",
+        };
+    }
     use entity::*;
     let left = w.rng.next_float() < 0.05;
     e.m().mark(bit::LEFT_HANDED, left);
@@ -523,6 +712,10 @@ pub fn settle(e: &mut Entity, w: &mut World, why: Why) {
     if let Some(l) = &mut e.living {
         let more = 0.11485 * (w.rng.next_double() - w.rng.next_double());
         l.set_base(&[(attr::FOLLOW_RANGE, l.base(attr::FOLLOW_RANGE) * (1.0 + more))]);
+    }
+    // Those born to parents have the classic voice, except wolves.
+    if why != Why::Bred || kind == WOLF {
+        super::voice::choose(e, &mut w.rng);
     }
     let hard = w.env.difficulty == 3;
     // The breed for a mild climate; colder and warmer places have their own.
@@ -560,8 +753,25 @@ pub fn settle(e: &mut Entity, w: &mut World, why: Why) {
             e.m().clock = pick(w, 6000) + 6000;
         }
         FROG => e.m().look = breed("frog_variant"),
+        ZOMBIE_NAUTILUS => {
+            let kind = if data().biome_tag(BiomeTag::SpawnsCoralVariantZombieNautilus, biome) { "warm" } else { "temperate" };
+            e.m().look = data().entry("zombie_nautilus_variant", kind).map_or(0, |i| i as i32);
+        }
         WOLF => {
-            e.m().look = data().entry("wolf_variant", "pale").map_or(0, |i| i as i32);
+            let is = |t| data().biome_tag(t, biome);
+            use vs_data::ids::biome::*;
+            let look = match biome {
+                SNOWY_TAIGA => "ashen",
+                OLD_GROWTH_PINE_TAIGA => "black",
+                OLD_GROWTH_SPRUCE_TAIGA => "chestnut",
+                GROVE => "snowy",
+                FOREST => "woods",
+                _ if is(BiomeTag::IsJungle) => "rusty",
+                _ if is(BiomeTag::IsSavanna) => "spotted",
+                _ if is(BiomeTag::IsBadlands) => "striped",
+                _ => "pale",
+            };
+            e.m().look = data().entry("wolf_variant", look).map_or(0, |i| i as i32);
             e.m().colour = 14;
         }
         CAT => {
@@ -578,9 +788,20 @@ pub fn settle(e: &mut Entity, w: &mut World, why: Why) {
             e.m().colour = 14;
         }
         PARROT => e.m().look = pick(w, 5),
+        FOX => e.m().look = data().biome_tag(BiomeTag::SpawnsSnowFoxes, biome) as i32,
         RABBIT => {
             let n = pick(w, 100);
-            e.m().look = if n < 50 { 0 } else if n < 90 { 5 } else { 2 };
+            e.m().look = if data().biome_tag(BiomeTag::SpawnsWhiteRabbits, biome) {
+                if n < 80 { 1 } else { 3 }
+            } else if data().biome_tag(BiomeTag::SpawnsGoldRabbits, biome) {
+                4
+            } else if n < 50 {
+                0
+            } else if n < 90 {
+                5
+            } else {
+                2
+            };
         }
         AXOLOTL => e.m().look = if pick(w, 1200) == 0 { 4 } else { pick(w, 4) },
         HORSE => {
@@ -640,7 +861,7 @@ pub fn settle(e: &mut Entity, w: &mut World, why: Why) {
             }
         }
         VILLAGER | WANDERING_TRADER | ZOMBIE_VILLAGER => super::trade::settle(e, w),
-        ZOMBIE | HUSK | DROWNED | SKELETON | STRAY | BOGGED | PARCHED | WITHER_SKELETON | ZOMBIFIED_PIGLIN | PIGLIN_BRUTE | PILLAGER
+        ZOMBIE | HUSK | DROWNED | FROSTBITE | SKELETON | STRAY | BOGGED | PARCHED | WITHER_SKELETON | ZOMBIFIED_PIGLIN | PIGLIN_BRUTE | PILLAGER
         | VINDICATOR | ILLUSIONER | VEX => gear_up(e, w),
         PIGLIN => {
             if why != Why::Structure {
@@ -663,7 +884,7 @@ pub fn settle(e: &mut Entity, w: &mut World, why: Why) {
         SPIDER => {
             if hard && w.rng.next_float() < 0.1 * special(w) {
                 let kind = [effect::SPEED, effect::STRENGTH, effect::REGENERATION, effect::INVISIBILITY][pick(w, 5).clamp(1, 4) as usize - 1];
-                e.add_effect(w, kind, -1, 0);
+                crate::rare::because("spider_spawn", || e.add_effect(w, kind, -1, 0));
             }
         }
         _ => {}
@@ -680,6 +901,7 @@ pub fn settle(e: &mut Entity, w: &mut World, why: Why) {
         let mut n = make(w, ZOMBIE_NAUTILUS, e.pos, e.yaw);
         settle(&mut n, w, why);
         n.m().mark(bit::STAYS, why == Why::Structure);
+        n.why = "jockey";
         e.m().brain.wants_ride = Some(w.add_entity(n));
     }
     if e.m().band.is_some() {
@@ -692,7 +914,7 @@ pub fn settle(e: &mut Entity, w: &mut World, why: Why) {
     if kind == TRADER_LLAMA && why == Why::Event {
         e.m().age = 0;
     }
-    let zombie = matches!(kind, ZOMBIE | HUSK | DROWNED | ZOMBIE_VILLAGER | ZOMBIFIED_PIGLIN);
+    let zombie = matches!(kind, ZOMBIE | HUSK | DROWNED | FROSTBITE | ZOMBIE_VILLAGER | ZOMBIFIED_PIGLIN);
     if zombie {
         let breaks = kind != DROWNED && w.rng.next_float() < special(w) * 0.1;
         e.m().mark(bit::BREAKS_DOORS, breaks);
@@ -711,6 +933,7 @@ pub fn settle(e: &mut Entity, w: &mut World, why: Why) {
                 w.mount(e, &mut c);
                 e.vehicle = None;
                 c.riders.clear();
+                c.why = "jockey";
                 let id = w.add_entity(c);
                 e.m().brain.wants_ride = Some(id);
             }
@@ -722,6 +945,17 @@ pub fn settle(e: &mut Entity, w: &mut World, why: Why) {
     if matches!(kind, SKELETON | STRAY | BOGGED | PARCHED | WITHER_SKELETON) {
         let loots = w.rng.next_float() < 0.55 * special(w);
         e.m().mark(bit::LOOTS, loots);
+    }
+    if matches!(kind, SKELETON_HORSE | ZOMBIE_HORSE) {
+        let mut three = |by: f64| (0..3).map(|_| w.rng.next_double() * by).sum::<f64>();
+        let base = if kind == SKELETON_HORSE {
+            vec![(attr::JUMP_STRENGTH, 0.4f32 as f64 + three(0.2))]
+        } else {
+            vec![(attr::JUMP_STRENGTH, 0.5 + three(0.06666666666666667)), (attr::MOVEMENT_SPEED, (9.0 + three(1.0)) / 42.16f32 as f64)]
+        };
+        if let Some(l) = &mut e.living {
+            l.set_base(&base);
+        }
     }
     if matches!(kind, HORSE | DONKEY | MULE | LLAMA | TRADER_LLAMA) {
         let health = 15.0 + (w.rng.next_int_bounded(8) + w.rng.next_int_bounded(9)) as f64;
@@ -740,7 +974,7 @@ pub fn settle(e: &mut Entity, w: &mut World, why: Why) {
 }
 
 /// `Zombie.handleAttributes`. A few are leaders, who live longer and call many others.
-fn strengthen(e: &mut Entity, w: &mut World, special: f32) {
+pub fn strengthen(e: &mut Entity, w: &mut World, special: f32) {
     let calls = if e.kind == entity::ZOMBIFIED_PIGLIN { 0.0 } else { w.rng.next_double() * 0.1f32 as f64 };
     let stands = w.rng.next_double() * 0.05f32 as f64;
     let sees = w.rng.next_double() * 1.5 * special as f64;
@@ -823,6 +1057,11 @@ fn gear_up(e: &mut Entity, w: &mut World) {
             }
         }
         SKELETON | STRAY | BOGGED | PARCHED | ILLUSIONER => wear_one(e, Gear::Hand, item::BOW),
+        FROSTBITE => {
+            if w.rng.next_float() > 0.75 {
+                wear_one(e, Gear::Hand, item::ICE_BALL);
+            }
+        }
         WITHER_SKELETON => wear_one(e, Gear::Hand, item::STONE_SWORD),
         ZOMBIFIED_PIGLIN => wear_one(e, Gear::Hand, if w.rng.next_int_bounded(20) == 0 { item::GOLDEN_SPEAR } else { item::GOLDEN_SWORD }),
         PIGLIN => {
@@ -846,6 +1085,15 @@ fn gear_up(e: &mut Entity, w: &mut World) {
     }
 }
 
+/// Enchantments as mobs come with them.
+fn enchant_one(e: &mut Entity, w: &mut World, g: Gear) {
+    let cost = 5 + w.rng.next_int_bounded((special(w) * 17.0) as i32 + 1);
+    let list = crate::enchant::select(&mut w.rng, e.gear(g), cost, crate::enchant::for_mobs());
+    if let Some(s) = e.gear_mut(g).filter(|_| !list.is_empty()) {
+        crate::enchant::put(s, list);
+    }
+}
+
 /// `populateDefaultEquipmentEnchantments`.
 fn enchant_gear(e: &mut Entity, w: &mut World) {
     let m = special(w);
@@ -853,11 +1101,7 @@ fn enchant_gear(e: &mut Entity, w: &mut World) {
         if e.gear(g).is_empty() || w.rng.next_float() >= chance * m {
             return;
         }
-        let cost = 5 + w.rng.next_int_bounded((m * 17.0) as i32 + 1);
-        let list = crate::enchant::select(&mut w.rng, e.gear(g), cost, crate::enchant::for_mobs());
-        if let Some(s) = e.gear_mut(g).filter(|_| !list.is_empty()) {
-            crate::enchant::put(s, list);
-        }
+        enchant_one(e, w, g);
     };
     one(Gear::Hand, 0.25);
     [Gear::Feet, Gear::Legs, Gear::Chest, Gear::Head].into_iter().for_each(|g| one(g, 0.5));
@@ -924,6 +1168,7 @@ pub fn hatch(w: &mut World, kind: u16, at: V3, yaw: f32, egg: &Stack) {
         e.m().look = data().entry("chicken_variant", breed).map_or(0, |i| i as i32);
         e.resize();
     }
+    e.why = if kind == entity::ENDERMITE { "ender_pearl" } else { "egg" };
     w.add_entity(e);
 }
 
@@ -961,6 +1206,7 @@ pub fn from_bucket(w: &mut World, kind: u16, p: BlockPos, it: &Stack) {
     e.m().mark(bit::STAYS, true);
     e.name = it.custom_name();
     out_of_bucket(&mut e, it);
+    e.why = "bucket";
     let id = w.add_entity(e);
     w.with_entity(id, |w, e| e.voice(w, super::living::Voice::Ambient));
 }
@@ -968,13 +1214,24 @@ pub fn from_bucket(w: &mut World, kind: u16, p: BlockPos, it: &Stack) {
 /// Keeps what is special about a mob in its bucket.
 fn into_bucket(t: &Entity, b: &mut Stack) {
     let Some(m) = of(t) else { return };
-    let tag = Compound::new()
-        .with("Health", t.living.as_ref().map_or(1.0, |l| l.health))
-        .with("Age", m.age)
-        .with("AgeLocked", m.is(bit::AGE_LOCKED))
-        .with("look", m.look)
-        .with("look2", m.look2)
-        .with("size", m.size);
+    let f = &t.flags;
+    let special = [("NoAI", m.is(bit::NO_AI)), ("Silent", f.silent), ("NoGravity", f.no_gravity), ("Glowing", f.glowing), ("Invulnerable", f.invulnerable), ("PersistenceRequired", m.is(bit::STAYS))];
+    let mut tag = Compound::new();
+    for (k, _) in special.into_iter().filter(|s| s.1) {
+        tag.set(k, true);
+    }
+    tag.set("Health", t.living.as_ref().map_or(1.0, |l| l.health));
+    let locked = m.is(bit::AGE_LOCKED);
+    match t.kind {
+        entity::AXOLOTL | entity::TADPOLE => tag = tag.with("Age", m.age).with("AgeLocked", locked),
+        entity::SULFUR_CUBE => tag = tag.with("age", m.age).with("age_locked", locked),
+        _ => {}
+    }
+    for (id, v) in looks(t.kind, m.look) {
+        let mut w = vs_net::Writer::new();
+        w.varint(v);
+        b.set(id, Value::Raw(w.0.into()));
+    }
     let mut w = vs_net::Writer::new();
     Nbt::from(tag).write(&mut w);
     b.set(component::BUCKET_ENTITY_DATA, Value::Raw(w.0.into()));
@@ -984,22 +1241,50 @@ fn into_bucket(t: &Entity, b: &mut Stack) {
     }
 }
 
+/// The parts of what a fish or axolotl looks like that its bucket tells.
+fn looks(kind: u16, look: i32) -> Vec<(u8, i32)> {
+    match kind {
+        entity::SALMON => vec![(component::SALMON_SIZE, look)],
+        entity::AXOLOTL => vec![(component::AXOLOTL_VARIANT, look)],
+        entity::TROPICAL_FISH => {
+            vec![(component::TROPICAL_FISH_PATTERN, look & 0xffff), (component::TROPICAL_FISH_BASE_COLOR, look >> 16 & 255), (component::TROPICAL_FISH_PATTERN_COLOR, look >> 24 & 255)]
+        }
+        _ => Vec::new(),
+    }
+}
+
 fn out_of_bucket(e: &mut Entity, b: &Stack) {
     if let Some(Value::Raw(raw)) = b.get(component::BUCKET_ENTITY_DATA)
         && let Ok(Some(n)) = Nbt::read(&mut vs_net::Reader::new(raw))
         && let Some(c) = n.as_compound()
-        && c.int("Age").is_some()
     {
+        let on = |k| c.int(k).unwrap_or(0) != 0;
+        e.flags.silent |= on("Silent");
+        e.flags.no_gravity |= on("NoGravity");
+        e.flags.glowing |= on("Glowing");
+        e.flags.invulnerable |= on("Invulnerable");
         let m = e.m();
         let int = |k| c.int(k).map(|v| v as i32);
-        m.age = int("Age").unwrap_or(0);
-        m.mark(bit::AGE_LOCKED, c.int("AgeLocked").unwrap_or(0) != 0);
+        m.age = int("Age").or(int("age")).unwrap_or(0);
+        m.mark(bit::AGE_LOCKED, on("AgeLocked") || on("age_locked"));
+        m.mark(bit::NO_AI, on("NoAI"));
+        // Buckets of older versions of this server say it here.
         (m.look, m.look2) = (int("look").unwrap_or(m.look), int("look2").unwrap_or(m.look2));
-        let size = int("size").unwrap_or(m.size);
+        let size = int("size").unwrap_or(if m.age < 0 { 1 } else { 2 });
         if e.kind == entity::SULFUR_CUBE { set_size(e, size) } else { e.resize() }
         if let (Some(l), Some(h)) = (&mut e.living, c.float("Health")) {
             l.health = h as f32;
         }
+    }
+    let told = |id| match b.get(id) {
+        Some(Value::Raw(raw)) => vs_net::Reader::new(raw).varint().ok(),
+        _ => None,
+    };
+    let parts: Vec<_> = looks(e.kind, 0).iter().map(|(id, _)| told(*id)).collect();
+    match parts[..] {
+        [Some(look)] => e.m().look = look,
+        [Some(shape), Some(base), Some(over)] => e.m().look = shape | base << 16 | over << 24,
+        _ => {}
     }
     if let Some(s) = b.content().filter(|_| e.kind == entity::SULFUR_CUBE)
         && let Some(g) = e.gear_mut(Gear::Body)
@@ -1016,17 +1301,16 @@ pub fn stand(w: &mut World, at: V3, yaw: f32) -> Entity {
     e
 }
 
-pub fn place_armor_stand(w: &mut World, p: BlockPos, yaw: f32, it: &Stack) -> bool {
+pub fn place_armor_stand(w: &mut World, p: BlockPos, yaw: f32, it: &Stack) -> Option<i32> {
     let c = p.center();
     let mut e = stand(w, [c[0], p.y as f64, c[2]], yaw);
     let b = e.aabb();
     if !w.is_free(&b, Mover3::NOBODY, 0) || w.entities.any(&b, |_| true) {
-        return false;
+        return None;
     }
     e.name = it.custom_name();
     w.sound_at(None, e.pos, sound::ENTITY_ARMOR_STAND_PLACE, Source::Blocks, 0.75, 0.8);
-    w.add_entity(e);
-    true
+    Some(w.add_entity(e))
 }
 
 /// Builds a golem out of the blocks below a freshly placed pumpkin.
@@ -1086,6 +1370,12 @@ fn build(w: &mut World, kind: u16, parts: &[BlockPos], feet: BlockPos) {
         super::ai::wither::gather(&mut e);
     }
     let far = if kind == entity::WITHER { 50.0 } else { 5.0 };
+    e.why = match kind {
+        entity::SNOW_GOLEM => "build_snowman",
+        entity::IRON_GOLEM => "build_irongolem",
+        entity::COPPER_GOLEM => "build_coppergolem",
+        _ => "build_wither",
+    };
     let made = Snap::of(&e);
     if w.env.achievements {
         w.feats_near.push((crate::geo::inflate(e.aabb(), [far; 3]), Feat::Summoned(made)));
@@ -1105,6 +1395,7 @@ pub fn wake_statue(w: &mut World, p: BlockPos) {
         e.name = d.get("CustomName").cloned();
     }
     e.sound(w, sound::ENTITY_COPPER_GOLEM_SPAWN, 1.0, 1.0);
+    e.why = "reanimate";
     w.add_entity(e);
     w.remove(p, false);
 }
@@ -1194,7 +1485,8 @@ pub fn died(e: &mut Entity, w: &mut World, by: Harm) {
     e.drop_loot(w, &by, xp);
     if e.kind == entity::WITHER && w.env.rules.mob_drops {
         w.spawn_item(e.pos, Stack::new(item::NETHER_STAR, 1));
-        if let Some(id) = w.entities.newest()
+        if w.caught.is_none()
+            && let Some(id) = w.entities.newest()
             && let Some(Body::Item(i)) = w.entities.get_mut(id).map(|e| &mut e.body)
         {
             // It stays twice as long as other items.
@@ -1214,14 +1506,8 @@ pub fn died(e: &mut Entity, w: &mut World, by: Harm) {
     if e.has_bit(bit::CHEST) {
         w.spawn_item(at, Stack::new(item::CHEST, 1));
     }
-    if e.m().leash.take().is_some() {
-        w.spawn_item(at, Stack::new(item::LEAD, 1));
-    }
     if let Some(s) = e.m().carries.take() {
         w.spawn_item(at, Stack::new(s.block_info().item, 1));
-    }
-    if super::ai::sulfur::is_cube(e.kind) && e.m().size > 1 {
-        split(e, w);
     }
     if e.kind == entity::VILLAGER && w.env.difficulty > 1 {
         let zombie = by.foe(w).is_some_and(|z| data().entity_tag(EntityTag::Zombies, z.who.kind));
@@ -1231,14 +1517,22 @@ pub fn died(e: &mut Entity, w: &mut World, by: Harm) {
     }
 }
 
-fn split(e: &mut Entity, w: &mut World) {
+/// `AbstractCubeMob.remove`: slimes fall into smaller ones when their body goes.
+pub(super) fn split(e: &mut Entity, w: &mut World) {
+    if !super::ai::sulfur::is_cube(e.kind) || e.m().size < 2 {
+        return;
+    }
     let size = e.m().size;
     let sulfur = e.kind == entity::SULFUR_CUBE;
-    let n = match (sulfur, super::ai::sulfur::primed(e)) {
+    let mut n = match (sulfur, super::ai::sulfur::primed(e)) {
         (true, true) => 0,
         (true, _) => 2,
         _ => 2 + e.rng.next_int_bounded(3),
     };
+    if n > 0 && rare::on(Rare::Split) {
+        let ev = Event { number: n as f64, ..rare::about(e) };
+        n = w.rare(Some(e), Rare::Split, ev).map_or(0, |ev| (ev.number as i32).clamp(0, 64));
+    }
     let off = (e.width / 4.0) as f64;
     for i in 0..n {
         let d = [((i % 2) as f64 - 0.5) * off * 2.0, 0.5, ((i / 2) as f64 - 0.5) * off * 2.0];
@@ -1251,46 +1545,92 @@ fn split(e: &mut Entity, w: &mut World) {
         s.name = e.name.clone();
         let stays = e.has_bit(bit::STAYS);
         s.m().mark(bit::STAYS, stays);
+        w.enlist(s.uuid, e);
+        s.why = "slime_split";
         w.add_entity(s);
     }
 }
 
 fn infect(e: &mut Entity, w: &mut World) {
+    if !may_turn(e, w, entity::ZOMBIE_VILLAGER) {
+        return;
+    }
     let mut z = make(w, entity::ZOMBIE_VILLAGER, e.pos, e.yaw);
     z.m().trade = e.m().trade.take();
     z.m().age = e.m().age.min(0);
     z.name = e.name.clone();
     z.m().mark(bit::STAYS, true);
     z.resize();
+    w.enlist(z.uuid, e);
     w.level_event(None, 1026, e.block(), 0);
+    z.why = "infection";
     w.add_entity(z);
     e.removed = true;
 }
 
-/// Turns a mob into another kind, in the same place.
+/// Whether plugins let a mob turn into another kind.
+fn may_turn(e: &mut Entity, w: &mut World, kind: u16) -> bool {
+    w.rare_ok(Some(e), Rare::Transform, |_, e| Event { list: vec![data().entities[kind as usize].name.clone()], ..e.map_or_else(rare::some, rare::about) })
+}
+
+/// Turns a mob into another kind, in the same place. If plugins do not let it, it stays, and there is no new one.
 pub fn turn_into(e: &mut Entity, w: &mut World, kind: u16) -> i32 {
+    if !may_turn(e, w, kind) {
+        return -1;
+    }
     let mut n = make(w, kind, e.pos, e.yaw);
+    n.why = match (e.kind, kind) {
+        (_, entity::DROWNED) | (entity::HUSK, entity::ZOMBIE) => "drowned",
+        (_, entity::STRAY | entity::FROSTBITE) => "frozen",
+        (_, entity::VILLAGER) => "cured",
+        (_, entity::ZOMBIFIED_PIGLIN) if e.kind == entity::PIG => "lightning",
+        (_, entity::WITCH) => "lightning",
+        (_, entity::ZOMBIFIED_PIGLIN | entity::ZOGLIN) => "piglin_zombified",
+        (_, entity::FROG) => "metamorphosis",
+        (_, entity::COW) => "sheared",
+        _ => "default",
+    };
     n.vel = e.vel;
     n.name = e.name.clone();
     n.flags.name_shown = e.flags.name_shown;
     n.m().age = e.m().age;
     n.m().bits = e.m().bits & (bit::STAYS | bit::LOOTS | bit::LEFT_HANDED);
     n.m().drops = e.m().drops;
+    n.lead = e.lead.take();
     n.fire = e.fire;
+    n.fall = e.fall;
+    n.on_ground = e.on_ground;
+    n.flags.silent = e.flags.silent;
+    n.flags.no_gravity = e.flags.no_gravity;
+    n.flags.invulnerable = e.flags.invulnerable;
+    n.safe_until = (e.safe_until - e.ticks).max(0);
+    n.tags = std::mem::take(&mut e.tags);
     if let (Some(a), Some(b)) = (&mut n.living, &mut e.living) {
         a.gear = std::mem::take(&mut b.gear);
         a.effects = std::mem::take(&mut b.effects);
+        (a.absorption, a.hurt_time) = (b.absorption, b.hurt_time);
     }
     n.resize();
+    w.enlist(n.uuid, e);
+    n.vehicle = e.vehicle.take();
+    n.riders = e.riders.drain(..).take(1).collect();
+    let (old, on, by) = (e.id, n.vehicle, n.riders.first().copied());
     e.removed = true;
-    w.add_entity(n)
+    let id = w.add_entity(n);
+    if let Some(v) = on.and_then(|v| w.entities.get_mut(v)) {
+        v.riders.iter_mut().filter(|r| **r == old).for_each(|r| *r = id);
+    }
+    if let Some(r) = by.and_then(|r| w.entities.get_mut(r)) {
+        r.vehicle = Some(id);
+    }
+    id
 }
 
 /// `checkDespawn`. True if the mob goes.
 pub fn vanishes(e: &mut Entity, w: &World) -> bool {
     let info = e.info();
     let Some(i) = &info.mob else { return false };
-    if w.env.difficulty == 0 && !i.peaceful {
+    if w.env.difficulty == 0 && !e.stays_on_peaceful(i.peaceful) {
         return true;
     }
     if e.kind == entity::WITHER {
@@ -1305,8 +1645,9 @@ pub fn vanishes(e: &mut Entity, w: &World) -> bool {
     let named = e.name.is_some();
     let riding = e.vehicle.is_some();
     let full = super::ai::sulfur::full(e);
+    let led = e.leash().is_some();
     let m = e.m();
-    let stays = m.is(bit::STAYS) || named || riding || m.leash.is_some() || m.carries.is_some() || full || m.band.as_ref().is_some_and(|b| b.raid.is_some());
+    let stays = m.is(bit::STAYS) || named || riding || led || m.carries.is_some() || full || m.band.as_ref().is_some_and(|b| b.raid.is_some());
     let goes = i.despawns && !stays && !m.is(bit::TAME | bit::BUILT);
     if goes && d > far * far {
         return true;
@@ -1319,88 +1660,6 @@ pub fn vanishes(e: &mut Entity, w: &World) -> bool {
     goes && long && m.band.as_ref().is_none_or(|b| !b.patrols) && e.rng.next_int_bounded(800) == 0
 }
 
-// ---- leads ----
-
-/// Ties everything a player leads to the fence.
-pub fn tie_to(w: &mut World, p: BlockPos, player: i32) -> bool {
-    let c = p.center();
-    let area = grow([c[0], c[1], c[2], c[0], c[1], c[2]], 32.0);
-    let led = w.entities.find(&area, |o| of(o).is_some_and(|m| m.leash == Some(player)));
-    if led.is_empty() {
-        return false;
-    }
-    let knot = vehicle::knot(w, p);
-    for id in led {
-        lead(w, id, Some(knot));
-    }
-    true
-}
-
-/// Clicking a knot ties the player's mobs to it, or takes those that are tied.
-pub fn retie(w: &mut World, player: i32, knot: i32, take: bool) -> bool {
-    let Some(at) = w.entities.get(player).map(|e| e.pos).or_else(|| w.entities.players.first().and_then(|p| w.entities.get(*p)).map(|e| e.pos)) else {
-        return false;
-    };
-    let area = grow([at[0], at[1], at[2], at[0], at[1], at[2]], 32.0);
-    let mine = w.entities.find(&area, |o| of(o).is_some_and(|m| m.leash == Some(player)));
-    if !mine.is_empty() {
-        mine.into_iter().for_each(|id| lead(w, id, Some(knot)));
-        return true;
-    }
-    if !take {
-        return false;
-    }
-    let tied = w.entities.find(&area, |o| of(o).is_some_and(|m| m.leash == Some(knot)));
-    let any = !tied.is_empty();
-    tied.into_iter().for_each(|id| lead(w, id, Some(player)));
-    any
-}
-
-pub fn tied(w: &World, knot: i32) -> bool {
-    w.entities.ids().into_iter().filter_map(|i| w.entities.get(i)).any(|o| of(o).is_some_and(|m| m.leash == Some(knot)))
-}
-
-fn lead(w: &mut World, id: i32, to: Option<i32>) {
-    if let Some(e) = w.entities.get_mut(id) {
-        set_leash(e, to);
-        let p = leash_packet(id, to);
-        let seen = e.seen_by.clone();
-        w.shouts.push(crate::world::Shout { to: crate::world::To::These(seen), packet: p });
-    }
-}
-
-fn set_leash(e: &mut Entity, to: Option<i32>) {
-    e.m().leash = to;
-}
-
-pub fn leash_packet(id: i32, to: Option<i32>) -> Writer {
-    let mut p = Writer::packet(vs_data::ids::play_out::SET_ENTITY_LINK);
-    p.i32(id).i32(to.unwrap_or(0));
-    p
-}
-
-/// Pulls a mob along on its lead, or breaks the lead.
-pub fn tick_leash(e: &mut Entity, w: &mut World) {
-    let Some(h) = e.m().leash else { return };
-    let holder = w.entities.get(h).filter(|h| !h.removed && !h.is_dead()).map(|h| h.pos);
-    let far = holder.map_or(f64::MAX, |p| dist2(p, e.pos).sqrt());
-    if far > 12.0 {
-        drop_leash(e, w, true);
-        return;
-    }
-    let Some(to) = holder else { return };
-    if far > 6.0 {
-        let d = sub(to, e.pos);
-        let pull = |c: f64| c / far * (c / far).abs() * 0.4;
-        e.vel = add(e.vel, [pull(d[0]), pull(d[1]), pull(d[2])]);
-        e.fall = 0.0;
-    } else if far > 2.0 {
-        let d = sub(to, e.pos);
-        let goal = add(e.pos, crate::geo::scale(d, (far - 2.0).max(0.0) / far));
-        super::ai::follow_lead(e, w, goal);
-    }
-}
-
 /// `dropPreservedEquipment`: what a mob picked up or was given is never lost.
 pub fn drop_kept(e: &mut Entity, w: &mut World) {
     if !matches!(e.body, Body::Mob(_)) {
@@ -1410,56 +1669,49 @@ pub fn drop_kept(e: &mut Entity, w: &mut World) {
         if e.m().drops[g as usize] > 1.0
             && let Some(s) = e.gear_mut(g).map(Stack::take).filter(|s| !s.is_empty())
         {
-            w.spawn_item(e.pos, s);
+            w.let_fall(e, e.pos, s);
         }
     }
 }
 
-pub fn drop_leash(e: &mut Entity, w: &mut World, drops: bool) {
-    if e.m().leash.take().is_some() {
-        e.tell(w, leash_packet(e.id, None));
-        if drops && w.env.rules.entity_drops {
-            w.spawn_item(e.pos, Stack::new(item::LEAD, 1));
-        }
+pub fn chest_sound(kind: u16) -> u16 {
+    match kind {
+        entity::LLAMA | entity::TRADER_LLAMA => sound::ENTITY_LLAMA_CHEST,
+        entity::MULE => sound::ENTITY_MULE_CHEST,
+        _ => sound::ENTITY_DONKEY_CHEST,
     }
 }
 
-/// Cuts every lead that ends here.
-pub fn snip(t: &mut Entity, w: &mut World, by: Option<&Entity>) -> bool {
-    let me = t.id;
-    let c = t.pos;
-    let area = grow([c[0], c[1], c[2], c[0], c[1], c[2]], 32.0);
-    let tied = w.entities.find(&area, |o| of(o).is_some_and(|m| m.leash == Some(me)));
-    if t.m().leash.is_none() && tied.is_empty() {
-        return false;
-    }
-    drop_leash(t, w, true);
-    for id in tied {
-        w.with_entity(id, |w, o| drop_leash(o, w, true));
-    }
-    w.notice_at(vs_data::ids::game_event::SHEAR, t.pos, by.unwrap_or(t), None);
-    let from = by.map_or(t.sound_source(), |_| Source::Players);
-    w.sound_at(None, t.block().center(), sound::ITEM_SHEARS_SNIP, from, 1.0, 1.0);
-    true
+/// Donkeys and their kin get room for things.
+pub fn carry_chest(t: &mut Entity) {
+    t.m().mark(bit::CHEST, true);
+    let llama = matches!(t.kind, entity::LLAMA | entity::TRADER_LLAMA);
+    let n = if llama { 3 * t.m().size as usize } else { 15 };
+    t.m().items = Some(vec![Stack::EMPTY; n]);
 }
 
 /// `Mob.attemptToShearEquipment`: takes off a saddle or animal armour.
 fn strip(t: &mut Entity, e: &mut Entity, w: &mut World) -> bool {
-    let may = if t.kind == entity::WOLF { t.m().owner == Some(e.uuid) } else { t.riders.is_empty() };
+    let trader = matches!(t.kind, entity::VILLAGER | entity::WANDERING_TRADER);
+    let may = !trader && if t.kind == entity::WOLF { t.m().owner == Some(e.uuid) } else { t.riders.is_empty() };
     if !may {
         return false;
     }
     let off = [Gear::Hand, Gear::OffHand, Gear::Feet, Gear::Legs, Gear::Chest, Gear::Head, Gear::Body, Gear::Saddle].into_iter().find(|g| {
         let s = t.gear(*g);
-        let free = !s.is_empty() && s.info().components["minecraft:equippable"]["can_be_sheared"] == true;
-        free && (e.creative() || s.enchantment(Some(super::living::ENCHANTS.binding)) == 0)
+        let part = &s.info().components["minecraft:equippable"];
+        let free = !s.is_empty() && part["can_be_sheared"] == true && Gear::by_name(part["slot"].as_str().unwrap_or("")) == Some(*g);
+        free && (e.creative() || !crate::charms::binds(s))
     });
     let Some(s) = off.and_then(|g| t.gear_mut(g)).map(Stack::take) else { return false };
-    let snd = s.info().components["minecraft:equippable"]["shearing_sound"].as_str().and_then(vs_data::sound_id).unwrap_or(sound::ITEM_SADDLE_UNEQUIP);
+    let snd = s.info().components["minecraft:equippable"]["shearing_sound"].as_str().and_then(vs_data::sound_id);
     w.notice_at(vs_data::ids::game_event::SHEAR, t.pos, e, None);
     w.feat(e.id, Feat::Sheared(Snap::of(t), s.item));
-    w.spawn_item(vehicle::seat(t, e), s);
-    t.sound(w, snd, 1.0, 1.0);
+    let at = vehicle::seat(t, e);
+    w.let_fall(t, at, s);
+    if let Some(snd) = snd {
+        t.sound(w, snd, 1.0, 1.0);
+    }
     true
 }
 
@@ -1470,7 +1722,7 @@ pub fn brushed(t: &mut Entity, w: &mut World, tool: &Stack) -> bool {
     }
     let case = Case { pos: t.block(), tool: Some(tool), this: Some(t.describe(w)), ..Case::default() };
     for s in w.loot("brush/armadillo", &case) {
-        w.spawn_item(t.pos, s);
+        w.let_fall(t, t.pos, s);
     }
     t.sound(w, sound::ENTITY_ARMADILLO_BRUSH, 1.0, 1.0);
     w.notice_at(vs_data::ids::game_event::ENTITY_INTERACT, t.pos, t, None);
@@ -1489,33 +1741,114 @@ fn is_food(t: &Entity, it: &Stack) -> bool {
     t.info().mob.as_ref().is_some_and(|m| m.food.contains(&it.item))
 }
 
-fn eats(t: &mut Entity, w: &mut World) {
-    let snd = match t.kind {
-        entity::HORSE | entity::SKELETON_HORSE | entity::ZOMBIE_HORSE => sound::ENTITY_HORSE_EAT,
-        entity::DONKEY => sound::ENTITY_DONKEY_EAT,
-        entity::MULE => sound::ENTITY_MULE_EAT,
-        entity::LLAMA | entity::TRADER_LLAMA => sound::ENTITY_LLAMA_EAT,
-        entity::CAT => sound::ENTITY_CAT_EAT,
-        entity::PARROT => sound::ENTITY_PARROT_EAT,
-        entity::FROG => sound::ENTITY_FROG_EAT,
-        entity::AXOLOTL => return,
-        _ => sound::ENTITY_GENERIC_EAT,
-    };
-    let pitch = 1.0 + (t.rng.next_float() - t.rng.next_float()) * 0.2;
-    if snd != sound::ENTITY_GENERIC_EAT {
-        t.sound(w, snd, 1.0, pitch);
+pub fn fall_in_love(t: &mut Entity, w: &mut World, by: Option<i32>) {
+    let mut long = 600;
+    if rare::on(Rare::Love) {
+        let ev = Event { number: long as f64, by: rare::who(w, by), ..rare::about(t) };
+        match w.rare(Some(&mut *t), Rare::Love, ev) {
+            Some(ev) => long = ev.number as i32,
+            None => return,
+        }
     }
+    t.m().love = long;
+    t.m().lover = by;
 }
 
-pub fn fall_in_love(t: &mut Entity, w: &World, by: Option<i32>) {
-    t.m().love = 600;
-    t.m().lover = by;
-    let _ = w;
+/// `canBeABaby`: some that could have young ones by their nature never are young.
+pub fn has_young(kind: u16) -> bool {
+    use entity::*;
+    !matches!(kind, PARROT | FROG | CAMEL_HUSK | ZOMBIE_NAUTILUS | SLIME | MAGMA_CUBE)
+}
+
+/// `canAgeUp`
+pub fn can_grow(t: &Entity) -> bool {
+    of(t).is_some_and(|m| m.age < 0 && !m.is(bit::AGE_LOCKED)) && !matches!(t.kind, entity::SKELETON_HORSE | entity::ZOMBIE_HORSE)
+}
+
+/// Changes how old it is, and with that perhaps how big.
+pub fn set_age(t: &mut Entity, w: &World, age: i32) {
+    let young = std::mem::replace(&mut t.m().age, age) < 0;
+    if young == (age < 0) {
+        return;
+    }
+    let old = [t.width, t.height];
+    if young && t.kind == entity::SULFUR_CUBE { set_size(t, 2) } else { t.resize() }
+    super::dismount::step_out(w, t, old);
+}
+
+/// `AgeableMob.ageUp`. What was fed until it is grown needs as much time as it was spared before it can have young ones.
+pub fn age_up(t: &mut Entity, w: &World, seconds: i32, fed: bool) {
+    let m = t.m();
+    let old = m.age;
+    let mut age = (old + seconds * 20).min(0);
+    if fed {
+        m.spared += age - old;
+        if m.brain.fed == 0 {
+            m.brain.fed = 40;
+        }
+    }
+    if age == 0 {
+        age = m.spared;
+    }
+    set_age(t, w, age);
+}
+
+/// `getSpeedUpSecondsWhenFeeding`
+fn hurried(ticks: i32) -> i32 {
+    ((ticks / 20) as f32 * 0.1) as i32
+}
+
+/// Tadpoles count up. True if it is a frog now.
+pub fn tadpole_grows(t: &mut Entity, w: &mut World, ticks: i32) -> bool {
+    const FROG_AFTER: i32 = 24000;
+    t.m().age += ticks;
+    if t.m().age < FROG_AFTER || t.is_dead() || t.removed {
+        return false;
+    }
+    t.m().age = 0;
+    let old = [t.width, t.height];
+    t.sound(w, sound::ENTITY_TADPOLE_GROW_UP, 0.15, 1.0);
+    let id = turn_into(t, w, entity::FROG);
+    w.with_entity(id, |w, f| {
+        settle(f, w, Why::Other);
+        f.m().mark(bit::STAYS, true);
+        super::dismount::step_out(w, f, old);
+    });
+    true
+}
+
+/// Golden dandelions keep young ones young, and the next one lets them grow again.
+fn seal(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool) -> bool {
+    let tadpole = t.kind == entity::TADPOLE;
+    let young = tadpole || t.m().brain.ageable && t.is_baby();
+    if !young || t.m().brain.sealed > 0 || !e.p().inv.hand(off).is(item::GOLDEN_DANDELION) || t.tag(EntityTag::CannotBeAgeLocked) {
+        return false;
+    }
+    let locked = !t.has_bit(bit::AGE_LOCKED);
+    t.m().mark(bit::AGE_LOCKED, locked);
+    t.m().age = match t.kind {
+        entity::TADPOLE => 0,
+        entity::SNIFFER => -48000,
+        _ => -24000,
+    };
+    let m = t.m();
+    m.brain.sealed = 40;
+    if locked {
+        m.mark(bit::STAYS, true);
+    }
+    use_up(e, off);
+    if !t.flags.silent {
+        w.sound_at(None, t.block().center(), if locked { sound::ITEM_GOLDEN_DANDELION_USE } else { sound::ITEM_GOLDEN_DANDELION_UNUSE }, Source::Players, 1.0, 1.0);
+    }
+    true
 }
 
 /// Feeding: love for adults, growth for the young.
 fn feed(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool) -> Did {
     let it = e.p().inv.hand(off).clone();
+    if seal(t, e, w, off) {
+        return Did::Done;
+    }
     if !is_food(t, &it) || !t.m().brain.animal && !t.m().brain.ageable {
         return Did::Pass;
     }
@@ -1526,22 +1859,22 @@ fn feed(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool) -> Did {
         use_up(e, off);
         fall_in_love(t, w, Some(e.id));
         t.event(w, 18);
-        eats(t, w);
+        t.munch(w);
         return Did::Told;
     }
-    if t.m().age < 0 && !t.has_bit(bit::AGE_LOCKED) {
+    if can_grow(t) {
         use_up(e, off);
-        let by = (-t.m().age / 20) / 10 * 20;
-        t.m().age = (t.m().age + by.max(1)).min(0);
-        if t.m().age == 0 {
-            t.resize();
-        }
-        let at = [t.pos[0], t.pos[1] + t.height as f64 * 0.5, t.pos[2]];
-        w.particles(vs_data::ids::particle::HAPPY_VILLAGER, at, 4, [0.3; 3], 0.0);
-        eats(t, w);
+        let by = hurried(-t.m().age);
+        age_up(t, w, by, true);
+        t.munch(w);
         return Did::Done;
     }
     Did::Pass
+}
+
+/// Whether plugins let somebody tame it.
+fn tamed(t: &Entity, e: &mut Entity, w: &mut World) -> bool {
+    !w.heeds(On::Tame) || crate::plugins::agreed(e, w, On::Tame, crate::plugins::being(t), None, "")
 }
 
 fn adopt(t: &mut Entity, e: &Entity, w: &mut World) {
@@ -1562,6 +1895,9 @@ fn adopt(t: &mut Entity, e: &Entity, w: &mut World) {
 }
 
 fn shear(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool, table: &str, snd: u16) -> Did {
+    if w.heeds(On::Shear) && !crate::plugins::agreed(e, w, On::Shear, crate::plugins::being(t), None, "") {
+        return Did::Fail;
+    }
     w.sound_at(None, t.pos, snd, Source::Players, 1.0, 1.0);
     let tool = e.p().inv.hand(off).clone();
     w.notice_at(vs_data::ids::game_event::SHEAR, t.pos, e, None);
@@ -1575,15 +1911,34 @@ pub fn shear_off(t: &mut Entity, w: &mut World, table: &str, tool: &Stack) {
     let colour = crate::menu::COLOURS[t.m().colour as usize & 15];
     let table = if t.kind == entity::SHEEP { format!("shearing/sheep/{colour}") } else { table.to_string() };
     let case = Case { pos: t.block(), tool: Some(tool), this: Some(t.describe(w)), ..Case::default() };
-    let up = if t.kind == entity::SNOW_GOLEM { t.eye as f64 } else { 1.0 };
     for s in w.loot(&table, &case) {
+        let up = |h: f32| add(t.pos, [0.0, h as f64, 0.0]);
+        match t.kind {
+            entity::SHEEP => {}
+            entity::MOOSHROOM => {
+                for _ in 0..s.count {
+                    let r = &mut w.rng;
+                    let v = [r.next_double() * 0.2 - 0.1, 0.2, r.next_double() * 0.2 - 0.1];
+                    w.drop_item(up(t.height), v, s.with_count(1), 0);
+                }
+                continue;
+            }
+            entity::SNOW_GOLEM => {
+                w.spawn_item(up(t.eye), s);
+                continue;
+            }
+            _ => {
+                w.spawn_item(up(t.height), s);
+                continue;
+            }
+        }
         for _ in 0..s.count {
             let v = [
                 w.rng.next_double() * 0.2 - 0.1 + (t.spread() * 0.1) as f64,
                 0.2 + (t.rng.next_float() * 0.05) as f64,
                 w.rng.next_double() * 0.2 - 0.1 + (t.spread() * 0.1) as f64,
             ];
-            w.throw_item(add(t.pos, [0.0, up, 0.0]), v, s.with_count(1));
+            w.throw_item(add(t.pos, [0.0, 1.0, 0.0]), v, s.with_count(1));
         }
     }
     if t.kind == entity::MOOSHROOM {
@@ -1626,25 +1981,16 @@ pub fn used(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool, at: V3) ->
     if it.info().kind == vs_data::ids::ItemKind::SpawnEggItem {
         return egg_on(t, e, w, off, &it);
     }
-    if it.is(item::SHEARS) && (snip(t, w, Some(e)) || !e.flags.sneaking && strip(t, e, w)) {
+    if lead::tied_to(t, e, w) {
+        return Did::Told;
+    }
+    if it.is(item::SHEARS) && (lead::snip(t, w, Some(e)) || !e.flags.sneaking && strip(t, e, w)) {
         e.wear_down(w, if off { Gear::OffHand } else { Gear::Hand }, 1);
         return Did::Done;
     }
-    if t.m().leash == Some(e.id) {
-        drop_leash(t, w, !e.creative());
-        t.sound(w, sound::ITEM_LEAD_UNTIED, 1.0, 1.0);
-        return Did::Done;
-    }
-    if it.is(item::LEAD) && t.m().leash.is_none() && can_be_led(t) {
-        use_up(e, off);
-        t.m().leash = Some(e.id);
-        w.dismount(t);
-        let holder = Some(e.id);
-        t.tell(w, leash_packet(t.id, holder));
-        // The player's own client needs to know as well.
-        e.p().send(&leash_packet(t.id, holder));
-        t.sound(w, sound::ITEM_LEAD_TIED, 1.0, 1.0);
-        return Did::Done;
+    let did = lead::led(t, e, w, off);
+    if did.worked() {
+        return did;
     }
     if it.is(item::SHEARS)
         && let Some((table, snd)) = shearable(t)
@@ -1660,12 +2006,30 @@ pub fn used(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool, at: V3) ->
             return Did::Done;
         }
         MOOSHROOM if it.is(item::BOWL) && !baby => {
-            fill(e, w, off, Stack::new(item::MUSHROOM_STEW, 1), false);
-            t.sound(w, sound::ENTITY_MOOSHROOM_MILK, 1.0, 1.0);
+            let (stew, snd) = match t.m().stew.take() {
+                Some(s) => (s, sound::ENTITY_MOOSHROOM_SUSPICIOUS_MILK),
+                None => (Stack::new(item::MUSHROOM_STEW, 1), sound::ENTITY_MOOSHROOM_MILK),
+            };
+            fill(e, w, off, stew, false);
+            t.sound(w, snd, 1.0, 1.0);
+            return Did::Done;
+        }
+        MOOSHROOM if t.m_ref().look == 1 && !baby && let Some(stew) = crate::recipe::stew_of(it.item) => {
+            use vs_data::ids::particle;
+            let at = add(t.pos, [0.0, t.height as f64 * 0.5, 0.0]);
+            let (wide, up) = ([0.5, 0.0, 0.5], [0.0, 0.2, 0.0]);
+            if t.m().stew.is_some() {
+                w.particles_fully(particle::SMOKE, |_| {}, at, 2, wide, up, 2);
+            } else {
+                use_up(e, off);
+                w.particles_fully(particle::EFFECT, |w| _ = w.i32(-1).f32(1.0), at, 4, wide, up, 2);
+                t.m().stew = Some(stew);
+                t.sound(w, sound::ENTITY_MOOSHROOM_EAT, 2.0, 1.0);
+            }
             return Did::Done;
         }
         ALLAY => {
-            if super::ai::wild::used_allay(t, w, e.uuid, &it).is_some() {
+            if super::ai::wild::used_allay(t, w, e.uuid, &it, e.id).is_some() {
                 use_up(e, off);
                 return Did::Done;
             }
@@ -1674,7 +2038,7 @@ pub fn used(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool, at: V3) ->
             }
             hand_back(t, e, w);
             for s in t.m().items.take().into_iter().flatten().filter(|s| !s.is_empty()) {
-                w.spawn_item(t.pos, s);
+                w.let_fall(t, t.pos, s);
             }
             if let Some(a) = super::ai::wild::of_mut(t) {
                 a.likes = None;
@@ -1695,9 +2059,9 @@ pub fn used(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool, at: V3) ->
         DOLPHIN if it.tag(ItemTag::Fishes) => {
             t.sound(w, sound::ENTITY_DOLPHIN_EAT, 1.0, 1.0);
             use_up(e, off);
-            if baby {
-                let left = t.m().age;
-                t.m().age = (left + (-left / 200).max(1) * 20).min(0);
+            if can_grow(t) {
+                let by = hurried(-t.m().age);
+                age_up(t, w, by, true);
             } else {
                 t.m().mark(bit::BUSY, true);
             }
@@ -1706,7 +2070,7 @@ pub fn used(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool, at: V3) ->
         CREEPER if it.tag(ItemTag::CreeperIgniters) => {
             let fire = it.is(item::FIRE_CHARGE);
             let pitch = t.rng.next_float() * 0.4 + 0.8;
-            t.sound(w, if fire { sound::ITEM_FIRECHARGE_USE } else { sound::ITEM_FLINTANDSTEEL_USE }, 1.0, pitch);
+            w.sound_at(Some(e.id), t.pos, if fire { sound::ITEM_FIRECHARGE_USE } else { sound::ITEM_FLINTANDSTEEL_USE }, t.sound_source(), 1.0, pitch);
             t.m().mark(bit::LIT, true);
             if it.max_damage() > 0 {
                 e.wear_down(w, if off { Gear::OffHand } else { Gear::Hand }, 1);
@@ -1735,7 +2099,7 @@ pub fn used(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool, at: V3) ->
             return Did::Done;
         }
         SNOW_GOLEM => return Did::Pass,
-        VILLAGER | WANDERING_TRADER => return super::trade::used(t, e, w),
+        VILLAGER | WANDERING_TRADER => return super::trade::used(t, e, w, off),
         ZOMBIE_VILLAGER if it.is(item::GOLDEN_APPLE) => {
             if t.effect(effect::WEAKNESS).is_none() {
                 return Did::Quiet;
@@ -1746,7 +2110,7 @@ pub fn used(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool, at: V3) ->
             t.m().owner = Some(e.uuid);
             t.remove_effect(effect::WEAKNESS);
             // Mojang means to go by the difficulty, but always ends up at the lowest level.
-            t.add_effect(w, effect::STRENGTH, n, 0);
+            crate::rare::because("conversion", || t.add_effect(w, effect::STRENGTH, n, 0));
             t.event(w, 16);
             return Did::Told;
         }
@@ -1754,9 +2118,9 @@ pub fn used(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool, at: V3) ->
         PARROT => {
             if !t.has_bit(bit::TAME) && it.tag(ItemTag::ParrotFood) {
                 use_up(e, off);
-                eats(t, w);
+                t.munch(w);
                 let yes = t.rng.next_int_bounded(10) == 0;
-                if yes {
+                if yes && tamed(t, e, w) {
                     adopt(t, e, w);
                 }
                 t.event(w, if yes { 7 } else { 6 });
@@ -1764,8 +2128,9 @@ pub fn used(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool, at: V3) ->
             }
             if it.tag(ItemTag::ParrotPoisonousFood) {
                 use_up(e, off);
-                t.add_effect(w, effect::POISON, 900, 0);
-                t.hurt(w, Harm::from(damage::PLAYER_ATTACK, e), f32::MAX);
+                crate::rare::because("food", || t.add_effect(w, effect::POISON, 900, 0));
+                let by = Harm::from(damage::PLAYER_ATTACK, e);
+                w.lending(e, |w| t.hurt(w, by, f32::MAX));
                 return Did::Done;
             }
             if mine && t.on_ground {
@@ -1785,15 +2150,16 @@ pub fn used(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool, at: V3) ->
                 return if w.mount(e, t) { Did::Done } else { Did::Pass };
             }
         }
-        SULFUR_CUBE if baby && it.tag(ItemTag::SulfurCubeFood) && !t.has_bit(bit::AGE_LOCKED) => {
+        TADPOLE if it.tag(ItemTag::FrogFood) && !t.has_bit(bit::AGE_LOCKED) => {
             use_up(e, off);
-            let by = (-t.m().age / 20) / 10 * 20;
-            t.m().age = (t.m().age + by.max(1)).min(0);
-            if t.m().age == 0 {
-                set_size(t, 2);
-            }
-            let at = [t.pos[0], t.pos[1] + t.height as f64 * 0.5, t.pos[2]];
-            w.particles(vs_data::ids::particle::HAPPY_VILLAGER, at, 4, [0.3; 3], 0.0);
+            let by = hurried((24000 - t.m().age).max(0)) * 20;
+            tadpole_grows(t, w, by);
+            return Did::Done;
+        }
+        SULFUR_CUBE if it.tag(ItemTag::SulfurCubeFood) && can_grow(t) => {
+            use_up(e, off);
+            let by = hurried(-t.m().age);
+            age_up(t, w, by, true);
             t.sound(w, sound::ENTITY_SMALL_SULFUR_CUBE_EAT, 1.0, 1.0);
             return Did::Done;
         }
@@ -1803,13 +2169,16 @@ pub fn used(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool, at: V3) ->
                 return Did::Pass;
             }
             if it.max_damage() > 0 {
+                crate::interact::flint_sound(w, t.block(), crate::update::Source::Players);
                 e.wear_down(w, if off { Gear::OffHand } else { Gear::Hand }, 1);
             } else {
+                crate::interact::charge_sound(w, t.block());
                 use_up(e, off);
             }
+            e.count(crate::stats::Stat::used(it.item), 1);
             return Did::Told;
         }
-        SULFUR_CUBE if !baby && it.is(item::SHEARS) && super::ai::sulfur::full(t) => {
+        SULFUR_CUBE if !baby && it.is(item::SHEARS) && super::ai::sulfur::full(t) && !super::ai::sulfur::primed(t) => {
             let s = super::ai::sulfur::emptied(t, w);
             w.notice_at(vs_data::ids::game_event::SHEAR, t.pos, e, None);
             w.feat(e.id, Feat::Sheared(Snap::of(t), s.item));
@@ -1833,11 +2202,18 @@ pub fn used(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool, at: V3) ->
                     SULFUR_CUBE => sound::ITEM_BUCKET_FILL_SULFUR_CUBE,
                     _ => sound::ITEM_BUCKET_FILL_FISH,
                 };
-                t.sound(w, snd, 1.0, 1.0);
                 let mut b = Stack::new(i, 1);
                 b.set_name(t.name.as_ref());
                 into_bucket(t, &mut b);
-                drop_leash(t, w, true);
+                if rare::on(Rare::Scoop) {
+                    let ev = Event { screen: crate::plugins::hand(off), data: rare::pack(std::slice::from_ref(&b)), ..rare::about(t) };
+                    if w.rare(Some(&mut *e), Rare::Scoop, rare::with_item(ev, &it)).is_none() {
+                        crate::menu::resend(e, w);
+                        return Did::Fail;
+                    }
+                }
+                t.sound(w, snd, 1.0, 1.0);
+                lead::release(t, w, true);
                 w.feat(e.id, Feat::Filled(i));
                 fill(e, w, off, b, false);
                 t.removed = true;
@@ -1848,11 +2224,6 @@ pub fn used(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool, at: V3) ->
         _ => {}
     }
     feed(t, e, w, off)
-}
-
-fn can_be_led(t: &Entity) -> bool {
-    let m = t.info().category == "monster" || matches!(t.kind, entity::VILLAGER | entity::WANDERING_TRADER | entity::BAT | entity::TURTLE | entity::PANDA);
-    !m || super::ai::sulfur::full(t)
 }
 
 fn egg_on(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool, it: &Stack) -> Did {
@@ -1884,14 +2255,13 @@ fn pet(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool, it: &Stack, min
             let n = it.info().food.as_ref().map_or(1.0, |f| f.nutrition as f32);
             use_up(e, off);
             t.heal(if wolf { 2.0 * n } else { n });
-            eats(t, w);
+            t.munch(w);
             return Did::Done;
         }
-        if mine && let Some(c) = crate::menu::dye_of(it) {
-            if c == t.m().colour {
-                return Did::Pass;
-            }
+        if mine && let Some(c) = crate::menu::dye_of(it).filter(|c| *c != t.m_ref().colour) {
             t.m().colour = c;
+            // The game of whoever dyes a wolf plays the sound by itself, but not that of a cat.
+            w.sound_at(wolf.then_some(e.id), t.pos, sound::ITEM_DYE_USE, crate::update::Source::Players, 1.0, 1.0);
             use_up(e, off);
             return Did::Done;
         }
@@ -1901,7 +2271,6 @@ fn pet(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool, it: &Stack, min
                 *s = it.with_count(1);
             }
             use_up(e, off);
-            t.sound(w, sound::ITEM_ARMOR_EQUIP_WOLF, 1.0, 1.0);
             return Did::Done;
         }
         if wolf && mine && t.m().sitting && it.is(item::ARMADILLO_SCUTE) && t.gear(Gear::Body).damage() > 0 {
@@ -1932,18 +2301,48 @@ fn pet(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool, it: &Stack, min
     }
     use_up(e, off);
     let yes = t.rng.next_int_bounded(3) == 0;
-    if yes {
+    if yes && tamed(t, e, w) {
         adopt(t, e, w);
         t.m().sitting = true;
     }
-    t.m().mark(bit::STAYS, true);
     t.event(w, if yes { 7 } else { 6 });
+    if !wolf {
+        t.m().mark(bit::STAYS, true);
+        t.munch(w);
+    }
     Did::Told
 }
 
 /// Horses and their kin.
 fn horse(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool, it: &Stack) -> Did {
-    let (tame, baby) = (t.has_bit(bit::TAME) || matches!(t.kind, entity::SKELETON_HORSE | entity::ZOMBIE_HORSE | entity::CAMEL | entity::CAMEL_HUSK), t.is_baby());
+    let (tame, baby) = (is_tame(t), t.is_baby());
+    let camel = matches!(t.kind, entity::CAMEL | entity::CAMEL_HUSK);
+    if t.kind == entity::SKELETON_HORSE && !tame {
+        return Did::Pass;
+    }
+    if camel {
+        if !baby && e.flags.sneaking {
+            e.p().wants_cart = Some(t.id);
+            return Did::Done;
+        }
+        if !it.is_empty() && equip(t, e, off, it) {
+            return Did::Done;
+        }
+        if is_food(t, it) {
+            return cactus(t, e, w, off);
+        }
+        if baby {
+            return if seal(t, e, w, off) { Did::Done } else { Did::Fail };
+        }
+        if t.riders.len() >= 2 {
+            return Did::Fail;
+        }
+        (e.yaw, e.pitch) = (t.yaw, t.pitch);
+        return if w.mount(e, t) { Did::Done } else { Did::Pass };
+    }
+    if baby && t.riders.is_empty() && t.kind != entity::ZOMBIE_HORSE && it.is(item::GOLDEN_DANDELION) {
+        return feed(t, e, w, off);
+    }
     let llama = matches!(t.kind, entity::LLAMA | entity::TRADER_LLAMA);
     if tame && !baby && e.flags.sneaking && t.riders.is_empty() {
         // The screen looks the animal up in the world, where it is again after this packet.
@@ -1951,7 +2350,7 @@ fn horse(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool, it: &Stack) -
         return Did::Done;
     }
     if !it.is_empty() && t.riders.is_empty() {
-        if is_food(t, it) {
+        if is_food(t, it) && t.kind != entity::SKELETON_HORSE {
             let (heal, age, temper) = match it.item {
                 item::WHEAT if llama => (2.0, 10, 3),
                 item::HAY_BLOCK if llama => (10.0, 90, 6),
@@ -1975,9 +2374,8 @@ fn horse(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool, it: &Stack) -
                 t.heal(heal);
                 used = true;
             }
-            if baby && age > 0 {
-                t.m().age = (t.m().age + age * 20).min(0);
-                t.resize();
+            if baby && age > 0 && !t.has_bit(bit::AGE_LOCKED) {
+                age_up(t, w, age, false);
                 used = true;
             }
             let most = if llama { 30 } else { 100 };
@@ -1988,7 +2386,7 @@ fn horse(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool, it: &Stack) -
             if !used {
                 return Did::Pass;
             }
-            eats(t, w);
+            t.munch(w);
             if !llama {
                 w.notice_at(vs_data::ids::game_event::EAT, t.pos, t, None);
             }
@@ -1996,27 +2394,31 @@ fn horse(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool, it: &Stack) -
             return Did::Told;
         }
         if !tame {
+            if t.has_bit(bit::REARING) {
+                return Did::Done;
+            }
             // Rears up and complains.
             super::ai::rear(t);
             let snd = match t.kind {
                 entity::DONKEY => sound::ENTITY_DONKEY_ANGRY,
                 entity::MULE => sound::ENTITY_MULE_ANGRY,
                 entity::LLAMA | entity::TRADER_LLAMA => sound::ENTITY_LLAMA_ANGRY,
+                entity::HORSE if t.is_baby() => sound::ENTITY_BABY_HORSE_ANGRY,
+                entity::ZOMBIE_HORSE => sound::ENTITY_ZOMBIE_HORSE_ANGRY,
                 _ => sound::ENTITY_HORSE_ANGRY,
             };
             t.sound(w, snd, 1.0, 1.0);
             return Did::Done;
         }
         if matches!(t.kind, entity::DONKEY | entity::MULE | entity::LLAMA | entity::TRADER_LLAMA) && it.is(item::CHEST) && !t.has_bit(bit::CHEST) {
-            t.m().mark(bit::CHEST, true);
-            let n = if llama { 3 * t.m().size as usize } else { 15 };
-            t.m().items = Some(vec![Stack::EMPTY; n]);
+            carry_chest(t);
             let pitch = 1.0 + t.spread() * 0.2;
-            t.sound(w, sound::ENTITY_DONKEY_CHEST, 1.0, pitch);
+            let snd = chest_sound(t.kind);
+            t.sound(w, snd, 1.0, pitch);
             use_up(e, off);
             return Did::Done;
         }
-        if equip(t, e, w, off, it) {
+        if equip(t, e, off, it) {
             return Did::Done;
         }
     }
@@ -2028,12 +2430,41 @@ fn horse(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool, it: &Stack) -
     if w.mount(e, t) { Did::Done } else { Did::Pass }
 }
 
+/// Camels eat it: `Camel.handleEating`.
+fn cactus(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool) -> Did {
+    let hurt = t.living.as_ref().is_some_and(|l| (l.health as f64) < t.attr(attr::MAX_HEALTH));
+    if hurt {
+        t.heal(2.0);
+    }
+    let love = t.kind == entity::CAMEL && t.m().age == 0 && t.m().love <= 0;
+    if love {
+        fall_in_love(t, w, Some(e.id));
+        t.event(w, 18);
+    }
+    let grows = can_grow(t);
+    if grows {
+        age_up(t, w, 10, false);
+    }
+    if !hurt && !love && !grows {
+        return Did::Pass;
+    }
+    t.munch(w);
+    w.notice_at(vs_data::ids::game_event::EAT, t.pos, t, None);
+    use_up(e, off);
+    Did::Told
+}
+
+/// `AbstractHorse.isTamed`
+pub fn is_tame(t: &Entity) -> bool {
+    matches!(t.kind, entity::CAMEL | entity::CAMEL_HUSK) || t.has_bit(bit::TAME)
+}
+
 /// Whether players may look at what the animal wears and carries.
 pub fn has_screen(t: &Entity) -> bool {
     use entity::*;
     match t.kind {
-        SKELETON_HORSE | ZOMBIE_HORSE | CAMEL | CAMEL_HUSK => true,
-        HORSE | DONKEY | MULE | LLAMA | TRADER_LLAMA | NAUTILUS | ZOMBIE_NAUTILUS => t.has_bit(bit::TAME),
+        CAMEL | CAMEL_HUSK => true,
+        HORSE | DONKEY | MULE | SKELETON_HORSE | ZOMBIE_HORSE | LLAMA | TRADER_LLAMA | NAUTILUS | ZOMBIE_NAUTILUS => t.has_bit(bit::TAME),
         _ => false,
     }
 }
@@ -2046,32 +2477,57 @@ pub fn worn_at(t: &Entity, it: &Stack) -> Option<Gear> {
         Some("body") => Gear::Body,
         _ => return None,
     };
+    fits(t, part).then_some(slot)
+}
+
+/// `Equippable.canBeEquippedBy`.
+fn fits(t: &Entity, part: &serde_json::Value) -> bool {
     let name = t.info().name.trim_start_matches("minecraft:");
-    let fits = match &part["allowed_entities"] {
+    match &part["allowed_entities"] {
         serde_json::Value::String(s) => match s.strip_prefix('#') {
             Some(tag) => data().tagged("entity_type", tag.trim_start_matches("minecraft:")).contains(&t.kind),
             None => s.trim_start_matches("minecraft:") == name,
         },
         serde_json::Value::Array(a) => a.iter().filter_map(|v| v.as_str()).any(|s| s.trim_start_matches("minecraft:") == name),
         _ => true,
-    };
-    fits.then_some(slot)
+    }
 }
 
 /// Somebody puts a saddle or armour on it in its screen.
-pub fn saddled(w: &mut World, id: i32, it: &Stack) {
-    let snd = it.info().components["minecraft:equippable"]["equip_sound"].as_str().and_then(vs_data::sound_id).unwrap_or(sound::ITEM_ARMOR_EQUIP_GENERIC);
-    w.with_entity(id, |w, t| {
-        t.m().mark(bit::STAYS, true);
-        t.sound(w, snd, 1.0, 1.0);
-    });
+pub fn saddled(w: &mut World, id: i32) {
+    w.with_entity(id, |_, t| t.m().mark(bit::STAYS, true));
+}
+
+/// `LivingEntity.canEquipWithDispenser`: where a dispenser puts this item on `t`.
+pub fn dressed_by_machine(t: &Entity, it: &Stack) -> Option<Gear> {
+    use entity::*;
+    let part = &it.info().components["minecraft:equippable"];
+    if it.is_empty() || part.is_null() || part["dispensable"] == false || !fits(t, part) {
+        return None;
+    }
+    let g = Gear::by_name(part["slot"].as_str()?)?;
+    let animal = matches!(g, Gear::Body | Gear::Saddle);
+    let horse = matches!(t.kind, HORSE | DONKEY | MULE | SKELETON_HORSE | ZOMBIE_HORSE | LLAMA | TRADER_LLAMA | CAMEL | CAMEL_HUSK);
+    let wearable = match t.kind {
+        PIG | STRIDER if g == Gear::Saddle => t.kind == STRIDER || !t.is_baby(),
+        NAUTILUS | ZOMBIE_NAUTILUS if animal => !t.is_baby() && t.has_bit(bit::TAME),
+        HAPPY_GHAST => g == Gear::Body && !t.is_baby(),
+        SULFUR_CUBE => g == Gear::Body,
+        ALLAY | DOLPHIN | FOX | PANDA => false,
+        ARMOR_STAND => !animal && (g != Gear::OffHand && g != Gear::Hand || t.has_bit(bit::ARMS)),
+        _ if horse && animal => {
+            is_tame(t) && (g == Gear::Body || !t.is_baby())
+        }
+        _ if t.player().is_some() => !t.is_spectator(),
+        _ => t.has_bit(bit::LOOTS),
+    };
+    (wearable && t.living.is_some() && t.gear(g).is_empty()).then_some(g)
 }
 
 /// Puts a saddle or animal armour on.
-fn equip(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool, it: &Stack) -> bool {
+fn equip(t: &mut Entity, e: &mut Entity, off: bool, it: &Stack) -> bool {
     use entity::*;
     let Some(slot) = worn_at(t, it) else { return false };
-    let part = &it.info().components["minecraft:equippable"];
     let tameable = matches!(t.kind, HORSE | DONKEY | MULE | LLAMA | TRADER_LLAMA);
     if !t.gear(slot).is_empty() || t.is_baby() || tameable && !t.has_bit(bit::TAME) {
         return false;
@@ -2080,8 +2536,6 @@ fn equip(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool, it: &Stack) -
         *s = it.with_count(1);
     }
     t.m().mark(bit::STAYS, true);
-    let snd = part["equip_sound"].as_str().and_then(vs_data::sound_id).unwrap_or(sound::ENTITY_HORSE_SADDLE);
-    t.sound(w, snd, 1.0, 1.0);
     use_up(e, off);
     true
 }
@@ -2089,9 +2543,14 @@ fn equip(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool, it: &Stack) -
 /// An item with an effect on whatever it is used on.
 pub fn item_on(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool, it: &Stack) -> Did {
     if it.is(item::NAME_TAG) {
-        let Some(n) = it.custom_name() else { return Did::Pass };
+        let Some(mut n) = it.custom_name() else { return Did::Pass };
         if t.player().is_some() || t.kind == entity::ENDER_DRAGON {
             return Did::Pass;
+        }
+        if rare::on(Rare::Name) {
+            let ev = Event { list: vec![crate::snbt::show(&n)], ..rare::about(t) };
+            let Some(ev) = w.rare(Some(&mut *e), Rare::Name, ev) else { return Did::Pass };
+            n = ev.list.first().and_then(|t| crate::snbt::parse(t).ok()).map_or(n, |t| t.0);
         }
         t.name = Some(n);
         if let Some(m) = of_mut(t) {
@@ -2102,15 +2561,20 @@ pub fn item_on(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool, it: &St
     }
     if t.kind == entity::SHEEP
         && !t.has_bit(bit::SHEARED)
-        && let Some(c) = crate::menu::dye_of(it)
-        && c != t.m().colour
+        && it.tag(ItemTag::SheepWoolDyes)
     {
-        t.sound(w, sound::ITEM_DYE_USE, 1.0, 1.0);
+        let Some(mut c) = crate::menu::dye_of(it).filter(|c| *c != t.m().colour) else { return Did::Quiet };
+        if rare::on(Rare::Dye) {
+            let ev = Event { number: c as f64, ..rare::about(t) };
+            let Some(ev) = w.rare(Some(&mut *e), Rare::Dye, ev) else { return Did::Quiet };
+            c = ev.number as u8 & 15;
+        }
+        w.sound_at(Some(e.id), t.pos, sound::ITEM_DYE_USE, crate::update::Source::Players, 1.0, 1.0);
         t.m().colour = c;
         use_up(e, off);
         return Did::Done;
     }
-    if of(t).is_some() && t.kind != entity::ARMOR_STAND && equip(t, e, w, off, it) {
+    if of(t).is_some() && t.kind != entity::ARMOR_STAND && equip(t, e, off, it) {
         return Did::Done;
     }
     Did::Pass
@@ -2122,7 +2586,7 @@ fn dress(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool, at: V3) -> Di
         return Did::Done;
     }
     let held = e.p().inv.hand(off).clone();
-    if held.is(item::NAME_TAG) {
+    if held.is(item::NAME_TAG) || t.is_marker() {
         return Did::Pass;
     }
     let small = t.has_bit(bit::SMALL);
@@ -2148,6 +2612,19 @@ fn dress(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool, at: V3) -> Di
         return Did::Pass;
     }
     let old = t.gear(g).clone();
+    // `DisabledSlots`: nothing at all, no taking away, no putting on.
+    let bit = [0, 5, 1, 2, 3, 4, 6, 7][g as usize];
+    let off_limits = t.m().look;
+    let shut = |from: i32| off_limits & 1 << (bit + from) != 0;
+    if shut(0) || !old.is_empty() && shut(8) || old.is_empty() && shut(16) {
+        return Did::Pass;
+    }
+    if rare::on(Rare::Stand) {
+        let ev = Event { screen: format!("{g:?}"), list: vec![crate::plugins::hand(off)], data: rare::pack(std::slice::from_ref(&old)), ..rare::about(t) };
+        if w.rare(Some(&mut *e), Rare::Stand, rare::with_item(ev, &held)).is_none() {
+            return Did::Done;
+        }
+    }
     if e.creative() && old.is_empty() && !held.is_empty() {
         if let Some(s) = t.gear_mut(g) {
             *s = held.with_count(1);
@@ -2166,67 +2643,100 @@ fn dress(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool, at: V3) -> Di
         }
         *e.p().inv.hand_mut(off) = old;
     }
-    t.sound(w, sound::ITEM_ARMOR_EQUIP_GENERIC, 1.0, 1.0);
     Did::Done
 }
 
 /// Armour stands break in their own way.
 pub fn hurt_stand(e: &mut Entity, w: &mut World, by: Harm) -> bool {
+    use vs_data::ids::game_event::ENTITY_DAMAGE;
     let is = |t| data().damage_tag(t, by.kind);
-    let creative = by.foe(w).is_some_and(|f| f.creative);
-    if is(DamageTag::IsExplosion) || by.kind == damage::OUT_OF_WORLD {
-        break_stand(e, w, false);
-        return true;
-    }
-    if is(DamageTag::IsFire) {
-        let l = e.living.as_mut();
-        if let Some(l) = l {
-            l.health -= if by.kind == damage::IN_FIRE { 0.15 } else { 4.0 };
-            if l.health <= 0.5 {
-                break_stand(e, w, false);
-            }
-        }
-        return true;
-    }
-    let punched = by.foe(w).is_some_and(|f| f.player) || is(DamageTag::IsProjectile);
-    if !punched {
+    if e.removed || !w.env.rules.mob_griefing && by.by_mob(w) {
         return false;
     }
-    if creative {
-        e.sound(w, sound::ENTITY_ARMOR_STAND_BREAK, 1.0, 1.0);
-        w.notice_from(vs_data::ids::game_event::ENTITY_DIE, e.pos, by.by);
-        e.removed = true;
-        return true;
+    if is(DamageTag::BypassesInvulnerability) {
+        fell(e, w, &by);
+        return false;
+    }
+    if e.immune_to(w, by.kind) || e.flags.invisible || e.is_marker() {
+        return false;
+    }
+    if is(DamageTag::IsExplosion) {
+        break_stand(e, w);
+        fell(e, w, &by);
+        return false;
+    }
+    let health = e.living.as_ref().map_or(0.0, |l| l.health);
+    let burn = if is(DamageTag::IgnitesArmorStands) {
+        if e.fire <= 0 {
+            e.ignite(100);
+            return false;
+        }
+        0.15
+    } else if is(DamageTag::BurnsArmorStands) && health > 0.5 {
+        4.0
+    } else {
+        0.0
+    };
+    if burn > 0.0 {
+        if health - burn <= 0.5 {
+            break_stand(e, w);
+            fell(e, w, &by);
+        } else {
+            if let Some(l) = &mut e.living {
+                l.health = health - burn;
+            }
+            w.notice_from(ENTITY_DAMAGE, e.pos, by.by);
+        }
+        return false;
+    }
+    let kills = is(DamageTag::AlwaysKillsArmorStands);
+    let foe = by.foe(w);
+    if !kills && !is(DamageTag::CanBreakArmorStand) || foe.is_some_and(|f| f.player && !f.builds) {
+        return false;
     }
     let now = w.env.game_time;
-    if now - e.m().anger > 5 && !is(DamageTag::IsProjectile) {
+    if foe.is_some_and(|f| f.creative) {
+        e.sound(w, sound::ENTITY_ARMOR_STAND_BREAK, 1.0, 1.0);
+        splinter(e, w);
+        fell(e, w, &by);
+    } else if now - e.m().anger > 5 && !kills {
         e.event(w, 32);
-        w.notice_from(vs_data::ids::game_event::ENTITY_DAMAGE, e.pos, by.by);
+        w.notice_from(ENTITY_DAMAGE, e.pos, by.by);
         e.m().anger = now;
     } else {
-        break_stand(e, w, true);
-        w.notice_from(vs_data::ids::game_event::ENTITY_DIE, e.pos, by.by);
+        let mut s = Stack::new(item::ARMOR_STAND, 1);
+        s.set_name(e.name.as_ref());
+        w.pop_item(e.block(), s);
+        break_stand(e, w);
+        splinter(e, w);
+        fell(e, w, &by);
     }
     true
 }
 
-fn break_stand(e: &mut Entity, w: &mut World, whole: bool) {
+fn fell(e: &mut Entity, w: &mut World, by: &Harm) {
+    e.removed = true;
+    w.notice_from(vs_data::ids::game_event::ENTITY_DIE, e.pos, by.by);
+}
+
+fn splinter(e: &Entity, w: &mut World) {
+    let (side, up) = ((e.width / 4.0) as f64, (e.height / 4.0) as f64);
+    let at = [e.pos[0], e.pos[1] + e.height as f64 * 2.0 / 3.0, e.pos[2]];
+    w.block_particles(vs_data::ids::particle::BLOCK, vs_data::default_state(block::OAK_PLANKS), at, 10, [side, up, side], 0.05);
+}
+
+/// It leaves everything it wears.
+fn break_stand(e: &mut Entity, w: &mut World) {
     let p = e.block();
-    if whole {
-        let mut s = Stack::new(item::ARMOR_STAND, 1);
-        s.set_name(e.name.as_ref());
-        w.pop_item(p, s);
-    }
     e.sound(w, sound::ENTITY_ARMOR_STAND_BREAK, 1.0, 1.0);
     for g in Gear::ALL {
         if let Some(s) = e.gear_mut(g) {
             let s = s.take();
-            if !s.is_empty() {
+            if !s.is_empty() && !crate::charms::vanishes(&s) {
                 w.pop_item(p.rel(Dir::Up), s);
             }
         }
     }
-    e.removed = true;
 }
 
 // ---- breeding ----
@@ -2343,6 +2853,15 @@ pub fn breed(e: &mut Entity, w: &mut World, mate: i32) {
     use entity::*;
     let Some(o) = w.entities.get(mate) else { return };
     let (theirs, kind, at) = (o.m_ref(), o.kind, e.pos);
+    if w.heeds(On::Breed) {
+        let by = crate::plugins::being(o);
+        if !crate::plugins::agreed(e, w, On::Breed, crate::plugins::being(e), Some(by), "") {
+            e.m().love = 0;
+            w.entities.get_mut(mate).and_then(of_mut).into_iter().for_each(|m| m.love = 0);
+            return;
+        }
+    }
+    let Some(o) = w.entities.get(mate) else { return };
     let child = if e.kind != kind { MULE } else { e.kind };
     let fed = [of(e), of(o)].map(|m| m.and_then(|m| m.lover));
     let lover = of(e).and_then(|m| m.lover).or(of(o).and_then(|m| m.lover));
@@ -2387,6 +2906,7 @@ pub fn breed(e: &mut Entity, w: &mut World, mate: i32) {
     }
     if let Some(who) = lover {
         w.feat(who, Feat::Bred(young, two));
+        w.count(who, crate::stats::Stat::general(vs_data::ids::custom_stat::ANIMALS_BRED), 1);
     }
     e.event(w, 18);
     if w.env.rules.mob_drops {
@@ -2430,6 +2950,7 @@ pub fn jump_away(e: &mut Entity, w: &mut World, wide: f64) -> bool {
             w.dismount(e);
         }
         if let Some(at) = settle_down(e, w, to, None) {
+            let Some(at) = crate::plugins::way(e, w, at, "fruit") else { return false };
             let (old, from) = (e.pos, e.block());
             go(e, at);
             e.event_all(w, 46);
@@ -2453,6 +2974,7 @@ pub fn packed(a: BlockPos, b: BlockPos) -> i32 {
 /// `randomTeleport`: the ground below a place, if the entity fits there and it is dry.
 pub fn settle_down(e: &Entity, w: &World, to: V3, avoid: Option<BlockTag>) -> Option<V3> {
     let bad = |p: BlockPos| avoid.is_some_and(|t| w.get(p).tag(t));
+    let to = w.env.border().clamp(to);
     let mut p = block_at(to);
     if !w.loaded(p) {
         return None;
@@ -2502,7 +3024,7 @@ fn hand_back(t: &mut Entity, e: &mut Entity, w: &mut World) {
     let mut held = t.gear_mut(Gear::Hand).map(Stack::take).unwrap_or(Stack::EMPTY);
     e.p().inv.add(&mut held, false);
     if !held.is_empty() {
-        w.spawn_item(e.pos, held);
+        w.let_fall(t, e.pos, held);
     }
 }
 
@@ -2519,13 +3041,14 @@ fn golem_used(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool, it: &Sta
     if it.is(item::HONEYCOMB) && wild.greens_at >= 0 {
         wild.greens_at = -2;
         w.level_event(None, 3003, t.block(), 0);
+        w.sound(None, t.block(), sound::ITEM_HONEYCOMB_WAX_ON, 1.0, 1.0);
         use_up(e, off);
         return Did::Done;
     }
     if it.tag(ItemTag::Axes) && (wild.greens_at < 0 || look > 0) {
         if wild.greens_at < 0 {
             wild.greens_at = 0;
-            t.sound(w, sound::ITEM_AXE_WAX_OFF, 1.0, 1.0);
+            t.sound(w, sound::ITEM_AXE_SCRAPE, 1.0, 1.0);
             w.level_event(None, 3004, t.block(), 0);
         } else {
             wild.greens_at = now + 504_000 + w.rng.next_int_bounded(48_001) as i64;
@@ -2543,7 +3066,9 @@ fn golem_used(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool, it: &Sta
 pub fn struck(e: &mut Entity, w: &mut World) -> bool {
     match e.kind {
         entity::CREEPER => {
-            e.m().mark(bit::CHARGED, true);
+            if w.rare_ok(Some(&mut *e), Rare::Charge, |_, e| e.map_or_else(rare::some, rare::about)) {
+                e.m().mark(bit::CHARGED, true);
+            }
             false
         }
         entity::PIG if w.env.difficulty > 0 => {
@@ -2562,7 +3087,8 @@ pub fn struck(e: &mut Entity, w: &mut World) -> bool {
             true
         }
         entity::COPPER_GOLEM => {
-            if e.m().look > 0 {
+            let waxed = e.m().wild.as_ref().is_some_and(|w| w.greens_at < 0);
+            if e.m().look > 0 && !waxed {
                 e.m().look -= 1;
                 e.m().wild.get_or_insert_default().greens_at = 0;
             }
@@ -2577,6 +3103,6 @@ pub fn struck(e: &mut Entity, w: &mut World) -> bool {
 }
 
 crate::saved!(Mob {
-    age, love, owner, sitting, look, look2, colour, size, bits, swell, anger, hates, temper, carries, idle, clock, drops, items, trade, life, wild, more, warden, clan, wither, dragon, posed,
-    home, flower, band, visited,
+    chill, age, spared, love, owner, sitting, look, look2, colour, tone, size, bits, swell, anger, hates, temper, carries, idle, clock, drops, items, trade, life, wild, more, warden, clan, wither, dragon, posed,
+    home, bound, flower, band, visited, stew,
 });

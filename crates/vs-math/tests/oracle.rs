@@ -11,7 +11,7 @@ struct Reader {
 impl Reader {
     fn open(name: &str) -> Self {
         let path = format!(
-            "{}/../../reference/26.3/oracle/{name}.bin",
+            "{}/../../reference/26.4.1/oracle/{name}.bin",
             env!("CARGO_MANIFEST_DIR")
         );
         let data = std::fs::read(&path)
@@ -153,7 +153,7 @@ fn java_math_edge_cases_match_java() {
 
 #[test]
 fn crowded_hash_sets() {
-    let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../reference/26.3/oracle/sets.txt");
+    let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../reference/26.4.1/oracle/sets.txt");
     let Ok(text) = std::fs::read_to_string(file) else { return };
     let mut r = 1i64;
     let mut next = |n: i32| {

@@ -1,9 +1,13 @@
 Voxspire licence
-Copyright (c) 2026 FliP0x
+Copyright (c) 2026-2027 FliP0x
 
 This licence covers the Voxspire server, the Voxspire Suite mod and their source
 code ("the software"). The source is public so that everybody can see what the
 software does and help to improve it. It is not an open-source licence.
+
+The kit for writing plugins (crates/voxspire-plugin) and the example plugins
+(examples) are not covered by it. They have the MIT licence, which is in those
+folders. Plugins you write with the kit belong to you.
 
 You may
 - use the software free of charge, for private and public servers

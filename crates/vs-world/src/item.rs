@@ -213,6 +213,60 @@ pub fn trim(material: u16, pattern: u16) -> Value {
     Value::Raw(w.0.into())
 }
 
+/// Before the name of a component whose bytes are only good for this version. Those of 26.3 had no number.
+const RAW: &str = "vanillacore:5141:";
+
+/// The bytes of a component as 26.3 had them, for this version.
+fn moved(id: u8, raw: Vec<u8>) -> Option<Value> {
+    use vs_data::moved;
+    let mut r = Reader::new(&raw);
+    Some(match id {
+        component::POT_DECORATIONS => {
+            let mut sides = [0; 4];
+            for s in &mut sides {
+                if r.bool().ok()? {
+                    *s = moved::item(r.varint().ok()?)?;
+                    // Its count, and nothing special about it.
+                    let (Ok(_), Ok(0), Ok(0)) = (r.varint(), r.varint(), r.varint()) else { return None };
+                }
+            }
+            crate::block_entity::pot_component(&sides)
+        }
+        component::BUNDLE_CONTENTS | component::CHARGED_PROJECTILES => Value::Items(read_templates(&mut r, 0, true).ok()?),
+        component::SULFUR_CUBE_CONTENT => {
+            let list = [&[1u8][..], &raw].concat();
+            read_templates(&mut Reader::new(&list), 0, true).ok()?.pop()?.as_content()
+        }
+        component::BEES => Value::Raw(crate::blocks::hive::Hive::from_component(&raw).component().into()),
+        component::TOOLTIP_DISPLAY => {
+            let mut w = Writer::new();
+            w.bool(true).bool(r.bool().ok()?);
+            let n = r.count(256).ok()?;
+            w.varint(n as i32);
+            for _ in 0..n {
+                w.varint(moved::component(r.varint().ok()?)? as i32);
+            }
+            Value::Raw(w.0.into())
+        }
+        // These hold numbers of sounds, blocks, items or songs. Only commands put them on an item.
+        component::EQUIPPABLE
+        | component::CONSUMABLE
+        | component::BLOCKS_ATTACKS
+        | component::KINETIC_WEAPON
+        | component::PIERCING_WEAPON
+        | component::BREAK_SOUND
+        | component::JUKEBOX_PLAYABLE
+        | component::TOOL
+        | component::REPAIRABLE
+        | component::CAN_BREAK
+        | component::CAN_PLACE_ON
+        | component::USE_REMAINDER
+        | component::DEATH_PROTECTION
+        | component::ENTITY_DATA => return None,
+        _ => Value::Raw(raw.into()),
+    })
+}
+
 /// Saved form, as Mojang writes it. Components the server does not understand are kept as raw bytes.
 impl Stack {
     pub fn nbt(&self) -> Compound {
@@ -227,7 +281,7 @@ impl Stack {
                     let names = data().entries("enchantment");
                     let mut e = Compound::new();
                     for (id, n) in l {
-                        e.set(&format!("minecraft:{}", names[*id as usize]), *n);
+                        e.set(&crate::packs::full(&names[*id as usize]), *n);
                     }
                     parts.set(&name, e);
                 }
@@ -243,7 +297,7 @@ impl Stack {
                     let mut r = Reader::new(b);
                     let mut name = |of: &str| {
                         let i = r.varint().ok()? as usize;
-                        Some(format!("minecraft:{}", data().entries(of).get(i.wrapping_sub(1))?))
+                        Some(crate::packs::full(data().entries(of).get(i.wrapping_sub(1))?))
                     };
                     if let (Some(m), Some(p)) = (name("trim_material"), name("trim_pattern")) {
                         parts.set(&format!("minecraft:{}", COMPONENT_NAMES[*id as usize]), Compound::new().with("material", m.as_str()).with("pattern", p.as_str()));
@@ -253,7 +307,7 @@ impl Stack {
                     let text = matches!(*id, component::CUSTOM_NAME | component::ITEM_NAME);
                     match Nbt::read(&mut Reader::new(b)) {
                         Ok(Some(n)) if text => parts.set(&name, n),
-                        _ => parts.set(&format!("vanillacore:{}", COMPONENT_NAMES[*id as usize]), b.iter().map(|b| *b as i8).collect::<Vec<_>>()),
+                        _ => parts.set(&format!("{RAW}{}", COMPONENT_NAMES[*id as usize]), b.iter().map(|b| *b as i8).collect::<Vec<_>>()),
                     }
                 }
             }
@@ -275,8 +329,22 @@ impl Stack {
             let Some(id) = COMPONENT_NAMES.iter().position(|n| *n == name).map(|i| i as u8) else { continue };
             let value = match v {
                 _ if k.starts_with('!') => Value::Removed,
+                Nbt::Int(_) if matches!(id, component::DYED_COLOR | component::OMINOUS_BOTTLE_AMPLIFIER) => match described(id, v) {
+                    Some(raw) => Value::Raw(raw.into()),
+                    None => continue,
+                },
                 Nbt::Int(i) => Value::Int(*i),
-                Nbt::ByteArray(b) if k.starts_with("vanillacore:") => Value::Raw(b.iter().map(|b| *b as u8).collect::<Vec<_>>().into()),
+                Nbt::ByteArray(b) if k.starts_with("vanillacore:") => {
+                    let raw: Vec<u8> = b.iter().map(|b| *b as u8).collect();
+                    if k.starts_with(RAW) {
+                        Value::Raw(raw.into())
+                    } else if let Some(v) = moved(id, raw) {
+                        v
+                    } else {
+                        crate::warning!("{} had an unusual {name} that this version cannot read", s.info().name);
+                        continue;
+                    }
+                }
                 Nbt::Compound(c) if matches!(id, component::ENCHANTMENTS | component::STORED_ENCHANTMENTS) => Value::Levels(
                     c.entries()
                         .filter_map(|(k, v)| Some((data().entry("enchantment", k.trim_start_matches("minecraft:"))?, v.as_int()? as i32)))
@@ -302,6 +370,10 @@ impl Stack {
                     Value::Items(l.iter().filter_map(Nbt::as_compound).map(Stack::read_nbt).filter(|s| !s.is_empty()).collect())
                 }
                 Nbt::String(_) | Nbt::Compound(_) if id == component::POTION_CONTENTS => {
+                    if let Some(raw) = v.as_compound().filter(|c| c.0.len() > 1 || c.str("potion").is_none()).and_then(|_| crate::told::write(id, v)) {
+                        s.set(id, Value::Raw(raw.into()));
+                        continue;
+                    }
                     let name = v.as_compound().map_or(v.as_str(), |c| c.str("potion"));
                     let Some(p) = name.and_then(|n| data().entry("potion", n.trim_start_matches("minecraft:"))) else { continue };
                     s = s.with_potion(p);
@@ -312,7 +384,10 @@ impl Stack {
                     other.write(&mut w);
                     Value::Raw(w.0.into())
                 }
-                _ => continue,
+                other => match described(id, other) {
+                    Some(raw) => Value::Raw(raw.into()),
+                    None => continue,
+                },
             };
             s.set(id, value);
         }
@@ -353,6 +428,90 @@ impl Stack {
     }
 }
 
+/// The network form of something that was written down as text, for what players may want to give an item.
+fn described(id: u8, v: &Nbt) -> Option<Vec<u8>> {
+    let mut w = Writer::new();
+    let colour = |n: &str| crate::menu::COLOURS.iter().position(|c| *c == n);
+    let find = |of: &str, n: &str| data().entry(of, n.trim_start_matches("minecraft:")).map(i32::from);
+    match (id, v) {
+        (component::UNBREAKABLE | component::GLIDER, Nbt::Compound(_)) => {}
+        (component::ENCHANTMENT_GLINT_OVERRIDE, v) => _ = w.bool(v.as_int()? != 0),
+        (component::OMINOUS_BOTTLE_AMPLIFIER, v) => _ = w.varint(v.as_int().filter(|n| (0..=4).contains(n))? as i32),
+        (component::DYED_COLOR, v) => _ = w.i32(v.as_int()? as i32),
+        (component::BASE_COLOR, Nbt::String(s)) => _ = w.varint(colour(s)? as i32),
+        (component::RARITY, Nbt::String(s)) => _ = w.varint(["common", "uncommon", "rare", "epic"].iter().position(|r| *r == s.as_str())? as i32),
+        (component::ITEM_MODEL | component::TOOLTIP_STYLE, Nbt::String(s)) => _ = w.str(&if s.contains(':') { s.to_string() } else { format!("minecraft:{s}") }),
+        (component::LORE, Nbt::List(l)) => {
+            w.varint(l.len() as i32);
+            l.iter().for_each(|t| t.write(&mut w));
+        }
+        (component::SUSPICIOUS_STEW_EFFECTS, Nbt::List(l)) => {
+            w.varint(l.len() as i32);
+            for c in l {
+                let c = c.as_compound()?;
+                w.varint(find("mob_effect", c.str("id")?)?).varint(c.int("duration").unwrap_or(160) as i32);
+            }
+        }
+        (component::BANNER_PATTERNS, Nbt::List(l)) => {
+            w.varint(l.len() as i32);
+            for c in l {
+                let c = c.as_compound()?;
+                w.varint(find("banner_pattern", c.str("pattern")?)? + 1).varint(colour(c.str("color")?)? as i32);
+            }
+        }
+        (component::INSTRUMENT, Nbt::String(s)) => _ = w.varint(find("instrument", s)? + 1),
+        (component::WRITABLE_BOOK_CONTENT, Nbt::Compound(c)) => {
+            let l = c.list("pages");
+            w.varint(l.len() as i32);
+            for p in l {
+                w.str(plain(p)?.as_str()?).bool(false);
+            }
+        }
+        (component::WRITTEN_BOOK_CONTENT, Nbt::Compound(c)) => {
+            let l = c.list("pages");
+            w.str(plain(c.get("title")?)?.as_str().filter(|t| t.chars().count() <= 32)?).bool(false).str(c.str("author")?);
+            w.varint(c.int("generation").unwrap_or(0).clamp(0, 3) as i32).varint(l.len() as i32);
+            for p in l {
+                plain(p)?.write(&mut w);
+                w.bool(false);
+            }
+            w.bool(c.int("resolved").unwrap_or(0) != 0);
+        }
+        (component::FIREWORK_EXPLOSION, Nbt::Compound(c)) => star(&mut w, c)?,
+        (component::FIREWORKS, Nbt::Compound(c)) => {
+            let l = c.list("explosions");
+            w.varint(c.int("flight_duration").unwrap_or(0) as u8 as i32).varint(l.len() as i32);
+            for s in l {
+                star(&mut w, s.as_compound()?)?;
+            }
+        }
+        _ => return crate::told::write(id, v),
+    }
+    Some(w.0)
+}
+
+/// A text that may stand next to what a language filter makes of it.
+fn plain(v: &Nbt) -> Option<&Nbt> {
+    v.as_compound().map_or(Some(v), |c| c.get("raw").or(Some(v)))
+}
+
+/// One explosion of a firework.
+fn star(w: &mut Writer, c: &Compound) -> Option<()> {
+    w.varint(["small_ball", "large_ball", "star", "creeper", "burst"].iter().position(|s| Some(*s) == c.str("shape"))? as i32);
+    for k in ["colors", "fade_colors"] {
+        let l: Vec<i32> = match c.get(k) {
+            Some(Nbt::IntArray(l)) => l.clone(),
+            Some(Nbt::List(l)) => l.iter().filter_map(Nbt::as_int).map(|n| n as i32).collect(),
+            _ => Vec::new(),
+        };
+        w.varint(l.len() as i32);
+        l.iter().for_each(|n| _ = w.i32(*n));
+    }
+    let on = |k: &str| c.int(k).unwrap_or(0) != 0;
+    w.bool(on("has_trail")).bool(on("has_twinkle"));
+    Some(())
+}
+
 impl Value {
     fn write(&self, id: u8, w: &mut Writer) {
         match self {
@@ -389,7 +548,7 @@ impl Value {
                 Value::Levels((0..n).map(|_| Ok((r.varint()? as u16, r.varint()?))).collect::<Result<_>>()?)
             }
             // Items inside items have no lengths, so one with an unusual component makes the whole list unreadable.
-            component::BUNDLE_CONTENTS | component::CHARGED_PROJECTILES => match read_templates(&mut r, 0) {
+            component::BUNDLE_CONTENTS | component::CHARGED_PROJECTILES => match read_templates(&mut r, 0, false) {
                 Ok(l) if r.is_empty() => Value::Items(l),
                 _ => Value::Raw(Bytes::copy_from_slice(b)),
             },
@@ -411,42 +570,45 @@ impl Stack {
         let Some(Value::Raw(b)) = self.get(component::SULFUR_CUBE_CONTENT) else { return None };
         // The list reader wants a count first.
         let list = [&[1u8][..], b].concat();
-        read_templates(&mut Reader::new(&list), 0).ok()?.pop()
+        read_templates(&mut Reader::new(&list), 0, false).ok()?.pop()
     }
 }
 
-fn read_templates(r: &mut Reader, depth: u8) -> Result<Vec<Stack>> {
+/// A list of items inside another. Those of 26.3 (`old`) had other numbers.
+fn read_templates(r: &mut Reader, depth: u8, old: bool) -> Result<Vec<Stack>> {
     const ODD: vs_net::DecodeError = vs_net::DecodeError("unusual item");
     let n = r.count(1024)?;
+    let part = |n: i32| if old { vs_data::moved::component(n).ok_or(ODD) } else { Ok(n as u8) };
     let mut out = Vec::new();
     for _ in 0..n {
         let (id, count) = (r.varint()?, r.varint()?);
+        let id = if old { vs_data::moved::item(id).ok_or(ODD)? as i32 } else { id };
         if id <= 0 || id as usize >= data().items.len() || !(1..=99).contains(&count) || depth > 8 {
             return Err(ODD);
         }
         let mut s = Stack::new(id as u16, count);
         let (set, gone) = (r.count(256)?, r.count(256)?);
         for _ in 0..set {
-            let v = match r.varint()? as u8 {
+            let v = match part(r.varint()?)? {
                 id @ (component::DAMAGE | component::REPAIR_COST | component::MAP_ID | component::MAP_POST_PROCESSING) => (id, Value::Int(r.varint()?)),
                 id @ (component::ENCHANTMENTS | component::STORED_ENCHANTMENTS) => {
                     let n = r.count(4096)?;
                     (id, Value::Levels((0..n).map(|_| Ok((r.varint()? as u16, r.varint()?))).collect::<Result<_>>()?))
                 }
-                id @ (component::BUNDLE_CONTENTS | component::CHARGED_PROJECTILES) => (id, Value::Items(read_templates(r, depth + 1)?)),
+                id @ (component::BUNDLE_CONTENTS | component::CHARGED_PROJECTILES) => (id, Value::Items(read_templates(r, depth + 1, old)?)),
                 _ => return Err(ODD),
             };
             s.set(v.0, v.1);
         }
         for _ in 0..gone {
-            s.set(r.varint()? as u8, Value::Removed);
+            s.set(part(r.varint()?)?, Value::Removed);
         }
         out.push(s);
     }
     Ok(out)
 }
 
-fn write_template(s: &Stack, w: &mut Writer) {
+pub fn write_template(s: &Stack, w: &mut Writer) {
     let mut body = Writer::new();
     s.write(&mut body);
     // `ItemStackTemplate`: item, count, components.
@@ -458,4 +620,39 @@ fn write_template(s: &Stack, w: &mut Writer) {
 /// Whether the item is a bucket holding something, for loot and cauldrons.
 pub fn is_shears(s: &Stack) -> bool {
     s.is(item::SHEARS)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Numbers of items and components in 26.3 are not those of today.
+    #[test]
+    fn items_of_26_3() {
+        crate::load(std::path::Path::new("../../reference/26.4.1")).unwrap();
+        let old = |name: &str, raw: Vec<u8>, id: &str| {
+            let bytes: Vec<i8> = raw.iter().map(|b| *b as i8).collect();
+            Stack::read_nbt(&Compound::new().with("id", id).with("count", 1).with("components", Compound::new().with(name, bytes)))
+        };
+        let mut w = Writer::new();
+        for i in [1142, 1598, 1142, 1142] {
+            w.bool(true).varint(i).varint(1).varint(0).varint(0);
+        }
+        let pot = old("vanillacore:pot_decorations", w.0, "minecraft:decorated_pot");
+        let names = crate::block_entity::pot_sides(&pot).map(|i| data().items[i as usize].name.as_str());
+        assert_eq!(names, ["brick", "angler_pottery_sherd", "brick", "brick"]);
+        // What this version wrote is read as it is.
+        assert_eq!(Stack::read_nbt(&pot.nbt()), pot);
+
+        let mut w = Writer::new();
+        w.bool(false).varint(1).varint(74);
+        let banner = old("vanillacore:tooltip_display", w.0, "minecraft:white_banner");
+        let Some(Value::Raw(b)) = banner.get(component::TOOLTIP_DISPLAY) else { panic!() };
+        assert_eq!(b[..], [1, 0, 1, component::BANNER_PATTERNS]);
+
+        let mut w = Writer::new();
+        w.varint(831).varint(1).varint(0).varint(0);
+        let cube = old("vanillacore:sulfur_cube_content", w.0, "minecraft:bucket");
+        assert_eq!(cube.content().map(|s| s.item), data().item_id("slime_block"));
+    }
 }

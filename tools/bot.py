@@ -1,7 +1,31 @@
 """Drives Voxspire with players made of Mojang's own packet classes (tools/oracle/Bot.java)."""
 import os, pathlib, queue, re, subprocess, threading, time
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-REF = ROOT / 'reference/26.3'
+REF = ROOT / 'reference/26.4.1'
+
+def _together():
+    """On Windows, what this script starts ends with it, also when the script itself is cut off."""
+    if os.name != 'nt':
+        return None
+    import ctypes
+    from ctypes import wintypes as w
+    k = ctypes.WinDLL('kernel32', use_last_error=True)
+    k.CreateJobObjectW.restype = w.HANDLE
+    k.SetInformationJobObject.argtypes = [w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.DWORD]
+    k.AssignProcessToJobObject.argtypes = [w.HANDLE, w.HANDLE]
+    job = k.CreateJobObjectW(None, None)
+    limits = (ctypes.c_uint64 * 18)()                       # JOBOBJECT_EXTENDED_LIMIT_INFORMATION, 144 bytes
+    ctypes.cast(limits, ctypes.POINTER(ctypes.c_uint32))[4] = 0x2000    # kill when the last handle closes
+    if not job or not k.SetInformationJobObject(job, 9, limits, ctypes.sizeof(limits)):
+        return None
+    return lambda process: k.AssignProcessToJobObject(job, int(process._handle))
+
+_tie = _together()
+
+def tied(process):
+    if _tie:
+        _tie(process)
+    return process
 
 class Server:
     def __init__(self, port, *options, exe=None):
@@ -27,8 +51,8 @@ class Server:
             options = (*options, '--data', os.environ['VOXSPIRE_DATA'])
         exe = exe or os.environ.get('VOXSPIRE_EXE') or ROOT / 'target/release/voxspire.exe'
         self.log = []
-        self.p = subprocess.Popen([str(exe), '--listen', f'127.0.0.1:{port}', *options], cwd=ROOT, stdin=subprocess.PIPE,
-                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf8')
+        self.p = tied(subprocess.Popen([str(exe), '--listen', f'127.0.0.1:{port}', '--login', 'none', *options], cwd=ROOT, stdin=subprocess.PIPE,
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf8'))
         for line in self.p.stdout:
             self.log.append(self.bare(line))
             if 'listening' in line:
@@ -56,12 +80,12 @@ class Bot:
     def __init__(self, view=2, claims=False, opac=None, wait=60):
         """With `claims` it answers like Open Parties and Claims; `opac` is the mod itself, whose classes then check every packet."""
         java = next((ROOT / 'reference/tools/jdk25').iterdir()) / 'bin/java.exe'
-        jars = [REF / 'unpacked/META-INF/versions/26.3/server-26.3.jar', *(REF / 'unpacked/META-INF/libraries').rglob('*.jar'), ROOT / 'target/suite-classes']
+        jars = [REF / 'unpacked/META-INF/versions/26.4.1/server-26.4.1.jar', *(REF / 'unpacked/META-INF/libraries').rglob('*.jar'), ROOT / 'target/suite-classes']
         if opac:
             jars.append(opac)
-        self.p = subprocess.Popen([str(java), '-XX:StackShadowPages=32', '-XX:+UnlockDiagnosticVMOptions', '-XX:-UseBASE64Intrinsics', '--enable-native-access=ALL-UNNAMED', '--sun-misc-unsafe-memory-access=allow', '-Dfile.encoding=UTF-8',
+        self.p = tied(subprocess.Popen([str(java), '-XX:StackShadowPages=32', '-XX:+UnlockDiagnosticVMOptions', '-XX:-UseBASE64Intrinsics', '--enable-native-access=ALL-UNNAMED', '--sun-misc-unsafe-memory-access=allow', '-Dfile.encoding=UTF-8', f"-Dlenient={str(bool(os.environ.get('LENIENT'))).lower()}",
                                    '-Xmx1g', f'-Dview={view}', f'-Dclaims={str(claims).lower()}', f'-Dopac={str(bool(opac)).lower()}', '-cp', os.pathsep.join(map(str, jars)), str(ROOT / 'tools/oracle/Bot.java')], cwd=REF,
-                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding='utf8')
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding='utf8'))
         self.lines = queue.Queue()
         threading.Thread(target=self._read, daemon=True).start()
         while self.lines.get(timeout=wait) != 'ready':

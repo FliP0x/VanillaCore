@@ -2,6 +2,7 @@
 
 use crate::entity::{Body, Entity};
 use crate::game::Game;
+use crate::item::Stack;
 use crate::pos::{BlockPos, ChunkPos, PosExt};
 use rustc_hash::FxHashSet;
 use vs_data::Dimension;
@@ -99,8 +100,8 @@ impl Game {
         let long = |v: u128| [(v >> 64) as i64, v as i64];
         let one = |d: &Death| {
             let ids: Vec<i64> = std::iter::once(d.who).chain(d.items.iter().copied()).flat_map(long).collect();
-            let left: Vec<i32> = d.left.iter().flat_map(|l| [l.0 as i32, l.1]).collect();
-            Nbt::from(Compound::new().with("world", d.world.name()).with("at", vec![d.at.x, d.at.y, d.at.z]).with("ids", Nbt::LongArray(ids)).with("left", left).with("ticks", d.ticks))
+            let left: Vec<Nbt> = d.left.iter().map(|l| Stack::new(l.0, l.1).nbt().into()).collect();
+            Nbt::from(Compound::new().with("world", d.world.name()).with("at", vec![d.at.x, d.at.y, d.at.z]).with("ids", Nbt::LongArray(ids)).with("rest", left).with("ticks", d.ticks))
         };
         Compound::new().with("deaths", self.deaths.iter().map(one).collect::<Vec<_>>())
     }
@@ -116,7 +117,10 @@ pub(crate) fn load(c: &Compound) -> Vec<Death> {
         let mut ids = c.longs("ids")?.chunks_exact(2).map(|p| (p[0] as u64 as u128) << 64 | p[1] as u64 as u128);
         let who = ids.next()?;
         let [x, y, z] = ints("at")[..] else { return None };
-        let left = ints("left").chunks_exact(2).map(|p| (p[0] as u16, p[1])).collect();
+        // Worlds of 26.3 have numbers.
+        let old = ints("left");
+        let old = old.chunks_exact(2).filter_map(|p| Some((vs_data::moved::item(p[0])?, p[1])));
+        let left = c.list("rest").iter().filter_map(Nbt::as_compound).map(Stack::read_nbt).map(|s| (s.item, s.count)).chain(old).collect();
         Some(Death { who, world: Dimension::named(c.str("world")?)?, at: BlockPos::new(x, y, z), items: ids.collect(), left, ticks: c.int("ticks")? as i32, running: false })
     };
     c.list("deaths").iter().filter_map(one).collect()

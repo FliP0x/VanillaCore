@@ -19,4 +19,5 @@ vs-data = { path = "../vs-data" }
 vs-gen = { path = "../vs-gen" }
 vs-math = { path = "../vs-math" }
 vs-net = { path = "../vs-net" }
+vs-plugin = { path = "../vs-plugin" }
 vs-sched = { path = "../vs-sched" }

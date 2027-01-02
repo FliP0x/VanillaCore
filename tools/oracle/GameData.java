@@ -62,6 +62,8 @@ public class GameData {
         return a;
     }
 
+    static int sound(Optional<Holder<SoundEvent>> s) { return s.map(h -> sound(h.value())).orElse(-1); }
+
     static int sound(SoundEvent s) { return BuiltInRegistries.SOUND_EVENT.getId(s); }
 
     static JsonObject sounds(BlockSetType t) {
@@ -156,7 +158,7 @@ public class GameData {
                 new ClientboundUpdateEnabledFeaturesPacket(FeatureFlags.REGISTRY.toNames(FeatureFlags.DEFAULT_FLAGS))), access);
             RecipeManager recipes = loaded.managers().getRecipeManager();
             recipes.finalizeRecipeLoading(FeatureFlags.DEFAULT_FLAGS);
-            packet(out, 136, b -> ClientboundUpdateRecipesPacket.STREAM_CODEC.encode(b,
+            packet(out, 137, b -> ClientboundUpdateRecipesPacket.STREAM_CODEC.encode(b,
                 new ClientboundUpdateRecipesPacket(recipes.getSynchronizedItemProperties(), recipes.getSynchronizedStonecutterRecipes())), access);
         }
 
@@ -175,14 +177,14 @@ public class GameData {
             o.addProperty("friction", b.getFriction());
             o.addProperty("speed", b.getSpeedFactor());
             o.addProperty("jump", b.getJumpFactor());
-            SoundType s = b.defaultBlockState().getSoundType();
-            o.addProperty("place_sound", BuiltInRegistries.SOUND_EVENT.getId(s.getPlaceSound()));
-            o.addProperty("volume", s.getVolume());
-            o.addProperty("pitch", s.getPitch());
-            o.addProperty("break_sound", sound(s.getBreakSound()));
-            o.addProperty("step_sound", sound(s.getStepSound()));
-            o.addProperty("hit_sound", sound(s.getHitSound()));
-            o.addProperty("fall_sound", sound(s.getFallSound()));
+            var s = b.defaultBlockState().getSounds().flatMap(access::get).map(Holder::value).orElse(net.minecraft.world.level.block.sounds.BlockSoundSet.EMPTY);
+            o.addProperty("place_sound", sound(s.placeSound()));
+            o.addProperty("volume", s.volume());
+            o.addProperty("pitch", s.pitch());
+            o.addProperty("break_sound", sound(s.breakSound()));
+            o.addProperty("step_sound", sound(s.stepSound()));
+            o.addProperty("hit_sound", sound(s.hitSound()));
+            o.addProperty("fall_sound", sound(s.fallSound()));
             for (String odds : new String[]{"igniteOdds", "burnOdds"}) {
                 var field = FireBlock.class.getDeclaredField(odds);
                 field.setAccessible(true);

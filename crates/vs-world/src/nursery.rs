@@ -7,12 +7,13 @@
 use crate::chunk::{Chunk, Stage};
 use crate::light::{LightQueues, light_alone};
 use crate::making::Maker;
-use crate::pos::ChunkPos;
+use crate::pos::{ChunkPos, SECTIONS};
+use crate::save::chunk::{self, Cells};
 use crate::save::store::{Kind, Store};
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, mpsc};
 use vs_data::Dimension;
-use vs_net::nbt::Nbt;
+use vs_net::nbt::{Compound, Nbt};
 use vs_sched::pool::{Pool, Priority};
 
 /// A finished chunk with its entities.
@@ -45,13 +46,26 @@ struct Shared {
     dimension: Dimension,
     /// `None` in flat worlds.
     maker: Option<Arc<Maker>>,
+    /// Makes the ground instead.
+    ground: Option<Lay>,
+    /// Lets plugins put something into nine decorated chunks.
+    more: Option<More>,
     store: Option<Arc<Store>>,
     pool: Arc<Pool>,
     state: Mutex<State>,
     idle: Condvar,
     ready: mpsc::Sender<Loaded>,
     most: usize,
+    /// Shapes the borders between biomes.
+    zoom: i64,
+    /// Biomes of chunks from older versions, for their neighbours.
+    cells: Mutex<FxHashMap<ChunkPos, Arc<Cells>>>,
 }
+
+pub type More = Box<dyn Fn(ChunkPos, Vec<Box<Chunk>>) -> Vec<Box<Chunk>> + Send + Sync>;
+
+/// Makes the ground of a chunk.
+pub type Lay = Box<dyn Fn(ChunkPos) -> Box<Chunk> + Send + Sync>;
 
 pub struct Nursery {
     shared: Arc<Shared>,
@@ -70,10 +84,17 @@ fn around(c: ChunkPos) -> [ChunkPos; 9] {
 }
 
 impl Nursery {
-    pub fn new(dimension: Dimension, maker: Option<Arc<Maker>>, store: Option<Arc<Store>>, pool: Arc<Pool>, workers: usize) -> Self {
+    pub fn new(dimension: Dimension, maker: Option<Arc<Maker>>, store: Option<Arc<Store>>, pool: Arc<Pool>, workers: usize, zoom: i64) -> Self {
         let (to, ready) = mpsc::channel();
-        let shared = Shared { dimension, maker, store, pool, state: Mutex::default(), idle: Condvar::new(), ready: to, most: workers * 3 };
+        let shared = Shared { dimension, maker, ground: None, more: None, store, pool, state: Mutex::default(), idle: Condvar::new(), ready: to, most: workers * 3, zoom, cells: Mutex::default() };
         Self { shared: Arc::new(shared), ready }
+    }
+
+    /// Has the ground made in another way. Only before anything is asked for.
+    pub fn lay(&mut self, f: Lay, more: Option<More>) {
+        let s = Arc::get_mut(&mut self.shared).expect("nobody works yet");
+        s.ground = Some(f);
+        s.more = more;
     }
 
     /// Says which chunks the game needs, the most urgent ones first. Chunks nobody asks for any more are left out.
@@ -262,12 +283,11 @@ impl Shared {
                 }
             }
             Task::Decorate(pos, mut nine) => {
-                let Some(m) = &self.maker else { return };
                 // Next to a finished chunk everything has been decorated, unless the server crashed. Then
                 // something else stands in for it.
                 let strange: Vec<bool> = nine.iter().map(Option::is_none).collect();
-                let whole = nine.iter_mut().zip(around(pos)).map(|(c, p)| c.take().unwrap_or_else(|| m.ground(p))).collect();
-                back = m.decorate(pos, whole).into_iter().zip(strange).filter(|(_, s)| !s).map(|(c, _)| c).collect();
+                let whole = nine.iter_mut().zip(around(pos)).map(|(c, p)| c.take().unwrap_or_else(|| self.lay(p))).collect();
+                back = self.decorate(pos, whole).into_iter().zip(strange).filter(|(_, s)| !s).map(|(c, _)| c).collect();
             }
             Task::Finish(mut c) => {
                 c.stage = Stage::Full;
@@ -280,7 +300,7 @@ impl Shared {
             Task::Save(pos, mut c, keep) => {
                 if let Some(store) = &self.store {
                     c.unsaved = false;
-                    if let Err(e) = store.write(self.dimension, Kind::Blocks, pos, crate::save::chunk::save(&c, 0)) {
+                    if let Err(e) = store.write(self.dimension, Kind::Blocks, pos, chunk::save(&c, 0)) {
                         crate::warning!("CANNOT SAVE unfinished chunk {} {}: {e}", pos.x, pos.z);
                         c.unsaved = true;
                     }
@@ -334,21 +354,67 @@ impl Shared {
         _ = self.ready.send(Loaded { chunk, entities, new });
     }
 
-    fn read(&self, kind: Kind, pos: ChunkPos) -> Option<vs_net::nbt::Compound> {
+    fn read(&self, kind: Kind, pos: ChunkPos) -> Option<Compound> {
         self.store.as_ref()?.read(self.dimension, kind, pos).unwrap_or_else(|e| {
             crate::warning!("cannot read chunk {} {} ({kind:?}): {e}", pos.x, pos.z);
             None
         })
     }
 
+    /// The biomes of a chunk in the coarse form of older versions. Where there is no chunk yet, the ones it will have.
+    fn cells(&self, pos: ChunkPos, known: Option<&Compound>) -> Arc<Cells> {
+        let lock = || self.cells.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(c) = lock().get(&pos) {
+            return c.clone();
+        }
+        let saved = match known {
+            Some(n) => chunk::cells(n),
+            None => self.read(Kind::Blocks, pos).and_then(|n| chunk::cells(&n)),
+        };
+        let cells = Arc::new(saved.unwrap_or_else(|| match &self.maker {
+            Some(m) => m.terrain.cells(pos.x, pos.z),
+            None => vec![0; SECTIONS * 64],
+        }));
+        let mut all = lock();
+        // Chunks are read next to each other, so older ones are of little use.
+        if all.len() >= 4096 {
+            all.clear();
+        }
+        all.insert(pos, cells.clone());
+        cells
+    }
+
     /// Reads a chunk, or makes its ground if there is none.
     fn fetch(&self, pos: ChunkPos) -> Box<Chunk> {
-        if let Some(c) = self.read(Kind::Blocks, pos).and_then(|n| crate::save::chunk::load(&n, self.dimension, pos, 0)) {
+        if let Some(n) = self.read(Kind::Blocks, pos)
+            && let Some(mut c) = chunk::load(&n, self.dimension, pos, 0)
+        {
+            if chunk::needs_refining(&n) {
+                let nine: Vec<_> = around(pos).into_iter().map(|p| self.cells(p, (p == pos).then_some(&n))).collect();
+                chunk::refine(&mut c, self.zoom, &nine);
+                c.unsaved = true;
+            }
             return Box::new(c);
         }
-        match &self.maker {
-            Some(m) => m.ground(pos),
-            None => Box::new(Chunk::flat(pos, 0)),
+        self.lay(pos)
+    }
+
+    fn decorate(&self, pos: ChunkPos, mut nine: Vec<Box<Chunk>>) -> Vec<Box<Chunk>> {
+        if let Some(m) = &self.maker {
+            nine = m.decorate(pos, nine);
+        }
+        if let Some(f) = &self.more {
+            nine = f(pos, nine);
+        }
+        nine[4].stage = Stage::Decorated;
+        nine
+    }
+
+    fn lay(&self, pos: ChunkPos) -> Box<Chunk> {
+        match (&self.ground, &self.maker) {
+            (Some(f), _) => f(pos),
+            (_, Some(m)) => m.ground(pos),
+            _ => Box::new(Chunk::flat(pos, vs_data::data().biomes.iter().position(|b| b.ends_with(":plains") || b == "plains").unwrap_or(0) as u8)),
         }
     }
 }

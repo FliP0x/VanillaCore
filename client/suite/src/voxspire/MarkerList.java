@@ -95,14 +95,14 @@ final class MarkerList extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mx, int my, float part) {
-        super.extractBackground(g, mx, my, part);
+    public void extractBackground(GuiGraphicsExtractor g) {
+        super.extractBackground(g);
         Canvas.panel(g, width / 2 - side() - 6, 6, width / 2 + side() + 6, height - 4);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float part) {
-        super.extractRenderState(g, mx, my, part);
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        super.extractRenderState(g);
         g.centeredText(font, title, width / 2, 14, Canvas.TEXT);
         if (shown.isEmpty()) g.centeredText(font, "There are no markers in this dimension yet", width / 2, 50, Canvas.FAINT);
         int y = 34, l = width / 2 - side();

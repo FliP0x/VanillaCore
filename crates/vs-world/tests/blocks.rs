@@ -103,7 +103,7 @@ impl Report {
 
 #[test]
 fn block_rules_match_mojangs() {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../reference/26.3");
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../reference/26.4.1");
     vs_world::load(&root).unwrap();
     let bytes = std::fs::read(root.join("oracle/blocks.bin")).unwrap();
     let mut input = Input(&bytes);

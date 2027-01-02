@@ -249,11 +249,16 @@ impl Game {
 
     /// Lets somebody travel, after standing still for a while.
     pub(crate) fn set_out(&mut self, id: i32, goal: Goal, what: String) -> Answer {
+        self.set_out_as(id, goal, what, false)
+    }
+
+    /// `at_once` for what the server itself wants, or a plugin.
+    pub(crate) fn set_out_as(&mut self, id: i32, goal: Goal, what: String, at_once: bool) -> Answer {
         let now = self.world.env.game_time;
         let s = &self.config.settings;
         let (wait, pause) = (s.travel_wait as i64, s.travel_pause as i64);
         let e = self.entity(id).filter(|e| !e.is_dead()).ok_or("You cannot travel now")?;
-        let free = e.player().is_some_and(|p| p.mode.invulnerable());
+        let free = at_once || e.player().is_some_and(|p| p.mode.invulnerable());
         let (from, health) = (e.pos, e.living.as_ref().map_or(0.0, |l| l.health));
         if self.trips.iter().any(|t| t.who == id) {
             return Err("You are about to travel already".into());

@@ -5,7 +5,7 @@
 ## Before you start
 
 **What do I need?**
-Windows 10 or 11 with 64 bits, and the internet for the first start. You don't have to install Java. Players need Minecraft: Java Edition 26.3.
+Windows 10 or 11 with 64 bits, and the internet for the first start. You don't have to install Java. Players need Minecraft: Java Edition 26.4.1.
 
 **Does it cost anything?**
 No. You may use and share it for free, but not sell it or publish changed versions.
@@ -31,27 +31,27 @@ It's the same project with a new name. See [Update](server.md#from-vanillacore).
 ## Joining
 
 **Do my friends need the mod?**
-Yes. Joining from another computer needs an invite, and only Voxspire Suite can use it. If you play alone on the computer that runs the server, you don't need it.
+No, the normal game is enough. Voxspire Suite adds a map and more.
 
 **How do I invite somebody?**
 Step by step in [Play with friends](friends.md).
 
 **Can players on Bedrock, consoles or phones join?**
-No, only Java Edition.
+Only Java Edition. The plugin Geyser starts on Voxspire, but nobody has joined through it yet.
 
 **Can players with other versions join?**
-No, only 26.3.
+Only 26.4.1. The plugins ViaVersion and ViaBackwards start on Voxspire, but other versions haven't been tried yet.
 
 **Which mods can players use?**
 Mods that only change something for the player, such as minimaps or performance mods, should work. Mods that also have to be on the server don't.
 
 **How do I become an operator?**
-With `start.bat` you are one. With `start-for-friends.bat`, type `accounts op <your name>` in the server window.
+In the server window, open **Whitelist** and press **Make operator** next to your name, or type `invite <your name> op`.
 
 ## The world
 
 **Can I use plugins, server mods or data packs?**
-No. What a survival server needs is built in.
+Many Paper plugins run, which is new and experimental, and so do data packs. See [Plugins and data packs](plugins.md) and the [list of tested plugins](plugin-compatibility.md). Mods for Fabric, Forge or NeoForge don't run on the server. Much of what a survival server needs is built in anyway.
 
 **Can I bring my old world, or take this one to another server?**
 We haven't tested that yet. If you try it, only use a copy.
@@ -62,11 +62,11 @@ They should. If something behaves differently from Vanilla, that's a bug, so ple
 **Can I play pure Vanilla?**
 Yes. Every extra can be switched off in `/dashboard`.
 
-**Do I keep my things when I change between `start.bat` and `start-for-friends.bat`?**
-Yes, as long as the name is the same, capital letters included. Make your own invite with the name exactly as it is in the game.
+**Can I play without internet?**
+Yes, with `start.bat --login none`. Only this computer can join then, and nobody is checked. You keep your things only if you play under the same name as when you started this world.
 
 **I changed my Minecraft name. What now?**
-The server knows players by their name, so you would start as a new player. There is no way to move your things yet.
+Yes. The server knows your account, not only your name.
 
 **Somebody destroyed my house. Can I get it back?**
 Usually, with [`/undo`](server.md#who-did-that-undo-griefing), or with a [backup](server.md#backups).

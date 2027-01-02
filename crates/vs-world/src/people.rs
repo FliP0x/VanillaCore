@@ -1,5 +1,6 @@
 //! What the server remembers about everybody who has ever joined: homes, numbers for the rankings, who is banned.
 
+use vs_plugin::kit::On;
 use crate::game::Game;
 use crate::geo::V3;
 use crate::item::Stack;
@@ -174,6 +175,39 @@ fn coloured(text: &str, colour: &str) -> Compound {
 }
 
 impl Game {
+    /// Everybody who has ever joined, by name.
+    pub fn known_people(&self) -> impl Iterator<Item = (String, u128)> + '_ {
+        self.people.iter().map(|(id, p)| (p.name.clone(), *id))
+    }
+
+    /// Lists of people for plugins.
+    pub(crate) fn people_like(&self, what: &str) -> Vec<vs_plugin::kit::Listed> {
+        use vs_plugin::kit::{Listed, Player};
+        let one = |id: u128, name: &str, text: &str, number: f64| Listed { who: Player { id, name: name.into(), operator: what == "operators" }, text: text.into(), number };
+        let online = || self.islands().flat_map(|w| w.entities.players.iter().filter_map(|p| w.entities.get(*p)?.player()));
+        match what {
+            "operators" | "whitelist" => {
+                let ops = what == "operators";
+                let roster = self.accounts.as_ref().map(|a| a.roster().all).unwrap_or_default();
+                let id = |n: &str| self.people.iter().find(|p| p.1.name.eq_ignore_ascii_case(n)).map(|p| *p.0);
+                let mut l: Vec<Listed> = roster.iter().filter(|m| m.operator || !ops).filter_map(|m| Some(one(id(&m.name)?, &m.name, "", 0.0))).collect();
+                if ops {
+                    for p in online() {
+                        let had = l.iter().position(|o| o.who.id == p.profile.uuid);
+                        match (had, p.operator) {
+                            (None, true) => l.push(one(p.profile.uuid, &p.profile.name, "", 0.0)),
+                            (Some(i), false) => _ = l.remove(i),
+                            _ => {}
+                        }
+                    }
+                }
+                l
+            }
+            "banned" => self.people.iter().filter_map(|(id, p)| p.ban.as_ref().map(|b| one(*id, &p.name, &b.why, b.when as f64 * 1000.0))).collect(),
+            _ => self.people.iter().map(|(id, p)| one(*id, &p.name, "", 0.0)).collect(),
+        }
+    }
+
     pub(crate) fn person(&mut self, who: u128) -> &mut Person {
         self.people.entry(who).or_default()
     }
@@ -192,8 +226,8 @@ impl Game {
     }
 
     /// Why somebody may not join, if they may not.
-    pub(crate) fn banned(&self, name: &str) -> Option<Nbt> {
-        let b = self.people.values().find(|p| p.ban.is_some() && p.name.eq_ignore_ascii_case(name))?.ban.as_ref()?;
+    pub(crate) fn banned(&self, who: u128, name: &str) -> Option<Nbt> {
+        let b = self.people.iter().find(|(id, p)| p.ban.is_some() && (**id == who || crate::members::from_name(**id) && p.name.eq_ignore_ascii_case(name)))?.1.ban.as_ref()?;
         let why = if b.why.is_empty() { String::new() } else { format!("\n{}", b.why) };
         Some(coloured(&format!("You are banned from this server{why}"), "red").into())
     }
@@ -335,7 +369,9 @@ impl Game {
         let p = self.home(id).entities.player(id).ok_or("No player was found")?;
         let name = p.profile.name.clone();
         let why = if why.is_empty() { "You were kicked from the server" } else { why };
-        p.kick_with(Compound::new().with("text", why).into());
+        let why = &self.plugin_event(On::Kick, Some(id), why).map_err(|w| format!("A plugin does not allow this. {w}"))?.text;
+        let p = self.home(id).entities.player(id).ok_or("No player was found")?;
+        p.kick_with(Compound::new().with("text", why.as_str()).into());
         crate::say!("{by} kicked {name}: {why}");
         Ok(format!("Kicked {name}"))
     }
@@ -367,6 +403,13 @@ impl Game {
         let name = p.name.clone();
         self.save_people();
         Ok(format!("{name} may join again"))
+    }
+
+    /// Who is banned, and why.
+    pub fn banned_names(&self) -> Vec<(String, String)> {
+        let mut all: Vec<_> = self.people.values().filter_map(|p| p.ban.as_ref().map(|b| (p.name.clone(), b.why.clone()))).collect();
+        all.sort_unstable();
+        all
     }
 
     pub(crate) fn bans(&self) -> String {
@@ -403,11 +446,11 @@ impl Game {
         let mut w = Writer::packet(play_out::ENTITY_EVENT);
         w.i32(id).u8(if on { 28 } else { 24 });
         p.send(&w);
-        p.send(&crate::syntax::tree(on));
         p.tell(coloured(if on { "You are now an operator" } else { "You are no longer an operator" }, "gold").into());
         if !on && p.overlay.is_some() {
             self.toggle_stats(id);
         }
+        self.show_commands(id);
     }
 }
 

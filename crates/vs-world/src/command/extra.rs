@@ -1,7 +1,10 @@
 //! More of Mojang's commands: those that change blocks, items and entities, and `execute`.
 
+use crate::rare::{self, Rare};
+use vs_plugin::kit::Event;
 use super::{Answer, Call, range, ticks};
 use crate::entity::Entity;
+use crate::chunk::Height;
 use crate::entity::living::Gear;
 use crate::geo::{V3, add, dist2, sub};
 use crate::item::Stack;
@@ -22,6 +25,8 @@ pub(super) struct Frame {
     pub world: Option<Dimension>,
     pub look: Option<(f32, f32)>,
     pub eyes: bool,
+    /// Where the outcome goes, in the list of the call.
+    pub store: Option<u32>,
 }
 
 /// What a block has to be, such as `#logs[axis=x]`.
@@ -158,7 +163,7 @@ impl<'a> Call<'a> {
     }
 
     /// What is left of the text.
-    fn rest(&self) -> &'a str {
+    pub(super) fn rest(&self) -> &'a str {
         self.words.front().map_or("", |w| self.text_from(w))
     }
 
@@ -169,12 +174,12 @@ impl<'a> Call<'a> {
         let id = data().item_id(name).ok_or(format!("Unknown item: {name}"))?;
         let Some(i) = s.find('[') else { return Ok((Stack::new(id, 1), name)) };
         let (it, rest) = crate::snbt::item(name, &self.text_from(s)[i + 1..])?;
-        self.words = rest.split_whitespace().collect();
+        self.words = super::score::words(rest);
         Ok((it, name))
     }
 
     /// A text, as in `{"text":"Hello","color":"red"}` or just `"Hello"`.
-    fn component(&mut self) -> Result<Nbt, String> {
+    pub(super) fn component(&mut self) -> Result<Nbt, String> {
         let s = self.rest();
         if s.is_empty() {
             return Err("Missing: text".into());
@@ -216,7 +221,7 @@ impl<'a> Call<'a> {
             Some(t) => data().tagged("block", t.trim_start_matches("minecraft:")),
             None => data().block_id(name.trim_start_matches("minecraft:")).into_iter().collect(),
         };
-        if blocks.is_empty() {
+        if blocks.is_empty() && !name.strip_prefix('#').is_some_and(|t| data().has_tag("block", t)) {
             return Err(format!("Unknown block: {name}"));
         }
         let props = props.split(',').filter_map(|p| p.split_once('=')).map(|(k, v)| (k.to_owned(), v.to_owned())).collect();
@@ -225,13 +230,16 @@ impl<'a> Call<'a> {
 
     /// Two corners, sorted, all of it loaded and not too large.
     fn area(&mut self) -> Result<(BlockPos, BlockPos), String> {
+        self.area_of(self.g.world.env.rules.max_changes as i64)
+    }
+
+    fn area_of(&mut self, most: i64) -> Result<(BlockPos, BlockPos), String> {
         let (a, b) = (self.block_pos()?, self.block_pos()?);
         let lo = BlockPos::new(a.x.min(b.x), a.y.min(b.y), a.z.min(b.z));
         let hi = BlockPos::new(a.x.max(b.x), a.y.max(b.y), a.z.max(b.z));
         let size = [(lo.x, hi.x), (lo.y, hi.y), (lo.z, hi.z)].iter().map(|(a, b)| (b - a) as i64 + 1).product::<i64>();
-        let most = self.g.world.env.rules.max_changes;
-        if size > most as i64 {
-            return Err(format!("Too many blocks in the area: {size}, at most {most} (gamerule max_block_modifications)"));
+        if size > most {
+            return Err(format!("Too many blocks in the area: {size}, at most {most}"));
         }
         Ok((lo, hi))
     }
@@ -250,6 +258,16 @@ impl<'a> Call<'a> {
         let out = f(w);
         w.hand = None;
         out
+    }
+
+    /// What somebody says with a command, the way plugins want it to look.
+    pub(super) fn said(&mut self, text: &str) -> Nbt {
+        let plain = Nbt::from(text);
+        if !rare::on(Rare::Said) {
+            return plain;
+        }
+        let new = self.g.rare_ok(self.by, Rare::Said, |_| vs_plugin::kit::Event { list: vec![text.to_owned()], ..rare::some() });
+        new.and_then(|ev| ev.list.into_iter().next()).filter(|t| t != text).and_then(|t| crate::game::message(&t)).unwrap_or(plain)
     }
 
     pub(super) fn setblock(&mut self) -> Answer {
@@ -327,12 +345,13 @@ impl<'a> Call<'a> {
             w.after_changes(&done);
             n
         });
+        self.worth = n as i32;
         if n == 0 { Err("No blocks were filled".into()) } else { Ok(format!("Filled {n} blocks")) }
     }
 
     fn dimension(&mut self) -> Result<Dimension, String> {
         let s = self.next("dimension")?;
-        Dimension::named(s.trim_start_matches("minecraft:")).ok_or(format!("Unknown dimension: {s}"))
+        Dimension::named(s.trim_start_matches("minecraft:")).filter(|d| self.g.is_open(*d)).ok_or(format!("Unknown dimension: {s}"))
     }
 
     pub(super) fn clone_blocks(&mut self) -> Answer {
@@ -426,12 +445,15 @@ impl<'a> Call<'a> {
             }
             n
         });
+        self.worth = n as i32;
         if n == 0 { Err("No blocks were cloned".into()) } else { Ok(format!("Cloned {n} blocks")) }
     }
 
     pub(super) fn item_command(&mut self) -> Answer {
-        if self.next("replace")? != "replace" {
-            return Err("Only /item replace is possible so far".into());
+        match self.next("modify or replace")? {
+            "replace" => {}
+            "modify" => return self.item_modify(),
+            s => return Err(format!("Expected modify or replace: {s}")),
         }
         let block = |s: &str| match s {
             "block" => Ok(true),
@@ -490,9 +512,16 @@ impl<'a> Call<'a> {
         }
         let mut n = 0;
         for id in who {
-            let done = self.g.home(id).with_entity(id, |_, e| slot_of(e, &to).map(|s| *s = it.clone()).is_some());
+            let done = self.g.home(id).with_entity(id, |w, e| {
+                let done = slot_of(e, &to).map(|s| *s = it.clone()).is_some();
+                if e.player().is_some() {
+                    crate::book::tick(e, w);
+                }
+                done
+            });
             n += (done == Some(true)) as i32;
         }
+        self.worth = n;
         if n == 0 { Err(format!("The target has no slot {name}")) } else { Ok(format!("Replaced a slot on {n} entities")) }
     }
 
@@ -512,7 +541,7 @@ impl<'a> Call<'a> {
         let most: i32 = if self.words.is_empty() { -1 } else { self.number("count")? };
         let mut n = 0;
         for id in who {
-            self.g.home(id).with_entity(id, |_, e| {
+            self.g.home(id).with_entity(id, |w, e| {
                 let Some(p) = e.player_mut() else { return };
                 let mut left = if most < 0 { i32::MAX } else { most };
                 let fits = |s: &Stack| !s.is_empty() && kinds.as_ref().is_none_or(|(k, like)| k.contains(&s.item) && like.as_ref().is_none_or(|l| l.components().iter().all(|(c, v)| s.get(*c) == Some(v))));
@@ -525,8 +554,10 @@ impl<'a> Call<'a> {
                         (left, n) = (left - k, n + k);
                     }
                 }
+                crate::book::tick(e, w);
             });
         }
+        self.worth = n;
         match (n, most) {
             (0, _) => Err("No items were found".into()),
             (n, 0) => Ok(format!("Found {n} matching items")),
@@ -574,11 +605,12 @@ impl<'a> Call<'a> {
                 n += 1;
             });
         }
+        self.worth = n as i32;
         if n == 0 { Err("The sound is too far away to be heard".into()) } else { Ok(format!("Played {full} to {n} players")) }
     }
 
     /// Sends the same to all targets.
-    fn send_all(&mut self, who: &[i32], w: &Writer) -> usize {
+    pub(super) fn send_all(&mut self, who: &[i32], w: &Writer) -> usize {
         who.iter().filter(|id| self.g.home(**id).entities.player(**id).map(|p| p.send(w)).is_some()).count()
     }
 
@@ -617,9 +649,19 @@ impl<'a> Call<'a> {
                     w.i32(ticks(self.next(what)?)?.clamp(0, i32::MAX as i64) as i32);
                 }
             }
-            _ => self.component()?.write(&mut w),
+            _ => {
+                let text = self.component()?;
+                for id in &who {
+                    let mut w = w.clone();
+                    self.resolve(&text, Some(*id))?.write(&mut w);
+                    self.send_all(&[*id], &w);
+                }
+                self.worth = who.len() as i32;
+                return Ok(format!("Done for {} players", who.len()));
+            }
         }
         let n = self.send_all(&who, &w);
+        self.worth = n as i32;
         Ok(format!("Done for {n} players"))
     }
 
@@ -627,9 +669,11 @@ impl<'a> Call<'a> {
         let s = self.next("targets")?;
         let who = self.who(s)?;
         let text = self.component()?;
+        self.worth = who.len() as i32;
         for id in who {
+            let text = self.resolve(&text, Some(id))?;
             if let Some(p) = self.g.home(id).entities.player(id) {
-                p.tell(text.clone());
+                p.tell(text);
             }
         }
         Ok(String::new())
@@ -643,6 +687,7 @@ impl<'a> Call<'a> {
             let mut all: Vec<String> = who.iter().filter_map(|id| self.g.entity(*id)).flat_map(|e| e.tags.iter().cloned()).collect();
             all.sort_unstable();
             all.dedup();
+            self.worth = all.len() as i32;
             return Ok(if all.is_empty() { "There are no tags".into() } else { format!("{} tags: {}", all.len(), all.join(", ")) });
         }
         let name = self.next("name")?.to_owned();
@@ -658,12 +703,35 @@ impl<'a> Call<'a> {
                 n += 1;
             });
         }
+        self.worth = n;
         match (how, n) {
             ("add" | "remove", 0) => Err("Nothing changed".into()),
             ("add", n) => Ok(format!("Added the tag {name} to {n} entities")),
             ("remove", n) => Ok(format!("Removed the tag {name} from {n} entities")),
             _ => Err("Expected add, remove or list".into()),
         }
+    }
+
+    pub(super) fn spectate(&mut self) -> Answer {
+        let to = match self.words.pop_front() {
+            Some(s) => Some(self.who(s)?[0]),
+            None => None,
+        };
+        let id = self.who_or_me()?[0];
+        if to == Some(id) {
+            return Err("Cannot spectate yourself".into());
+        }
+        let name = self.titles(&[id]);
+        if !self.g.entity(id).is_some_and(Entity::is_spectator) {
+            return Err(format!("{name} is not in spectator mode"));
+        }
+        self.g.unite();
+        let w = self.g.home(id);
+        if to.is_some_and(|t| w.entities.get(t).is_none()) {
+            return Err("They are in another world".into());
+        }
+        w.with_entity(id, |w, e| e.look_through(w, to));
+        Ok(to.map_or("No longer spectating an entity".into(), |t| format!("Now spectating {}", self.titles(&[t]))))
     }
 
     pub(super) fn ride(&mut self) -> Answer {
@@ -747,6 +815,7 @@ impl<'a> Call<'a> {
         self.g.home(id).with_entity(id, |_, e| {
             (e.yaw, e.pitch) = (crate::player::wrap_degrees(yaw), pitch.clamp(-90.0, 90.0));
             (e.head, e.needs_sync) = (e.yaw, true);
+            crate::entity::ai::hold_still(e);
             let (yaw, pitch) = (e.yaw, e.pitch);
             if let Some(p) = e.player_mut() {
                 let mut w = Writer::packet(play_out::PLAYER_ROTATION);
@@ -768,10 +837,12 @@ impl<'a> Call<'a> {
         let base = e.living.as_ref().map_or(0.0, |l| l.base(a));
         let by = |s: &str| s.parse::<f64>().map_err(|_| format!("Not a number: {s}"));
         let new = match words[..] {
-            ["get"] => return Ok(format!("{name} is {:?}", e.attr(a))),
-            ["get", s] => return Ok(format!("{name} is {:?}", e.attr(a) * by(s)?)),
-            ["base", "get"] => return Ok(format!("The base of {name} is {base:?}")),
-            ["base", "get", s] => return Ok(format!("The base of {name} is {:?}", base * by(s)?)),
+            ["get", ..] | ["base", "get", ..] => {
+                let own = words[0] == "base";
+                let n = if own { base } else { e.attr(a) } * words.get(1 + own as usize).map_or(Ok(1.0), |s| by(s))?;
+                self.worth = n as i32;
+                return Ok(format!("{}{name} is {n:?}", if own { "The base of " } else { "" }));
+            }
             ["base", "set", s] => by(s)?,
             ["base", "reset"] => data().entities[kind as usize].attributes[a as usize],
             _ => return Err("Expected get, base get, base set <value> or base reset".into()),
@@ -794,6 +865,7 @@ impl<'a> Call<'a> {
             return Err("The range is too large".into());
         }
         let n = a + self.g.world.rng.next_int_bounded((b - a + 1) as i32) as i64;
+        self.worth = n as i32;
         if how == "value" {
             return Ok(format!("Random value: {n}"));
         }
@@ -820,6 +892,7 @@ impl<'a> Call<'a> {
                 n += k;
             }
         }
+        self.worth = n as i32;
         match (n, give) {
             (0, _) => Err("Nothing changed".into()),
             (n, true) => Ok(format!("Unlocked {n} recipes")),
@@ -827,7 +900,117 @@ impl<'a> Call<'a> {
         }
     }
 
-    pub(super) fn spreadplayers(&mut self) -> Answer {
+    /// `TimeCommand`: two clocks, that of the overworld and that of the End.
+    pub(super) fn time(&mut self) -> Answer {
+        let mut how = self.next("add, of, pause, query, rate, resume or set")?;
+        let end = if how == "of" {
+            let c = self.next("clock")?;
+            how = self.next("add, pause, query, rate, resume or set")?;
+            match c.trim_start_matches("minecraft:") {
+                "overworld" => false,
+                "the_end" => true,
+                c => return Err(format!("Unknown clock: {c}")),
+            }
+        } else {
+            match self.world().kind() {
+                _ if how == "query" && self.words.front() == Some(&"gametime") => false,
+                Dimension::Nether => return Err("The Nether has no clock. Name one: /time of overworld ...".into()),
+                d => d == Dimension::End,
+            }
+        };
+        let wrap = |n: i64| (n % i32::MAX as i64) as i32;
+        let env = &mut self.g.world.env;
+        let name = if end { "the End" } else { "the overworld" };
+        let (time, pace) = if end { (&mut env.end_time, &mut env.end_pace) } else { (&mut env.day_time, &mut env.pace) };
+        let old = (*time, *pace);
+        let told = match how {
+            "query" => {
+                let what = self.words.pop_front().ok_or("Missing: gametime, time or a timeline")?;
+                let period = match what.trim_start_matches("minecraft:") {
+                    "gametime" => {
+                        self.worth = wrap(env.game_time);
+                        return Ok(format!("The game time is {}", env.game_time));
+                    }
+                    "time" => {
+                        self.worth = wrap(old.0);
+                        return Ok(format!("The clock of {name} is at {}", old.0));
+                    }
+                    "day" | "villager_schedule" => 24_000,
+                    "moon" => 192_000,
+                    "early_game" => i64::MAX,
+                    w => return Err(format!("Unknown timeline: {w}")),
+                };
+                if end {
+                    return Err(format!("{what} does not follow the clock of the End"));
+                }
+                let many = self.words.pop_front().is_some();
+                let n = if many { old.0 / period } else { old.0 % period };
+                self.worth = wrap(n);
+                return Ok(if many { format!("{what} has passed {n} times") } else { format!("{what} is at {n}") });
+            }
+            "set" => {
+                let s = self.words.pop_front().ok_or("Missing: time")?;
+                let mark = match s.trim_start_matches("minecraft:") {
+                    "wake_up_from_sleep" => Some(0),
+                    "day" => Some(1000),
+                    "noon" => Some(6000),
+                    "night" => Some(13_000),
+                    "midnight" | "roll_village_siege" => Some(18_000),
+                    _ => None,
+                };
+                *time = match mark {
+                    Some(_) if end => return Err(format!("The clock of the End has no {s}")),
+                    // On to the next one, so that days and the moon go on.
+                    Some(m) => old.0 + (m - old.0).rem_euclid(24_000),
+                    None => super::ticks(s)?,
+                };
+                if *time < 0 {
+                    *time = old.0;
+                    return Err("The time must not be less than 0".into());
+                }
+                if *time == old.0 {
+                    return Err(format!("The clock of {name} is already there"));
+                }
+                pace.part = 0.0;
+                self.worth = wrap(*time);
+                format!("Set the clock of {name} to {}", *time)
+            }
+            "add" => {
+                let s = self.words.pop_front().ok_or("Missing: time")?;
+                *time = (old.0 + super::ticks(s)?).max(0);
+                self.worth = wrap(*time);
+                format!("Set the clock of {name} to {}", *time)
+            }
+            "pause" | "resume" => {
+                pace.paused = how == "pause";
+                if *pace == old.1 {
+                    return Err(format!("The clock of {name} is already {}", if pace.paused { "paused" } else { "running" }));
+                }
+                format!("{} the clock of {name}", if pace.paused { "Paused" } else { "Resumed" })
+            }
+            "rate" => {
+                let s = self.words.pop_front().ok_or("Missing: rate")?;
+                pace.rate = s.parse().ok().filter(|r| (1.0e-5..=1000.0).contains(r)).ok_or("The rate goes from 0.00001 to 1000")?;
+                if *pace == old.1 {
+                    return Err(format!("The clock of {name} already runs at that rate"));
+                }
+                format!("The clock of {name} now runs at {} times the normal rate", pace.rate)
+            }
+            s => return Err(format!("Expected add, of, pause, query, rate, resume or set: {s}")),
+        };
+        let now = *time;
+        if now != old.0 && rare::on(Rare::Skip) && !end {
+            let by = self.by;
+            let got = self.g.rare_ok(by, Rare::Skip, |_| Event { number: (now - old.0) as f64, screen: "COMMAND".into(), ..rare::some() });
+            self.g.world.env.day_time = old.0 + got.map_or(0, |ev| ev.number as i64);
+        }
+        let w = self.g.time_packet();
+        self.g.broadcast(w);
+        Ok(told)
+    }
+
+    /// `Vec2Argument`: a place without a height.
+    pub(super) fn flat_pos(&mut self) -> Result<[f64; 2], String> {
         let base = self.at();
         let mut axis = |i: usize| -> Result<f64, String> {
             let s = self.next("position")?;
@@ -838,7 +1021,87 @@ impl<'a> Call<'a> {
                 None => Ok(n(s)? + if s.contains('.') { 0.0 } else { 0.5 }),
             }
         };
-        let (x, z) = (axis(0)?, axis(2)?);
+        Ok([axis(0)?, axis(2)?])
+    }
+
+    pub(super) fn transfer(&mut self) -> Answer {
+        let host = self.next("hostname")?.trim_matches('"').to_owned();
+        let port = match self.words.pop_front() {
+            Some(p) => p.parse::<u16>().ok().filter(|p| *p > 0).ok_or(format!("Not a port: {p}"))?,
+            None => 25565,
+        };
+        let who = self.who_or_me()?;
+        let all: Vec<i32> = who.into_iter().filter(|id| self.g.entity(*id).is_some_and(|e| e.player().is_some())).collect();
+        let mut m = Writer::packet(play_out::TRANSFER);
+        m.str(&host);
+        m.varint(port as i32);
+        for id in &all {
+            self.g.home(*id).with_entity(*id, |_, e| e.p().send(&m));
+        }
+        self.worth = all.len() as i32;
+        if all.is_empty() { Err("Must specify at least one player to transfer".into()) } else { Ok(format!("Transferring {} players to {host}:{port}", all.len())) }
+    }
+
+    pub(super) fn fillbiome(&mut self) -> Answer {
+        let (a, b) = (self.block_pos()?, self.block_pos()?);
+        let new = self.entry("worldgen/biome", "biome")? as u8;
+        let only: Option<Vec<u16>> = match self.words.pop_front() {
+            None => None,
+            Some("replace") => Some(match self.next("biome")? {
+                s if s.starts_with('#') => data().tagged("worldgen/biome", s[1..].trim_start_matches("minecraft:")),
+                s => vec![data().entry("worldgen/biome", s.trim_start_matches("minecraft:")).ok_or(format!("Unknown biome: {s}"))?],
+            }),
+            Some(s) => return Err(format!("Expected replace: {s}")),
+        };
+        let (a, b) = ([a.x, a.y, a.z], [b.x, b.y, b.z]);
+        let (lo, hi): ([i32; 3], [i32; 3]) = (std::array::from_fn(|i| a[i].min(b[i])), std::array::from_fn(|i| a[i].max(b[i])));
+        let size: i64 = (0..3).map(|i| (hi[i] - lo[i] + 1) as i64).product();
+        let most = self.g.world.env.rules.max_changes as i64;
+        if size > most {
+            return Err(format!("Too many blocks in the specified volume (maximum {most}, but specified {size})"));
+        }
+        let d = self.world();
+        let all: Vec<ChunkPos> = (lo[0] >> 4..=hi[0] >> 4).flat_map(|x| (lo[2] >> 4..=hi[2] >> 4).map(move |z| ChunkPos::new(x, z))).collect();
+        if all.iter().any(|c| self.g.home_of(d, *c).is_none_or(|w| !w.chunks.contains_key(c))) {
+            return Err("That position is not loaded".into());
+        }
+        let mut count = 0;
+        for c in all {
+            let Some(w) = self.g.home_of(d, c) else { continue };
+            let low = w.low();
+            let Some(chunk) = w.chunks.get_mut(&c) else { continue };
+            let before = count;
+            for (n, s) in chunk.sections.iter_mut().enumerate() {
+                let base = [c.x * 16, low + n as i32 * 16, c.z * 16];
+                let inside = |q: [usize; 3]| (0..3).all(|i| (lo[i]..=hi[i]).contains(&(base[i] + q[i] as i32)));
+                if base[1] + 15 < lo[1] || base[1] > hi[1] {
+                    continue;
+                }
+                let old = std::mem::replace(&mut s.biomes, crate::section::Biomes::Single(new));
+                let fits = |i: usize| {
+                    let (x, z, y) = (i & 15, i >> 4 & 15, i >> 8);
+                    inside([x, y, z]) && old.at(i) != new && only.as_ref().is_none_or(|o| o.contains(&(old.at(i) as u16)))
+                };
+                count += (0..4096).filter(|i| fits(*i)).count();
+                s.biomes = crate::section::Biomes::new(|i| if fits(i) { new } else { old.at(i) });
+            }
+            if count > before {
+                chunk.unsaved = true;
+                for id in w.entities.players.clone() {
+                    if let Some(p) = w.entities.get_mut(id).and_then(|e| e.player_mut())
+                        && p.sent.remove(&c)
+                    {
+                        p.waiting.insert(c);
+                    }
+                }
+            }
+        }
+        self.worth = count as i32;
+        if count == 0 { Err("No biome entries were changed".into()) } else { Ok(format!("{count} biome entries set between {}, {}, {} and {}, {}, {}", lo[0], lo[1], lo[2], hi[0], hi[1], hi[2])) }
+    }
+
+    pub(super) fn spreadplayers(&mut self) -> Answer {
+        let [x, z] = self.flat_pos()?;
         let (apart, reach): (f64, f64) = (self.number("distance")?, self.number("range")?);
         if apart < 0.0 || reach < 1.0 {
             return Err("The distance has to be at least 0, and the range at least 1".into());
@@ -849,11 +1112,26 @@ impl<'a> Call<'a> {
             self.words.pop_front();
             top = self.number("height")?;
         }
-        if !matches!(self.next("true or false")?, "true" | "false") {
-            return Err("Say whether teams stay together: true or false".into());
-        }
+        let together = match self.next("true or false")? {
+            "true" => true,
+            "false" => false,
+            _ => return Err("Say whether teams stay together: true or false".into()),
+        };
         let s = self.next("targets")?;
         let who = self.who(s)?;
+        // Which place each of them gets. Without a team, and for whatever is no player, there is one common place.
+        let mut teams: Vec<Option<String>> = Vec::new();
+        let mut share: Vec<usize> = (0..who.len()).collect();
+        if together {
+            for (n, id) in who.iter().enumerate() {
+                let t = self.g.entity(*id).and_then(|e| e.player()).and_then(|p| self.g.board.team_of(&p.profile.name)).map(|t| t.name.clone());
+                share[n] = teams.iter().position(|o| *o == t).unwrap_or(teams.len());
+                if share[n] == teams.len() {
+                    teams.push(t);
+                }
+            }
+        }
+        let count = if together { teams.len() } else { who.len() };
         let w = self.g.part_of(d);
         if top < w.low() {
             return Err(format!("Below the world, which starts at {}", w.low()));
@@ -882,7 +1160,7 @@ impl<'a> Call<'a> {
         };
         let any = |r: &mut vs_math::random::LegacyRandom| [lo[0] + r.next_double() * (hi[0] - lo[0]), lo[1] + r.next_double() * (hi[1] - lo[1])];
         let mut r = vs_math::random::LegacyRandom::new(w.rng.next_long());
-        let mut spots: Vec<[f64; 2]> = who.iter().map(|_| any(&mut r)).collect();
+        let mut spots: Vec<[f64; 2]> = (0..count).map(|_| any(&mut r)).collect();
         let mut again = true;
         let mut tries = 0;
         while again && tries < 10_000 {
@@ -910,12 +1188,12 @@ impl<'a> Call<'a> {
             }
         }
         if again {
-            return Err(format!("Could not find room for {} entities around {x:.1} {z:.1}. Try a smaller distance", who.len()));
+            return Err(format!("Could not find room for {count} {} around {x:.1} {z:.1}. Try a smaller distance", if together { "teams" } else { "entities" }));
         }
         let to: Vec<V3> = spots.iter().map(|p| [p[0].floor() + 0.5, ground(w, p[0], p[1]) as f64, p[1].floor() + 0.5]).collect();
-        let n = who.len();
-        who.into_iter().zip(to).for_each(|(id, at)| self.g.send_to_world(id, d, at));
-        Ok(format!("Spread {n} entities around {x:.1} {z:.1}"))
+        who.into_iter().zip(share).for_each(|(id, n)| self.g.send_to_world(id, d, to[n]));
+        self.worth = count as i32;
+        Ok(format!("Spread {count} {} around {x:.1} {z:.1}", if together { "teams" } else { "entities" }))
     }
 
     pub(super) fn place(&mut self) -> Answer {
@@ -935,47 +1213,58 @@ impl<'a> Call<'a> {
         if done { Ok(format!("Placed {name} at {} {} {}", p.x, p.y, p.z)) } else { Err("Could not place the feature there".into()) }
     }
 
-    pub(super) fn data_get(&mut self) -> Answer {
-        if self.next("get")? != "get" {
-            return Err("Only /data get is possible so far".into());
+    /// Changes what is known about an entity. What a mob cannot be told when it is summoned cannot be changed here either.
+    pub(super) fn tell_entity(&mut self, id: i32, new: &Compound, all: &Compound) -> Result<(), String> {
+        let w = self.g.home(id);
+        let e = w.entities.get_mut(id).ok_or("Nothing is known about the target")?;
+        if new.get("Tags").is_some() {
+            e.tags.clear();
         }
-        let d = self.world();
-        let c = match self.next("block or entity")? {
-            "block" => {
-                let p = self.block_pos()?;
-                let w = self.g.part_of(d);
-                let e = w.block_entity(p).ok_or("The target block has no data")?;
-                crate::save::chunk::save_block_entity(e, p)
-            }
-            "entity" => {
-                let s = self.next("target")?;
-                let id = self.who(s)?[0];
-                let w = self.g.home(id);
-                match w.entities.get_mut(id) {
-                    Some(e) if e.player().is_some() => crate::save::entity::save_player(e),
-                    _ => w.entities.get(id).and_then(|e| crate::save::entity::save(w, e)).ok_or("Nothing is known about the target")?,
-                }
-            }
-            s => return Err(format!("Expected block or entity: {s}")),
-        };
-        let mut v = Nbt::from(c);
-        if let Some(path) = self.words.pop_front() {
-            for part in path.split('.') {
-                let (name, list) = part.split_once('[').map_or((part, None), |(n, i)| (n, i.strip_suffix(']')));
-                if !name.is_empty() {
-                    v = v.as_compound().and_then(|c| c.get(name.trim_matches('"'))).cloned().ok_or(format!("Nothing found at {path}"))?;
-                }
-                if let Some(i) = list {
-                    let i: i32 = i.parse().map_err(|_| format!("Not possible here: {part}"))?;
-                    v = match &v {
-                        Nbt::List(l) => l.get(if i < 0 { l.len() as i32 + i } else { i } as usize).cloned(),
-                        _ => None,
-                    }
-                    .ok_or(format!("Nothing found at {path}"))?;
-                }
-            }
+        if new.get("CustomName").is_some_and(|n| matches!(n, Nbt::Compound(c) if c.0.is_empty()) || n.as_str() == Some("")) {
+            e.name = None;
         }
-        Ok(crate::snbt::show(&v))
+        crate::snbt::apply(e, new);
+        crate::entity::display::read(e, all);
+        if let Some(at) = new.get("Pos").and_then(|_| crate::save::entity::place(all)) {
+            w.with_entity(id, |_, e| (e.pos, e.sync_pos) = (at, true));
+        }
+        Ok(())
+    }
+
+    /// Changes a slot of a block or of entities, and says how many.
+    pub(super) fn put_slot(&mut self, place: Option<BlockPos>, who: &[i32], name: &str, f: impl Fn(&mut World, (Stack, V3)) -> Stack) -> Result<i32, String> {
+        let (to, d) = (slot(name)?, self.world());
+        if let Some(p) = place {
+            let Slot::Block(i) = to else { return Err(format!("A block has no slot {name}")) };
+            return self.by_hand(d, |w| {
+                let h = crate::blocks::container::Holder::Block(p);
+                if i >= w.holder_size(h) {
+                    return Err(format!("The block has no slot {name}"));
+                }
+                let was = w.before_hands(Some(h));
+                let old = w.holder_slot(h, i).clone();
+                let new = f(w, (old, [p.x as f64 + 0.5, p.y as f64 + 0.5, p.z as f64 + 0.5]));
+                w.set_holder_slot(h, i, new);
+                w.holder_changed(h);
+                w.after_hands(was);
+                Ok(1)
+            });
+        }
+        let mut n = 0;
+        for id in who {
+            let done = self.g.home(*id).with_entity(*id, |w, e| {
+                let at = e.pos;
+                let Some(old) = slot_of(e, &to).map(|s| s.clone()) else { return false };
+                let new = f(w, (old, at));
+                let done = slot_of(e, &to).map(|s| *s = new).is_some();
+                if e.player().is_some() {
+                    crate::book::tick(e, w);
+                }
+                done
+            });
+            n += (done == Some(true)) as i32;
+        }
+        Ok(n)
     }
 
     // ---- execute ----
@@ -991,12 +1280,12 @@ impl<'a> Call<'a> {
         [at[0], at[1] + high, at[2]]
     }
 
-    fn enter(&mut self, f: Frame) {
-        (self.by, self.place, self.realm, self.look, self.eyes) = (f.by, f.at, f.world, f.look, f.eyes);
+    pub(super) fn enter(&mut self, f: Frame) {
+        (self.by, self.place, self.realm, self.look, self.eyes, self.store) = (f.by, f.at, f.world, f.look, f.eyes, f.store);
     }
 
     pub(super) fn execute(&mut self) -> Answer {
-        let was = Frame { by: self.by, at: self.place, world: self.realm, look: self.look, eyes: self.eyes };
+        let was = Frame { by: self.by, at: self.place, world: self.realm, look: self.look, eyes: self.eyes, store: self.store };
         let out = self.execute_all(was);
         self.enter(was);
         out
@@ -1004,29 +1293,47 @@ impl<'a> Call<'a> {
 
     fn execute_all(&mut self, start: Frame) -> Answer {
         let mut all = vec![start];
+        let most = self.g.world.env.rules.max_forks as usize;
         // Every step reads the same words again for each of those it runs for.
         loop {
-            let Some(what) = self.words.pop_front() else {
-                return if all.is_empty() { Err("Test failed".into()) } else { Ok(format!("Test passed, count: {}", all.len())) };
-            };
+            let Some(what) = self.words.pop_front() else { return Err("Unknown or incomplete command".into()) };
             if what == "run" {
                 break;
             }
             let from = self.words.clone();
             let (mut next, mut left) = (Vec::new(), None);
+            // At the end a condition is a command of its own, with a result.
+            let (mut passed, mut sum) = (0, 0);
+            let counts = what == "if" && matches!(from.front(), Some(&("entity" | "blocks" | "data" | "items")));
             for f in all {
                 self.enter(f);
                 self.words = from.clone();
-                next.extend(self.step(what, f)?);
+                self.worth = 1;
+                let on = self.step(what, f)?;
+                if self.words.is_empty() && matches!(what, "if" | "unless") {
+                    self.report(!on.is_empty());
+                    if !on.is_empty() {
+                        (passed, sum) = (passed + 1, sum + self.worth);
+                    }
+                }
+                next.extend(on);
                 left = Some(self.words.clone());
-                if next.len() > 65_536 {
+                if next.len() > most {
                     return Err("Too many at once".into());
                 }
             }
             if next.is_empty() {
-                return Err(if matches!(what, "if" | "unless") { "Test failed" } else { "No entity was found" }.into());
+                return Err(match what {
+                    "if" | "unless" => "Test failed",
+                    _ => "No entity was found",
+                }
+                .into());
             }
             self.words = left.unwrap_or_default();
+            if self.words.is_empty() && passed > 0 {
+                self.worth = sum;
+                return Ok(if counts { format!("Test passed. Count: {sum}") } else { "Test passed".into() });
+            }
             all = next;
         }
         let name = self.next("command")?;
@@ -1043,10 +1350,20 @@ impl<'a> Call<'a> {
             self.enter(f);
             (self.words, self.text) = (words.clone(), if text.is_empty() { &whole[whole.len()..] } else { text });
             let r = self.run(name);
+            self.enter(f);
+            if std::mem::take(&mut self.silent) {
+                // Whatever has no outcome has nothing to report either.
+            } else if name != "execute" {
+                self.report(r.is_ok());
+            }
             self.text = whole;
             good += r.is_ok() as i32;
             if r.is_ok() || good == 0 {
                 last = r;
+            }
+            // A function ends with the first of them.
+            if self.ends.is_some() || self.returns && self.pending.is_empty() {
+                break;
             }
         }
         match last {
@@ -1065,7 +1382,7 @@ impl<'a> Call<'a> {
                 let s = self.next("targets")?;
                 // Only who runs it changes, not the place.
                 let (at, world, look) = (self.at(), self.world(), self.look());
-                self.seek(s)?.into_iter().map(|id| Frame { by: Some(id), at: Some(at), world: Some(world), look: Some(look), eyes: f.eyes }).collect()
+                self.seek(s)?.into_iter().map(|id| Frame { by: Some(id), at: Some(at), world: Some(world), look: Some(look), eyes: f.eyes, store: f.store }).collect()
             }
             "at" => {
                 let s = self.next("targets")?;
@@ -1075,6 +1392,34 @@ impl<'a> Call<'a> {
                 self.words.pop_front();
                 let s = self.next("targets")?;
                 self.seek(s)?.into_iter().filter_map(|id| Some(Frame { at: place(self.g, id, f)?.at, ..f })).collect()
+            }
+            "positioned" if self.words.front() == Some(&"over") => {
+                self.words.pop_front();
+                let h = match self.next("heightmap")? {
+                    "world_surface" => Height::WorldSurface,
+                    "ocean_floor" => Height::OceanFloor,
+                    "motion_blocking" => Height::MotionBlocking,
+                    "motion_blocking_no_leaves" => Height::MotionBlockingNoLeaves,
+                    s => return Err(format!("Unknown heightmap: {s}")),
+                };
+                let (mut at, d) = (self.at(), self.world());
+                let p = block_at(at);
+                let w = self.g.part_of(d);
+                Self::all_loaded(w, BlockPos::new(p.x, 0, p.z), BlockPos::new(p.x, 0, p.z))?;
+                at[1] = w.chunks.get(&p.chunk()).map_or(at[1], |c| c.height(h, (p.x & 15) as usize, (p.z & 15) as usize) as f64);
+                vec![Frame { at: Some(at), eyes: false, ..f }]
+            }
+            "on" => self.related()?.into_iter().map(|id| Frame { by: Some(id), at: Some(self.at()), world: Some(self.world()), look: Some(self.look()), ..f }).collect(),
+            "summon" => {
+                let s = *self.words.front().ok_or("Missing: entity")?;
+                let (rest, text) = (self.words.split_off(1), self.text);
+                (self.text, self.place) = (s, Some(self.at()));
+                let r = self.act("summon");
+                (self.words, self.text) = (rest, text);
+                r?;
+                let kind = data().entity_id(s.trim_start_matches("minecraft:"));
+                let new = self.here().entities.iter().filter(|e| Some(e.kind) == kind).map(|e| e.id).max();
+                vec![Frame { by: new, at: Some(self.at()), world: Some(self.world()), look: Some(self.look()), ..f }]
             }
             "positioned" => vec![Frame { at: Some(self.pos(true)?), eyes: false, ..f }],
             "rotated" if self.words.front() == Some(&"as") => {
@@ -1107,19 +1452,23 @@ impl<'a> Call<'a> {
                 let (from, mut at) = (self.world(), self.at());
                 // Eight blocks here are one there.
                 let by = match (from, d) {
-                    (Dimension::Nether, t) if t != Dimension::Nether => 8.0,
+                    (Dimension::Nether, t) if t.kind() != Dimension::Nether => 8.0,
                     (s, Dimension::Nether) if s != Dimension::Nether => 0.125,
                     _ => 1.0,
                 };
                 (at[0], at[2]) = (at[0] * by, at[2] * by);
                 vec![Frame { world: Some(d), at: Some(at), ..f }]
             }
+            "store" => vec![Frame { store: Some(self.store(f.store)?), ..f }],
             "if" | "unless" => {
                 let yes = match self.next("condition")? {
                     "entity" => {
                         let s = self.next("targets")?;
-                        !self.seek(s)?.is_empty()
+                        let n = self.seek(s)?.len();
+                        self.worth = n.max(1) as i32;
+                        n > 0
                     }
+                    "score" => self.score_test()?,
                     "block" => {
                         let (p, d) = (self.block_pos()?, self.world());
                         let is = self.filter()?;
@@ -1127,11 +1476,40 @@ impl<'a> Call<'a> {
                         Self::all_loaded(w, p, p)?;
                         is.has(w.get(p))
                     }
+                    "blocks" => {
+                        let ((a, b), to, d) = (self.area_of(32768)?, self.block_pos()?, self.world());
+                        let masked = match self.next("all or masked")? {
+                            "all" => false,
+                            "masked" => true,
+                            s => return Err(format!("Expected all or masked: {s}")),
+                        };
+                        let n = same_blocks(self.g.part_of(d), a, b, to, masked)?;
+                        self.worth = n.unwrap_or(1);
+                        n.is_some()
+                    }
                     "loaded" => {
                         let (p, d) = (self.block_pos()?, self.world());
                         self.g.part_of(d).loaded(p)
                     }
                     "dimension" => self.dimension()? == self.world(),
+                    how @ ("data" | "items") => {
+                        let n = if how == "data" { self.data_test()? } else { self.items_test()? };
+                        self.worth = n.max(1);
+                        n > 0
+                    }
+                    "predicate" => self.predicate_test()?,
+                    "function" => self.function_test()?,
+                    "biome" => {
+                        let (p, d) = (self.block_pos()?, self.world());
+                        let s = self.next("biome")?;
+                        let w = self.g.part_of(d);
+                        Self::all_loaded(w, p, p)?;
+                        let is = w.biome(p) as usize;
+                        match s.strip_prefix('#') {
+                            Some(t) => data().tagged("worldgen/biome", t.trim_start_matches("minecraft:")).contains(&(is as u16)),
+                            None => data().biomes.get(is).is_some_and(|b| b.trim_start_matches("minecraft:") == s.trim_start_matches("minecraft:")),
+                        }
+                    }
                     s => return Err(format!("Not possible here yet: {what} {s}")),
                 };
                 if yes == (what == "if") { vec![f] } else { vec![] }
@@ -1185,4 +1563,31 @@ mod tests {
         near([toward([0.0; 3], [0.0, 0.0, 5.0]).0 as f64, 0.0, 0.0], [0.0; 3]);
         assert_eq!(toward([0.0; 3], [5.0, 0.0, 0.0]).0, -90.0);
     }
+}
+
+/// How many blocks are the same at both places, or `None` if any differs.
+fn same_blocks(w: &World, a: BlockPos, b: BlockPos, to: BlockPos, masked: bool) -> Result<Option<i32>, String> {
+    let by = [to.x - a.x, to.y - a.y, to.z - a.z];
+    Call::all_loaded(w, a, b)?;
+    Call::all_loaded(w, to, BlockPos::new(b.x + by[0], b.y + by[1], b.z + by[2]))?;
+    // Where they are does not count.
+    let saved = |p: BlockPos| w.chunk(p)?.entities.get(&crate::chunk::Chunk::key(p)).map(|e| crate::save::chunk::save_block_entity(e, a));
+    let mut n = 0;
+    for z in a.z..=b.z {
+        for y in a.y..=b.y {
+            for x in a.x..=b.x {
+                let (p, q) = (BlockPos::new(x, y, z), BlockPos::new(x + by[0], y + by[1], z + by[2]));
+                let s = w.get(p);
+                // Cave air is not skipped.
+                if masked && s == State(0) {
+                    continue;
+                }
+                if s != w.get(q) || saved(p).is_some_and(|d| saved(q) != Some(d)) {
+                    return Ok(None);
+                }
+                n += 1;
+            }
+        }
+    }
+    Ok(Some(n))
 }

@@ -59,11 +59,14 @@ fn close(p: V3, c: ChunkPos) -> bool {
 }
 
 pub fn player_near(w: &World, p: BlockPos) -> bool {
-    w.entities.players.iter().filter_map(|i| w.entities.get(*i)).any(|e| !e.is_spectator() && close(e.pos, p.chunk()))
+    w.entities.players.iter().filter_map(|i| w.entities.get(*i)).any(|e| !e.is_spectator() && !e.has_left() && close(e.pos, p.chunk()))
 }
 
 pub fn tick(w: &mut World) {
-    let players: Vec<(i32, V3)> = w.entities.players.iter().filter_map(|id| w.entities.get(*id)).filter(|e| !e.is_spectator()).map(|e| (e.id, e.pos)).collect();
+    let mut players: Vec<(i32, V3)> = w.entities.players.iter().filter_map(|id| w.entities.get(*id)).filter(|e| !e.is_spectator() && !e.has_left()).map(|e| (e.id, e.pos)).collect();
+    if crate::rare::on(crate::rare::Rare::Around) {
+        players.retain(|(id, _)| w.with_entity(*id, |w, e| w.rare_ok(Some(e), crate::rare::Rare::Around, |_, _| crate::rare::some())) != Some(false));
+    }
     w.crowd = Default::default();
     w.charges.clear();
     if players.is_empty() {
@@ -195,10 +198,12 @@ fn due(w: &mut World, players: &[(i32, V3)], spawnable: i32) -> (Vec<usize>, Opt
     // Other islands are as they were a tick ago.
     let spawnable = spawnable + w.others.area;
     let elsewhere = w.others.mobs;
-    let lasting = w.env.game_time % 400 == 0;
-    let monsters = w.env.difficulty > 0 && w.env.rules.spawn_monsters;
+    let bend = w.env.bend(w.env.dimension);
+    let now = w.env.game_time;
+    let monsters = w.env.difficulty > 0 && w.env.rules.spawn_monsters && !bend.no_monsters;
     let list = CATEGORIES.iter().enumerate().filter(|(i, c)| {
-        (monsters || c.friendly) && (lasting || !c.lasting) && n.total[*i] + elsewhere[*i] < c.most * spawnable / 289
+        let pace = bend.pace[*i].unwrap_or(if c.lasting { 400 } else { 1 }) as i64;
+        (monsters || c.friendly) && !(bend.no_animals && c.friendly) && pace > 0 && now % pace == 0 && n.total[*i] + elsewhere[*i] < bend.most[*i].unwrap_or(c.most) * spawnable / 289
     });
     (list.map(|(i, _)| i).collect(), Some(n))
 }
@@ -285,6 +290,9 @@ impl Search {
 }
 
 fn spawn_in(w: &mut World, c: ChunkPos, k: usize, mut r: LegacyRandom, players: &[(i32, V3)], around_here: &[V3], census: &mut Census) {
+    if !w.env.border().has_chunk(c) {
+        return;
+    }
     let Some(mut s) = Search::new(w, c, k, &mut r) else { return };
     let mut made = 0;
     while let Some((kind, p, near)) = s.next(w, around_here, &mut r) {
@@ -297,7 +305,9 @@ fn spawn_in(w: &mut World, c: ChunkPos, k: usize, mut r: LegacyRandom, players: 
         if let Some((charge, _)) = w.climate(p).cost(kind) {
             w.charges.push((p, charge));
         }
-        mob::enter(e, w);
+        if mob::enter(e, w) < 0 {
+            continue;
+        }
         made += 1;
         s.in_group += 1;
         count(census, k, p.chunk(), players);
@@ -322,7 +332,7 @@ fn has_budget(w: &World, kind: u16, p: BlockPos) -> bool {
 }
 
 fn near_spawn(w: &World, at: V3) -> bool {
-    w.env.dimension == Dimension::Overworld && dist2(w.env.spawn.center(), at) < 576.0
+    w.env.dimension.kind() == Dimension::Overworld && dist2(w.env.spawn.center(), at) < 576.0
 }
 
 /// Picks what comes, and how many.
@@ -357,7 +367,7 @@ impl World {
 fn in_structure(w: &World, p: BlockPos, k: usize) -> Option<(Arc<[Spawns]>, usize)> {
     let near = &w.chunks.get(&p.chunk())?.near;
     // `isInNetherFortressBounds`: on nether bricks also between the pieces.
-    let bricks = k == 0 && w.env.dimension == Dimension::Nether && w.get(p.rel(Dir::Down)).is(block::NETHER_BRICKS);
+    let bricks = k == 0 && w.env.dimension.kind() == Dimension::Nether && w.get(p.rel(Dir::Down)).is(block::NETHER_BRICKS);
     near.iter().find_map(|s| {
         let i = s.spawns.iter().position(|o| o.category == k)?;
         s.has(p, s.spawns[i].whole || bricks && !s.spawns[i].list.is_empty()).then(|| (s.spawns.clone(), i))
@@ -419,7 +429,7 @@ pub fn is_empty(s: State, kind: u16) -> bool {
     }
     let immune = match kind {
         entity::FOX => s.is(block::SWEET_BERRY_BUSH),
-        entity::POLAR_BEAR | entity::SNOW_GOLEM | entity::STRAY => s.is(block::POWDER_SNOW),
+        entity::POLAR_BEAR | entity::SNOW_GOLEM | entity::STRAY | entity::FROSTBITE => s.is(block::POWDER_SNOW),
         entity::WITHER | entity::WITHER_SKELETON => s.is(block::WITHER_ROSE),
         _ => false,
     };
@@ -434,9 +444,10 @@ pub fn place_ok(w: &World, kind: u16, p: BlockPos) -> bool {
     use entity::*;
     let up = p.rel(Dir::Up);
     match kind {
+        EVOKER | FOX | ILLUSIONER | PANDA | PHANTOM | SHULKER | TRADER_LLAMA | VEX | VINDICATOR | WARDEN => true,
+        _ if !w.env.border().has(p) => false,
         _ if lives_in_water(kind) => w.get(p).is_water() && !w.get(up).conductor(),
         STRIDER => w.get(p).is_lava(),
-        EVOKER | FOX | ILLUSIONER | PANDA | PHANTOM | SHULKER | TRADER_LLAMA | VEX | VINDICATOR | WARDEN => true,
         _ => carries(w.get(p.rel(Dir::Down)), kind) && is_empty(w.get(p), kind) && is_empty(w.get(up), kind),
     }
 }
@@ -451,7 +462,7 @@ pub fn golem_fits(w: &World, e: &Entity, p: BlockPos) -> bool {
 
 /// `Monster.isDarkEnoughToSpawn`.
 fn dim_enough(w: &World, r: &mut LegacyRandom, p: BlockPos) -> bool {
-    let d = w.env.dimension;
+    let d = w.env.dimension.kind();
     if w.light_at(Layer::Sky, p) > r.next_int_bounded(32) || d != Dimension::Nether && w.block_light(p) > 0 {
         return false;
     }
@@ -460,7 +471,7 @@ fn dim_enough(w: &World, r: &mut LegacyRandom, p: BlockPos) -> bool {
         <= match d {
             Dimension::Overworld => r.next_int_bounded(8),
             Dimension::Nether => 7,
-            Dimension::End => 15,
+            _ => 15,
         }
 }
 
@@ -542,7 +553,10 @@ fn allowed(w: &World, r: &mut LegacyRandom, kind: u16, p: BlockPos, by: By) -> b
             r.next_int_bounded(10) == 0 && slime_chunk(p.chunk(), w.env.seed) && p.y < 40 && stands
         }
         HUSK | PARCHED | CAMEL_HUSK => dark_enough(r) && stands && (spawner || w.sees_sky(p)),
-        STRAY => {
+        STRAY | FROSTBITE => {
+            if biome(BiomeTag::SpawnsColdVariantsUnderground, w) {
+                return dark_enough(r) && stands;
+            }
             let mut top = p.rel(Dir::Up);
             while w.get(top).is(block::POWDER_SNOW) {
                 top = top.rel(Dir::Up);
@@ -550,7 +564,7 @@ fn allowed(w: &World, r: &mut LegacyRandom, kind: u16, p: BlockPos, by: By) -> b
             dark_enough(r) && stands && (spawner || w.sees_sky(top.rel(Dir::Down)))
         }
         PILLAGER => w.block_light(p) <= 8 && stands,
-        ENDERMITE | SILVERFISH => spawner || stands && !w.entities.players.iter().filter_map(|i| w.entities.get(*i)).any(|e| dist2(e.pos, p.center()) < 25.0),
+        ENDERMITE | SILVERFISH => spawner || stands && !w.entities.players.iter().filter_map(|i| w.entities.get(*i)).any(|e| !e.has_left() && dist2(e.pos, p.center()) < 25.0),
         GHAST => !peaceful && r.next_int_bounded(20) == 0 && stands,
         MAGMA_CUBE => !peaceful,
         SULFUR_CUBE => true,
@@ -652,7 +666,7 @@ fn step(r: &mut LegacyRandom, x: &mut i32, z: &mut i32, (sx, sz): (i32, i32), c:
 fn herd_member(w: &mut World, r: &mut LegacyRandom, kind: u16, c: ChunkPos, x: i32, z: i32, group: &mut mob::Group) -> bool {
     let map = if matches!(kind, entity::OCELOT | entity::PARROT) { Height::MotionBlocking } else { Height::MotionBlockingNoLeaves };
     let mut top = BlockPos::new(x, w.height(map, BlockPos::new(x, 0, z)), z);
-    if w.env.dimension == Dimension::Nether {
+    if w.env.dimension.kind() == Dimension::Nether {
         // Under the roof: down to the first gap, then to its floor.
         for air in [false, true] {
             top = top.rel(Dir::Down);

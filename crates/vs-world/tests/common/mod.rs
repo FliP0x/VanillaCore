@@ -81,7 +81,7 @@ pub fn compare(file: &str, structures: bool) {
 }
 
 pub fn compare_in(file: &str, world: Dimension, structures: bool) {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../reference/26.3");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../reference/26.4.1");
     let Ok(raw) = std::fs::read(std::env::var("RECORDING").map_or_else(|_| root.join("oracle").join(file), std::path::PathBuf::from)) else {
         eprintln!("no recording; skipped");
         return;
@@ -90,7 +90,7 @@ pub fn compare_in(file: &str, world: Dimension, structures: bool) {
     let mut r = Reader(&raw);
     let seed = i64::from_be_bytes(r.take());
     let start = Instant::now();
-    let maker = Maker::new(&root, seed, world, structures).unwrap();
+    let maker = Maker::new(&root, seed, world, structures, "").unwrap();
     println!("setup {:?}, missing {:?}", start.elapsed(), maker.missing());
     let n = r.int() as usize;
     type Spot = (ChunkPos, String, Vec<Seen>);
@@ -136,7 +136,7 @@ pub fn compare_in(file: &str, world: Dimension, structures: bool) {
                     made.into_iter().for_each(|c| _ = have.insert(c.pos, c));
                     continue;
                 }
-                let mut wrong = 0;
+                let (mut wrong, mut marked) = (0, 0);
                 for (c, s) in made.iter().zip(seen) {
                     for (k, want) in s.blocks.iter().enumerate() {
                         let (x, y, z) = (k & 15, k as i32 >> 8, k >> 4 & 15);
@@ -162,7 +162,7 @@ pub fn compare_in(file: &str, world: Dimension, structures: bool) {
                     };
                     let mine: Vec<u32> = c.marks.iter().map(|k| Seen::index(c.unkey(*k))).collect();
                     if sorted(&mine) != s.marks {
-                        marks.fetch_add(1, Ordering::Relaxed);
+                        marked += 1;
                         if only.is_some() {
                             let (a, b) = (sorted(&mine), &s.marks);
                             let i = a.iter().zip(b).position(|(a, b)| a != b).unwrap_or(a.len().min(b.len()));
@@ -207,6 +207,7 @@ pub fn compare_in(file: &str, world: Dimension, structures: bool) {
                     odd.lock().unwrap().push(i);
                     continue;
                 }
+                marks.fetch_add(marked, Ordering::Relaxed);
                 if wrong == 0 { &good } else { &bad }.fetch_add(1, Ordering::Relaxed);
                 }
             });

@@ -1,5 +1,7 @@
 //! Beacons.
 
+use crate::rare::{self, Rare};
+use vs_plugin::kit::Event;
 use crate::block_entity::Data;
 use crate::entity::living::Effect;
 use crate::geo::{inflate, shifted};
@@ -15,6 +17,8 @@ pub struct Beacon {
     pub levels: i32,
     pub primary: Option<u8>,
     pub secondary: Option<u8>,
+    /// How far a plugin has it reach, if it has a say.
+    pub far: Option<f64>,
     /// The beam is checked ten blocks a tick: how far that got, and whether nothing was in the way so far.
     next: Option<i32>,
     clear: bool,
@@ -85,9 +89,13 @@ pub fn tick(w: &mut World, p: BlockPos) {
     }
     let before = b.levels;
     let mut works = false;
+    let tell = |w: &mut World, on: bool| w.rarely(None, Rare::Shines, |w, _| Event { number: on as i32 as f64, ..rare::at(w, p) });
     if w.env.game_time % 80 == 0 {
         if b.shines {
             b.levels = base(w, p);
+            if (before > 0) != (b.levels > 0) {
+                tell(w, b.levels > 0);
+            }
         }
         works = b.levels > 0 && b.shines;
     }
@@ -120,14 +128,17 @@ fn help(w: &mut World, p: BlockPos, b: &Beacon) {
     let Some(first) = b.primary else { return };
     let same = b.primary == b.secondary;
     let time = (9 + b.levels * 2) * 20;
-    let mut area = inflate(shifted([0.0, 0.0, 0.0, 1.0, 1.0, 1.0], p.corner()), [(b.levels * 10 + 10) as f64; 3]);
+    let mut area = inflate(shifted([0.0, 0.0, 0.0, 1.0, 1.0, 1.0], p.corner()), [b.far.unwrap_or((b.levels * 10 + 10) as f64); 3]);
     area[4] += (w.high() - w.low()) as f64;
     let second = b.secondary.filter(|_| b.levels >= 4 && !same);
     let level = (b.levels >= 4 && same) as i32;
     for id in w.entities.find(&area, |e| e.player().is_some() && !e.is_spectator()) {
         w.with_entity(id, |w, e| {
             for (kind, level) in [Some((first, level)), second.map(|s| (s, 0))].into_iter().flatten() {
-                e.add_effect_with(w, Effect { kind, time, level, ambient: true, visible: true });
+                if !w.rare_ok(Some(&mut *e), Rare::Beacon, |w, _| Event { screen: vs_data::data().entries("mob_effect")[kind as usize].clone(), number: time as f64, list: vec![level.to_string(), (kind == first).to_string()], ..rare::at(w, p) }) {
+                    continue;
+                }
+                crate::rare::because("beacon", || e.add_effect_with(w, Effect { kind, time, level, ambient: true, visible: true }));
             }
         });
     }

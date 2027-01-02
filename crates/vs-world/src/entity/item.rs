@@ -1,5 +1,7 @@
 //! Items lying around.
 
+use crate::rare::{self, Rare};
+use vs_plugin::kit::Event;
 use super::physics::{Mover, Mover3};
 use super::{Body, Entity, Harm};
 use crate::geo::{V3, center, dist2, flat2, grow, inflate, mul};
@@ -88,7 +90,8 @@ impl Entity {
         }
         self.boarding = (self.boarding - 1).max(0);
         self.was_in_powder_snow = false;
-        self.eyes_were_in_water = false;
+        self.touched_water = false;
+        self.quiet_fire -= 1;
         self.old = self.pos;
         let before = self.vel;
         self.fall_faster();
@@ -99,16 +102,24 @@ impl Entity {
             merge_around(self, w);
         }
         self.needs_sync |= dist2(self.vel, before) > 0.01;
-        self.grow_old();
+        self.grow_old(w);
         true
     }
 
-    fn grow_old(&mut self) {
+    fn grow_old(&mut self, w: &mut World) {
         let Body::Item(i) = &mut self.body else { return };
         if i.age != FOREVER {
             i.age += 1;
         }
-        self.removed |= i.age >= 6000;
+        if i.age >= 6000 {
+            // Plugins that keep it are asked again after a while, as in Paper.
+            if !w.rare_ok(Some(&mut *self), Rare::Despawn, |_, e| e.map_or_else(rare::some, rare::about)) {
+                let Body::Item(i) = &mut self.body else { return };
+                i.age = 0;
+                return;
+            }
+            self.removed = true;
+        }
     }
 }
 
@@ -168,7 +179,7 @@ pub fn tick(e: &mut Entity, w: &mut World) {
     }
     e.needs_sync |= e.update_fluids(w);
     e.needs_sync |= dist2(e.vel, before) > 0.01;
-    e.grow_old();
+    e.grow_old(w);
     if fell && e.pos == e.old {
         e.rest = Rest::of(e, w, before);
     }
@@ -184,6 +195,19 @@ fn merge_around(e: &mut Entity, w: &mut World) {
     }
     let others = w.entities.find(&near, |o| o.id != id && !o.removed && matches!(&o.body, Body::Item(o) if o.mergeable()));
     for o in others {
+        if rare::on(Rare::Merge) {
+            let fits = |a: &Item, b: &Item| a.mergeable() && b.mergeable() && a.owner == b.owner && a.stack.same(&b.stack) && a.stack.count + b.stack.count <= a.stack.max_stack();
+            let (Body::Item(a), Some(Body::Item(b))) = (&e.body, w.entities.get(o).map(|o| &o.body)) else { continue };
+            if !fits(a, b) {
+                continue;
+            }
+            // The bigger heap stays.
+            let ev = if b.stack.count < a.stack.count { Event { by: Some(crate::plugins::being(e)), target: rare::who(w, Some(o)), ..rare::some() } } else { Event { by: rare::who(w, Some(o)), ..rare::about(e) } };
+            if w.rare(Some(e), Rare::Merge, ev).is_none() {
+                continue;
+            }
+        }
+        let Body::Item(i) = &mut e.body else { return };
         if !i.mergeable() {
             return;
         }

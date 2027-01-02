@@ -40,7 +40,7 @@ crate::saved!(Visitors { phantoms, patrols, cats, trader, delay, chance });
 type All<'a> = [&'a mut World];
 
 fn players(w: &World) -> Vec<(i32, BlockPos)> {
-    w.entities.players.iter().filter_map(|p| w.entities.get(*p)).filter(|e| !e.is_spectator()).map(|e| (e.id, e.block())).collect()
+    w.entities.players.iter().filter_map(|p| w.entities.get(*p)).filter(|e| !e.is_spectator() && !e.has_left()).map(|e| (e.id, e.block())).collect()
 }
 
 /// `getRandomPlayer`: somebody alive, and their island.
@@ -91,7 +91,7 @@ impl Visitors {
                 if p.y < SEA_LEVEL || !w.sees_sky(p) || local_difficulty(w) <= w.rng.next_float() * 3.0 {
                     continue;
                 }
-                let awake = w.entities.get(id).and_then(|e| e.player()).map_or(0, |p| p.awake).max(1);
+                let awake = w.entities.get(id).and_then(|e| e.player()).map_or(0, |p| p.counts.general(vs_data::ids::custom_stat::TIME_SINCE_REST)).max(1);
                 if w.random(awake) < 72000 {
                     continue;
                 }
@@ -302,9 +302,9 @@ fn send_trader(all: &mut All) -> bool {
         if let Some(q) = place_near(w, at, 4) {
             let l = mob::spawn(w, entity::TRADER_LLAMA, middle(q), Why::Event);
             if let Some(m) = w.entities.get_mut(l).and_then(mob::of_mut) {
-                m.leash = Some(trader);
                 m.clock = 47999;
             }
+            crate::entity::lead::bind(w, l, trader);
         }
     }
     if let Some(m) = w.entities.get_mut(trader).and_then(mob::of_mut) {

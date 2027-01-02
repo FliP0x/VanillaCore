@@ -1,5 +1,6 @@
 //! Breaking blocks by hand.
 
+use crate::rare;
 use crate::blocks::container;
 use crate::entity::living::{ENCHANTS, Gear};
 use crate::entity::{Body, Entity};
@@ -7,10 +8,12 @@ use crate::item::{Stack, Value};
 use crate::player::Mode;
 use crate::pos::{BlockPos, Dir, PosExt};
 use crate::update::flag;
+use crate::stats::Stat;
 use crate::world::World;
 use vs_data::ids::{BlockTag as T, ItemTag, Kind, Prop, attribute as attr, block, component, effect, item, play_out, val};
 use vs_data::{AIR, State, default_state};
 use vs_math::random::RandomSource;
+use vs_plugin::kit::{Event, On};
 use vs_net::{Reader, Result, Writer};
 
 /// `getDestroySpeed` divided by hardness: the part of the block that breaks per tick.
@@ -61,8 +64,7 @@ pub fn tick(e: &mut Entity, w: &mut World) {
         let s = w.get(p);
         if s.is_air() {
             e.p().dig.late = None;
-        } else if advance(e, w, s, p, since) >= 1.0 {
-            // Mojang passes the start tick as the time spent, which nearly always finishes the block at once.
+        } else if advance(e, w, s, p, now - since) >= 1.0 {
             e.p().dig.late = None;
             if destroy(e, w, p) {
                 crate::gather::rest(e, w, p, s);
@@ -76,9 +78,10 @@ pub fn tick(e: &mut Entity, w: &mut World) {
             let d = &mut e.p().dig;
             (d.shown, d.active) = (-1, false);
         } else {
-            advance(e, w, s, p, now - since);
-            let kind = if (now - since) % 4 == 0 { 2020 } else { 2019 };
-            w.level_event(None, kind, p, e.p().dig.side as i32);
+            if (0.0..=1.0).contains(&advance(e, w, s, p, now - since)) {
+                let kind = if (now - since) % 4 == 0 { 2020 } else { 2019 };
+                w.level_event(None, kind, p, e.p().dig.side as i32);
+            }
         }
     }
 }
@@ -123,16 +126,26 @@ pub fn action(e: &mut Entity, w: &mut World, r: &mut Reader) -> Result<()> {
         }
         4 | 5 => {
             if !e.is_spectator() {
+                let n = if what == 4 { e.p().inv.held().count } else { 1 };
+                if n > 0 && w.heeds(On::Drop) {
+                    let item = crate::plugins::an_item(&e.p().inv.held().with_count(n));
+                    if !crate::plugins::allow(e, w, Event { item, ..crate::plugins::event(On::Drop) }) {
+                        return Ok(());
+                    }
+                }
                 let held = e.p().inv.hand_mut(false);
-                let n = if what == 4 { held.count } else { 1 };
                 let s = held.split(n);
                 e.drop_stack(w, s, false, true);
             }
         }
-        8 => crate::spear::jab(e, w),
+        9 => crate::spear::jab(e, w),
         6 => crate::interact::release(e, w),
-        7 => {
+        7 => crate::interact::stop_using(e),
+        8 => {
             if !e.is_spectator() {
+                if w.heeds(On::Swap) && !crate::plugins::allow(e, w, crate::plugins::event(On::Swap)) {
+                    return Ok(());
+                }
                 let inv = &mut e.p().inv;
                 let i = inv.selected;
                 inv.slots.swap(i, crate::inventory::OFF_HAND);
@@ -155,6 +168,10 @@ fn broke(e: &mut Entity, w: &mut World, what: i32, p: BlockPos) {
             if !w.inside(p.y) || !may_break(e, w, p) {
                 return resend(e, w, p);
             }
+            let side = Dir::from_id(e.p().dig.side).name();
+            if !crate::plugins::allow_on(e, w, On::Dig, p, side, false) {
+                return resend(e, w, p);
+            }
             if e.creative() {
                 destroy_or_resend(e, w, p);
                 return;
@@ -163,7 +180,7 @@ fn broke(e: &mut Entity, w: &mut World, what: i32, p: BlockPos) {
             let now = e.p().dig.ticks;
             e.p().dig.since = now;
             if !s.is_air() {
-                attack(w, s, p);
+                attack(e, w, s, p);
                 done = progress(e, s);
             }
             if !s.is_air() && done >= 1.0 {
@@ -199,6 +216,10 @@ fn broke(e: &mut Entity, w: &mut World, what: i32, p: BlockPos) {
             }
         }
         _ => {
+            if e.p().dig.active && w.heeds(On::LetGo) {
+                let ev = Event { block: crate::plugins::block(w, p, s), ..crate::plugins::event(On::LetGo) };
+                crate::plugins::tell(Some(&mut *e), w, ev);
+            }
             let old = std::mem::replace(&mut e.p().dig.at, p);
             e.p().dig.active = false;
             if old != p {
@@ -214,13 +235,16 @@ fn may_break(e: &mut Entity, w: &World, p: BlockPos) -> bool {
     if claimed {
         e.refuse();
     }
-    !claimed && e.p().mode.may_build()
+    !claimed && e.p().mode.may_build() && w.env.border().has(p)
 }
 
 /// `BlockState.attack`.
-fn attack(w: &mut World, s: State, p: BlockPos) {
+fn attack(e: &mut Entity, w: &mut World, s: State, p: BlockPos) {
     match s.kind() {
-        Kind::NoteBlock => crate::blocks::redstone::play_note(w, s, p),
+        Kind::NoteBlock => {
+            crate::blocks::redstone::play_note(w, s, p);
+            e.tick_off(vs_data::ids::custom_stat::PLAY_NOTEBLOCK);
+        }
         Kind::RedStoneOreBlock => light_ore(w, s, p),
         Kind::DragonEggBlock => crate::interact::egg_escapes(w, s, p),
         _ => {}
@@ -242,8 +266,20 @@ fn destroy_or_resend(e: &mut Entity, w: &mut World, p: BlockPos) {
     }
 }
 
-/// `ServerPlayerGameMode.destroyBlock`.
 pub fn destroy(e: &mut Entity, w: &mut World, p: BlockPos) -> bool {
+    let s = w.get(p);
+    let done = destroy_block(e, w, p);
+    if done {
+        if w.heeds(On::Broke) {
+            let ev = Event { block: crate::plugins::block(w, p, s), ..crate::plugins::event(On::Broke) };
+            crate::plugins::tell(Some(e), w, ev);
+        }
+    }
+    done
+}
+
+/// `ServerPlayerGameMode.destroyBlock`.
+fn destroy_block(e: &mut Entity, w: &mut World, p: BlockPos) -> bool {
     let s = w.get(p);
     let creative = e.creative();
     let tool = e.gear(Gear::Hand).clone();
@@ -253,7 +289,7 @@ pub fn destroy(e: &mut Entity, w: &mut World, p: BlockPos) -> bool {
     if matches!(s.kind(), Kind::CommandBlock | Kind::StructureBlock | Kind::JigsawBlock) && !(e.p().operator && creative) {
         return false;
     }
-    if !may_break(e, w, p) || e.p().mode == Mode::Spectator {
+    if !may_break(e, w, p) || e.p().mode == Mode::Spectator || !crate::plugins::allow_at(e, w, On::Break, p) {
         return false;
     }
     let kept = container::kept(w, p);
@@ -267,6 +303,9 @@ pub fn destroy(e: &mut Entity, w: &mut World, p: BlockPos) -> bool {
     }
     let correct = !s.needs_tool() || !tool.is_empty() && tool.info().correct_for_drops(s.block());
     let hard = s.info().hardness != 0.0;
+    if !tool.is_empty() && !tool.info().components["minecraft:tool"].is_null() {
+        e.count(Stat::used(tool.item), 1);
+    }
     if hard && !tool.is_empty() && tool.info().tool_damage > 0 {
         let n = tool.info().tool_damage;
         e.wear_down(w, Gear::Hand, n);
@@ -274,13 +313,14 @@ pub fn destroy(e: &mut Entity, w: &mut World, p: BlockPos) -> bool {
     if !gone || !correct {
         return true;
     }
-    e.p().exhaust(0.005);
+    e.count(Stat::mined(s.block()), 1);
+    e.tire(w, 0.005, "BLOCK_MINED");
     if s.kind() != Kind::DoublePlantBlock && s.kind() != Kind::TallFlowerBlock {
         let who = e.describe(w);
-        w.drop_block_full(adjusted, p, Some(who), Some(&tool), kept, pot);
+        rare::digging(e, || w.drop_block_full(adjusted, p, Some(who), Some(&tool), kept, pot));
     }
     match s.kind() {
-        Kind::IceBlock if tool.enchantment(Some(ENCHANTS.silk_touch)) == 0 => {
+        Kind::IceBlock | Kind::FrostedIceBlock if tool.enchantment(Some(ENCHANTS.silk_touch)) == 0 => {
             let below = w.get(p.rel(Dir::Down));
             if w.env.is_hot() {
                 w.remove(p, false);
@@ -342,7 +382,7 @@ fn before(e: &mut Entity, w: &mut World, s: State, p: BlockPos, tool: &Stack, cr
                 quiet_bottom(e, w, s, p);
             } else {
                 let who = e.describe(w);
-                w.drop_block_with(s, p, Some(who), Some(tool));
+                rare::digging(e, || w.drop_block_with(s, p, Some(who), Some(tool)));
             }
         }
         ShulkerBoxBlock if creative => {

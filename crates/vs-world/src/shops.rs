@@ -298,7 +298,7 @@ mod tests {
 
     #[test]
     fn deals_need_goods_and_room() {
-        crate::load(std::path::Path::new("../../reference/26.3")).unwrap();
+        crate::load(std::path::Path::new("../../reference/26.4.1")).unwrap();
         let d = Deal { goods: Stack::new(item::DIAMOND, 3), price: Stack::new(item::EMERALD, 5), also: Stack::EMPTY };
         let full = |n| Stack::new(item::DIAMOND, n);
         assert!(after(&[full(2), Stack::EMPTY], &d).is_none());

@@ -411,7 +411,7 @@ impl Game {
         }
         told.heat &= operator;
         if told.heat && now % 20 == 0 {
-            for d in Dimension::ALL {
+            for d in Dimension::all() {
                 let mut w = packet(HEAT);
                 let here = || self.heat.list.iter().filter(|h| h.0 == d);
                 w.str(d.name()).varint(here().count() as i32);

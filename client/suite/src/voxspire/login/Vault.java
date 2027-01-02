@@ -75,7 +75,10 @@ public final class Vault {
         return (data != null && !data.isBlank() ? Path.of(data) : user.resolve(".local/share")).resolve(project.toLowerCase(Locale.ROOT));
     }
 
+    /** `server` and `code` are missing if the server lets Mojang check who somebody is: then it only says where to go. */
     public record Invite(byte[] server, byte[] code, String name, String address) {
+        public boolean mojang() { return server == null; }
+
         /** Reads the line that the server's owner sent. The message of an exception is for the player. */
         public static Invite read(String line) {
             String text = line.replaceAll("\\s", "");
@@ -86,8 +89,9 @@ public final class Vault {
                 byte[] sum = Arrays.copyOf(MessageDigest.getInstance("SHA-256").digest(body), 4);
                 if (!Arrays.equals(sum, Arrays.copyOfRange(all, body.length, all.length))) throw new IllegalArgumentException();
                 ByteBuffer b = ByteBuffer.wrap(body);
-                if (b.get() != 1) throw new IllegalArgumentException();
-                byte[] server = take(b, 32), code = take(b, 16);
+                byte kind = b.get();
+                if (kind != 1 && kind != 2) throw new IllegalArgumentException();
+                byte[] server = kind == 1 ? take(b, 32) : null, code = kind == 1 ? take(b, 16) : null;
                 String name = new String(take(b, b.get()), StandardCharsets.US_ASCII);
                 String address = new String(take(b, b.remaining()), StandardCharsets.US_ASCII);
                 if (!name.matches("\\w{1,16}") || address.isBlank()) throw new IllegalArgumentException();
@@ -175,6 +179,11 @@ public final class Vault {
         if (Files.exists(e.file)) Files.move(e.file, e.file.resolveSibling(e.id() + ".old"), StandardCopyOption.REPLACE_EXISTING);
         e.save();
         return e;
+    }
+
+    /** Puts the key for a server aside that lets Mojang check who somebody is from now on. */
+    public void retire(String address, String name) throws IOException {
+        for (Entry e; (e = at(address, name)) != null; ) Files.move(e.file, e.file.resolveSibling(e.id() + ".old"), StandardCopyOption.REPLACE_EXISTING);
     }
 
     private Path file(byte[] server, String name) {

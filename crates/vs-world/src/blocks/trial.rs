@@ -1,5 +1,7 @@
 //! Trial spawners and vaults.
 
+use crate::rare::{self, Rare};
+use vs_plugin::kit::Event;
 use super::dispense;
 use crate::block_entity::Data;
 use crate::entity::living::Gear;
@@ -45,16 +47,7 @@ pub struct Config {
 static NAMED: OnceLock<FxHashMap<String, Arc<Config>>> = OnceLock::new();
 static PLAIN: LazyLock<Arc<Config>> = LazyLock::new(|| Arc::new(Config::read(&Compound::new())));
 
-fn nbt(j: &Json) -> Nbt {
-    match j {
-        Json::Object(o) => Compound(o.iter().map(|(k, v)| (k.clone(), nbt(v))).collect()).into(),
-        Json::Array(a) => a.iter().map(nbt).collect::<Vec<_>>().into(),
-        Json::String(s) => s.as_str().into(),
-        Json::Bool(b) => (*b).into(),
-        Json::Number(n) => n.as_i64().map_or_else(|| n.as_f64().unwrap_or(0.0).into(), |i| (i as i32).into()),
-        Json::Null => Compound::new().into(),
-    }
-}
+use crate::told::json as nbt;
 
 fn bare(s: &str) -> &str {
     s.trim_start_matches("minecraft:")
@@ -67,14 +60,13 @@ pub fn load(root: &Path) -> Result<(), DataError> {
     let mut folders = vec![base.clone()];
     while let Some(dir) = folders.pop() {
         let io = |e| DataError::Io(dir.display().to_string(), e);
-        for f in std::fs::read_dir(&dir).map_err(io)? {
-            let path = f.map_err(io)?.path();
-            if path.is_dir() {
+        for (path, folder) in vs_data::files::list(&dir).map_err(io)? {
+            if folder {
                 folders.push(path);
                 continue;
             }
             let name = path.strip_prefix(&base).unwrap_or(&path).with_extension("").to_string_lossy().replace('\\', "/");
-            let text = std::fs::read(&path).map_err(io)?;
+            let text = vs_data::files::read(&path).map_err(io)?;
             let json: Json = serde_json::from_slice(&text).map_err(|e| DataError::Json(name.clone(), e))?;
             if let Nbt::Compound(c) = nbt(&json) {
                 all.insert(name, Arc::new(Config::read(&c)));
@@ -110,6 +102,19 @@ impl Config {
             rewards,
             ominous_items: bare(c.str("items_to_drop_when_ominous").unwrap_or("spawners/trial_chamber/items_to_drop_when_ominous")).to_owned(),
         }
+    }
+
+    /// The other way round, for those who look into it.
+    fn written(&self) -> Compound {
+        let weighted = |n: i32, d: Nbt| Nbt::from(Compound::new().with("weight", n).with("data", d));
+        let mut c = Compound::new().with("spawn_range", self.range).with("total_mobs", self.total).with("simultaneous_mobs", self.at_once);
+        c.set("total_mobs_added_per_player", self.total_more);
+        c.set("simultaneous_mobs_added_per_player", self.at_once_more);
+        c.set("ticks_between_spawn", self.pause);
+        c.set("spawn_potentials", self.mobs.iter().map(|(n, d)| weighted(*n, d.clone().into())).collect::<Vec<_>>());
+        c.set("loot_tables_to_eject", self.rewards.iter().map(|(n, d)| weighted(*n, full(d).as_str().into())).collect::<Vec<_>>());
+        c.set("items_to_drop_when_ominous", full(&self.ominous_items));
+        c
     }
 
     /// A configuration by name or written out.
@@ -178,6 +183,11 @@ const WAITING_TO_EJECT: u8 = val::WAITING_FOR_REWARD_EJECTION;
 const EJECTING: u8 = val::EJECTING_REWARD;
 const COOLDOWN: u8 = val::COOLDOWN;
 
+/// What the named configuration of a trial spawner says; without a name, the usual one.
+pub fn plan(name: &str) -> Compound {
+    Config::of(Some(&name.into())).written()
+}
+
 fn ids(list: &[u128]) -> Nbt {
     list.iter().map(Save::save).collect::<Vec<_>>().into()
 }
@@ -192,7 +202,7 @@ fn read_ids(c: &Compound, k: &str) -> Vec<u128> {
 }
 
 fn full(name: &str) -> String {
-    format!("minecraft:{name}")
+    crate::packs::full(name)
 }
 
 impl Trial {
@@ -306,7 +316,7 @@ fn apart(a: BlockPos, b: BlockPos) -> f64 {
 /// Players within reach, by unique id.
 fn detect(w: &World, p: BlockPos, range: f64, creative: bool, in_view: bool) -> Vec<u128> {
     let near = |e: &&Entity| {
-        apart(e.block(), p) < range * range && !e.is_spectator() && (creative || !e.creative()) && (!in_view || in_sight(w, p, e.eyes()))
+        apart(e.block(), p) < range * range && !e.is_spectator() && !e.has_left() && (creative || !e.creative()) && (!in_view || in_sight(w, p, e.eyes()))
     };
     w.entities.players.iter().filter_map(|i| w.entities.get(*i)).filter(near).map(|e| e.uuid).collect()
 }
@@ -452,6 +462,7 @@ impl Turn<'_> {
                 }
                 if let Some(r) = &self.t.reward {
                     let out = self.w.loot(r, &Case { pos: self.p, ..Case::default() });
+                    let out = given(self.w, None, self.p, r, out);
                     if !out.is_empty() {
                         out.into_iter().for_each(|s| eject(self.w, self.p, s));
                         self.w.level_event(None, 3014, self.p, 0);
@@ -597,6 +608,10 @@ impl Turn<'_> {
             equip(&mut e, w, q);
         }
         let (id, flame) = (e.uuid, self.ominous as i32);
+        e.why = "trial_spawner";
+        if !w.rare_ok(Some(&mut e), Rare::Spawner, |w, e| Event { block: rare::at(w, p).block, ..e.map_or_else(rare::some, rare::about) }) {
+            return None;
+        }
         mob::enter(e, w);
         w.level_event(None, 3011, p, flame);
         w.level_event(None, 3012, block_at(at), flame);
@@ -671,6 +686,15 @@ fn equip(e: &mut Entity, w: &mut World, q: &Compound) {
     }
 }
 
+/// What plugins leave of something that is given.
+fn given(w: &mut World, e: Option<&mut Entity>, p: BlockPos, table: &str, out: Vec<Stack>) -> Vec<Stack> {
+    if out.is_empty() || !rare::on(Rare::Gives) {
+        return out;
+    }
+    let ev = Event { screen: full(table), data: rare::pack(&out), ..rare::at(w, p) };
+    w.rare(e, Rare::Gives, ev).map_or(Vec::new(), |ev| crate::paper::unpack_items(&ev.data))
+}
+
 fn eject(w: &mut World, p: BlockPos, s: Stack) {
     let at = [p.x as f64 + 0.5, p.y as f64 + 1.2, p.z as f64 + 0.5];
     dispense::shoot_out(w, s, 2, Dir::Up, at);
@@ -701,12 +725,7 @@ pub fn tick_drop(e: &mut Entity, w: &mut World) {
         return;
     }
     if dispense::is_projectile(it.item) {
-        match it.item {
-            item::FIREWORK_ROCKET => w.level_event(None, 1004, p, 0),
-            item::FIRE_CHARGE => w.level_event(None, 1018, p, 0),
-            item::WIND_CHARGE => w.level_event(None, 1051, p, 0),
-            _ => {}
-        }
+        dispense::shot_sound(w, at, it.item, Source::Neutral, false);
         dispense::fall(w, at, &it);
     } else {
         w.spawn_item(at, it);
@@ -846,7 +865,12 @@ impl Vault {
             return self.display(Stack::EMPTY);
         }
         let made = w.loot_by_chance(self.shown_table.as_ref().unwrap_or(&self.table), &Case { pos: p, ..Case::default() });
-        let one = if made.is_empty() { Stack::EMPTY } else { made[w.random(made.len() as i32) as usize].clone() };
+        let mut one = if made.is_empty() { Stack::EMPTY } else { made[w.random(made.len() as i32) as usize].clone() };
+        if rare::on(Rare::Shows) {
+            let ev = rare::with_item(rare::at(w, p), &one);
+            let Some(ev) = w.rare(None, Rare::Shows, ev) else { return };
+            one = rare::item_of(&ev);
+        }
         self.display(one);
     }
 
@@ -975,9 +999,11 @@ pub fn insert_key(e: &mut Entity, w: &mut World, s: State, p: BlockPos, off: boo
         }
         let luck = e.attr(vs_data::ids::attribute::LUCK) as f32;
         let out = w.loot(&v.table, &Case { pos: p, luck, tool: Some(&held), ..Case::default() });
+        let out = given(w, Some(&mut *e), p, &v.table, out);
         if out.is_empty() {
             return;
         }
+        e.count(crate::stats::Stat::used(held.item), 1);
         if !e.creative() {
             e.p().inv.hand_mut(off).shrink(v.key.count);
         }

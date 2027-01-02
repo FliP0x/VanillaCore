@@ -8,6 +8,9 @@ use crate::entity::Pose;
 use crate::entity::physics::Mover3;
 use crate::loot::Case;
 
+/// Ticks until a new frog notices that it is in water.
+const UNAWARE: i32 = 10;
+
 /// State that goes beyond what goals remember.
 #[derive(Debug, Default)]
 pub struct Wild {
@@ -21,6 +24,8 @@ pub struct Wild {
     /// Ticks for which an armadillo stays rolled up, or an axolotl plays dead.
     pub danger: i32,
     spot: Option<BlockPos>,
+    /// Whom a plugin wants a goat to ram.
+    pub prey: Option<i32>,
     /// Places already seen to, and those out of reach.
     seen: Vec<BlockPos>,
     lost: Vec<BlockPos>,
@@ -37,6 +42,19 @@ pub struct Wild {
     /// When a camel sat down, as a negative number, or stood up.
     pub posed_at: i64,
     begun: bool,
+    /// Whom it looks at, and what it made up its mind to do next.
+    pub gaze: Option<i32>,
+    mood: Mood,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+enum Mood {
+    #[default]
+    None,
+    Sit,
+    Croak,
+    Scent,
+    Sniff,
 }
 
 crate::saved!(Wild { state, cool, leap, danger, seen, likes, note, note_for, twins, greens_at });
@@ -64,6 +82,11 @@ pub(super) enum Does {
     Serve,
     Carry,
     Sit,
+    /// What it does while there is nothing to do: walks about, walks up to whom it looks at, rests, or one of its habits.
+    Mull { speed: f64 },
+    /// Happy ghasts, grown up and young.
+    Drift,
+    Tag,
 }
 
 /// States of a sniffer.
@@ -91,6 +114,13 @@ pub fn of(e: &Entity) -> Option<&Wild> {
 
 pub fn of_mut(e: &mut Entity) -> Option<&mut Wild> {
     mob::of_mut(e)?.wild.as_deref_mut()
+}
+
+/// A goat or frog that did not go through `finalizeSpawn` has nothing to wait for.
+pub fn unprepared(e: &mut Entity) {
+    if matches!(e.kind, entity::GOAT | entity::FROG) {
+        e.m().wild.get_or_insert_default().begun = true;
+    }
 }
 
 pub fn has_habits(kind: u16) -> bool {
@@ -145,6 +175,10 @@ impl Turn<'_> {
     pub(super) fn wild_wants(&mut self, d: Does, m: &mut Memo) -> bool {
         match d {
             Does::Ram => {
+                if let Some(t) = self.wild().prey.take().filter(|t| self.w.entities.get(*t).is_some_and(|t| !t.is_dead())) {
+                    (m.who, m.a) = (Some(t), 4);
+                    return true;
+                }
                 if self.wild().cool > 0 || self.busy_breeding() || self.afraid() {
                     return false;
                 }
@@ -152,7 +186,7 @@ impl Turn<'_> {
                 let grief = self.w.env.rules.mob_griefing;
                 let (e, w, c) = (&*self.e, &*self.w, &mut *self.c);
                 let who = Who::Any;
-                m.who = nearest(w, e, &who, [far; 3], |t| t.kind != entity::GOAT && (grief || t.kind != entity::ARMOR_STAND) && good_target(c, w, e, t.id, far, true));
+                m.who = nearest(w, e, &who, [far; 3], |t| t.kind != entity::GOAT && (grief || t.kind != entity::ARMOR_STAND) && w.env.border().has_box(&t.aabb()) && good_target(c, w, e, t.id, far, true));
                 m.a = 0;
                 if self.ram_place(m) {
                     return true;
@@ -195,13 +229,24 @@ impl Turn<'_> {
                 true
             }
             Does::Spawn => self.e.has_bit(bit::HAS_EGG),
-            Does::Croak => self.c.idle() && !self.e.in_water() && self.e.pose == Pose::Standing && self.chance(120),
+            Does::Croak => self.c.idle() && !self.e.in_water() && self.e.pose == Pose::Standing && self.in_mood(Mood::Croak),
             Does::Ashore { far, .. } => {
                 let now = self.e.ticks;
-                if !self.e.in_water() || now < m.b || !self.c.idle() {
+                if !self.c.idle() || !self.w.get(self.e.block()).is_water() {
                     return false;
                 }
-                m.b = now + 60;
+                // It takes a moment to notice the water. Until then it looks for land the way it does ashore.
+                let far = if now < UNAWARE {
+                    6
+                } else {
+                    // Asking too early puts it off once more, as in the original. So swimmers seldom come ashore.
+                    let early = now < m.b;
+                    m.b = now + 60;
+                    if early {
+                        return false;
+                    }
+                    far
+                };
                 self.near_place(far, |w, p| !w.get(p).has_fluid() && !w.get(p).solid() && w.get(p.rel(Dir::Down)).sturdy(Dir::Up.id(), vs_data::Support::Full))
                     .is_some_and(|p| {
                         m.at = p.corner();
@@ -210,11 +255,31 @@ impl Turn<'_> {
             }
             Does::IntoWater => {
                 let now = self.e.ticks;
-                if self.e.in_water() || now < m.b {
+                if self.w.get(self.e.block()).is_water_source() || !self.c.idle() {
+                    return false;
+                }
+                if now < m.b {
+                    m.b = now + 22;
                     return false;
                 }
                 m.b = now + 40;
-                self.near_place(6, |w, p| w.get(p).is_water()).is_some_and(|p| {
+                // Open water before water under something.
+                let covered = std::cell::Cell::new(None);
+                let at = self.e.pos;
+                let open = self.near_place(6, |w, p| {
+                    let s = w.get(p);
+                    if !s.is_liquid_block() || !s.is_water_source() {
+                        return false;
+                    }
+                    if w.get(p.rel(Dir::Up)).is_air() {
+                        return true;
+                    }
+                    if covered.get().is_none() && dist2(p.center(), at) >= 1.5 * 1.5 {
+                        covered.set(Some(p));
+                    }
+                    false
+                });
+                open.or(covered.get()).is_some_and(|p| {
                     m.at = p.corner();
                     true
                 })
@@ -225,7 +290,15 @@ impl Turn<'_> {
                 if state == nose::DIGGING || state == nose::SEARCHING {
                     self.state(nose::IDLE);
                 }
-                self.may_sniff() && self.c.idle() && self.chance(80)
+                let mood = self.wild().mood;
+                if !matches!(mood, Mood::Scent | Mood::Sniff) || !self.c.idle() {
+                    return false;
+                }
+                let ok = !self.afraid() && !self.busy_breeding() && (mood == Mood::Scent || !self.e.is_baby() && self.wild().cool <= 0 && self.may_sniff());
+                if !ok {
+                    self.wild().mood = Mood::None;
+                }
+                ok
             }
             Does::PlayDead => self.wild().danger > 0 && self.e.in_water(),
             Does::Hunt => {
@@ -244,11 +317,14 @@ impl Turn<'_> {
                 m.who.is_some()
             }
             Does::Serve => !self.afraid(),
-            Does::Carry => self.wild().cool <= 0 && !self.afraid() && self.e.m().leash.is_none(),
+            Does::Drift => !self.e.is_baby(),
+            Does::Tag => self.e.is_baby(),
+            Does::Carry => self.wild().cool <= 0 && !self.afraid() && self.e.leash().is_none(),
             Does::Sit => {
-                let idle = !self.e.in_water() && self.e.on_ground && self.e.riders.is_empty() && self.e.m().leash.is_none();
-                idle && self.c.idle() && self.wild().cool <= 0 && self.chance(120)
+                let idle = !self.e.in_water() && self.e.on_ground && self.e.riders.is_empty() && self.e.leash().is_none();
+                idle && self.c.idle() && self.wild().cool <= 0 && self.in_mood(Mood::Sit)
             }
+            Does::Mull { .. } => self.mull(m),
         }
     }
 
@@ -259,19 +335,31 @@ impl Turn<'_> {
             Does::Tongue => m.a >= 0 && m.a < 3 && m.b < 100 && !self.afraid() && alive(self.w, m.who).is_some(),
             Does::Spawn => self.e.has_bit(bit::HAS_EGG),
             Does::Croak => m.a < 60 && !self.afraid(),
-            Does::Ashore { .. } | Does::IntoWater => !self.c.idle(),
+            Does::Ashore { .. } | Does::IntoWater => m.path > 0 && !self.c.idle(),
             Does::BallUp => self.wild().state != ball::IDLE && self.can_ball_up(),
             Does::Dig => self.wild().state != nose::IDLE && !self.afraid(),
             Does::PlayDead => self.wild().danger > 0 && self.e.in_water(),
             Does::Hunt => m.b < 600 && alive(self.w, m.who).is_some_and(Entity::in_water),
             Does::Serve => !self.afraid(),
-            Does::Carry => self.wild().cool <= 0 && !self.afraid() && self.e.m().leash.is_none(),
+            Does::Carry => self.wild().cool <= 0 && !self.afraid() && self.e.leash().is_none(),
+            Does::Drift => !self.e.is_baby(),
+            Does::Tag => self.e.is_baby(),
             Does::Sit => self.wild().state == 1 || self.wild().since < 52,
+            Does::Mull { .. } => self.e.ticks < m.a && !self.c.idle() && m.who.is_none_or(|p| self.steps_to(p) > 3),
         }
     }
 
     pub(super) fn wild_begin(&mut self, d: Does, m: &mut Memo) {
         match d {
+            // Because a plugin says so, at once and without a run-up.
+            Does::Ram if m.a == 4 => {
+                let Some(at) = m.who.and_then(|t| self.w.entities.get(t)).map(|t| t.pos) else { return };
+                let me = self.e.pos;
+                let d = unit([me[0] - at[0], 0.0, me[2] - at[2]]);
+                (m.a, m.b, m.at) = (2, 0, at);
+                (m.c, m.path) = ((d[0] * 1000.0) as i32, (d[2] * 1000.0) as i32);
+                self.c.to(self.e, self.w, at, 3.0);
+            }
             Does::Ram => (m.a, m.b, m.c) = (1, 0, -1),
             Does::Leap { high, wide, frog } => {
                 self.c.halt();
@@ -289,8 +377,14 @@ impl Turn<'_> {
                 self.c.halt();
                 self.e.pose = Pose::Croaking;
             }
-            Does::Ashore { speed, .. } => _ = self.set_out(block_at(m.at), 1, speed),
-            Does::IntoWater => _ = self.set_out(block_at(m.at), 0, 0.15),
+            Does::Ashore { speed, .. } => {
+                m.path = half(150 + self.e.rng.next_int_bounded(101));
+                self.set_out(block_at(m.at), 1, if self.e.ticks < UNAWARE { 1.0 } else { speed });
+            }
+            Does::IntoWater => {
+                m.path = half(150 + self.e.rng.next_int_bounded(101));
+                self.set_out(block_at(m.at), 0, 0.15);
+            }
             Does::BallUp => {
                 self.c.halt();
                 self.e.m().love = 0;
@@ -301,14 +395,15 @@ impl Turn<'_> {
             }
             Does::Dig => {
                 self.c.halt();
-                let sniffs = self.wild().cool <= 0 && !self.e.is_baby() && self.e.rng.next_bool();
+                let sniffs = self.wild().mood == Mood::Sniff;
+                self.wild().mood = Mood::None;
                 self.noise(if sniffs { sound::ENTITY_SNIFFER_SNIFFING } else { sound::ENTITY_SNIFFER_SCENTING });
                 self.state(if sniffs { nose::SNIFFING } else { nose::SCENTING });
                 m.a = between(&mut self.e.rng, 40, 80);
             }
             Does::PlayDead => {
                 self.c.halt();
-                self.e.add_effect(self.w, effect::REGENERATION, 200, 0);
+                crate::rare::because("axolotl", || self.e.add_effect(self.w, effect::REGENERATION, 200, 0));
             }
             Does::Hunt => (m.a, m.b, m.c) = (0, 0, 0),
             Does::Carry => {
@@ -324,9 +419,23 @@ impl Turn<'_> {
                 let now = self.w.env.game_time.max(1);
                 self.wild().posed_at = -now;
                 self.e.pose = Pose::Sitting;
-                m.a = 400 + self.e.rng.next_int_bounded(600);
+                m.a = 400;
+                // From then on it either gets up or rests a little longer.
+                while self.e.rng.next_bool() {
+                    m.a += between(&mut self.e.rng, 30, 60);
+                }
+            }
+            Does::Mull { speed } => {
+                m.a = self.e.ticks + between(&mut self.e.rng, 150, 250);
+                m.path = 10;
+                match m.who {
+                    Some(p) => _ = self.c.to_entity(self.e, self.w, p, 0, speed),
+                    None => _ = self.set_out(block_at(m.at), 0, speed),
+                }
             }
             Does::Spawn | Does::Serve => m.path = 0,
+            Does::Drift => (m.who, m.a, m.path) = (None, 0, 0),
+            Does::Tag => (m.who, m.a, m.b, m.path) = (None, -1, -1, 0),
         }
     }
 
@@ -357,6 +466,7 @@ impl Turn<'_> {
                 self.c.halt();
             }
             Does::Croak => self.e.pose = Pose::Standing,
+            Does::Ashore { .. } | Does::IntoWater => self.c.halt(),
             Does::BallUp => {
                 if self.wild().state != ball::IDLE {
                     self.noise(sound::ENTITY_ARMADILLO_UNROLL_FINISH);
@@ -384,13 +494,15 @@ impl Turn<'_> {
                 self.wild().state = 0;
                 self.c.halt();
             }
-            Does::Sit => {
-                self.noise(sound::ENTITY_CAMEL_STAND);
-                self.act();
-                self.e.pose = Pose::Standing;
-                self.state(0);
-                let now = self.w.env.game_time;
-                (self.wild().cool, self.wild().posed_at) = (400, now);
+            Does::Sit if self.wild().state == 1 => stand_up(self.e, self.w),
+            Does::Sit => {}
+            Does::Mull { .. } => {
+                self.c.halt();
+                // Goats and sniffers begin to rest while they still walk.
+                if matches!(self.e.kind, entity::GOAT | entity::SNIFFER) {
+                    let most = if self.e.kind == entity::GOAT { 45 } else { 12 };
+                    m.b = self.e.ticks + self.e.rng.next_int_bounded(most);
+                }
             }
             _ => {}
         }
@@ -403,6 +515,7 @@ impl Turn<'_> {
             Does::Tongue => self.tongue(m),
             Does::Spawn => self.lay_spawn(m),
             Does::Croak => m.a += 1,
+            Does::Ashore { .. } | Does::IntoWater => m.path -= 1,
             Does::BallUp => self.stay_rolled_up(m),
             Does::Dig => self.dig(m),
             Does::Hunt => {
@@ -425,16 +538,99 @@ impl Turn<'_> {
                 }
             }
             Does::Serve => self.serve(m),
+            Does::Drift => self.drift_about(m),
+            Does::Tag => self.tag_along(m),
+            Does::Mull { speed } => {
+                m.path -= 1;
+                if let Some(p) = m.who.filter(|_| m.path <= 0) {
+                    m.path = 10;
+                    self.c.to_entity(self.e, self.w, p, 0, speed);
+                }
+            }
             Does::Carry => self.carry(m),
             Does::Sit => {
                 self.c.halt();
                 m.a -= 1;
-                let w = self.wild();
-                if w.state == 1 && (m.a <= 0 || !self.e.riders.is_empty() || self.e.in_water() || self.afraid()) {
-                    self.state(0);
+                if self.wild().state == 1 && (m.a <= 0 || !self.e.riders.is_empty() || self.e.in_water() || self.afraid()) {
+                    stand_up(self.e, self.w);
                 }
             }
             _ => {}
+        }
+    }
+
+    fn in_mood(&mut self, mood: Mood) -> bool {
+        self.wild().mood == mood && {
+            self.wild().mood = Mood::None;
+            true
+        }
+    }
+
+    /// Draws what comes next. The drawing goes on while something drawn is not possible just now.
+    fn mull(&mut self, m: &mut Memo) -> bool {
+        const STROLL: usize = 0;
+        const JOIN: usize = 1;
+        const REST: usize = 2;
+        const NOTHING: usize = 3;
+        const HABIT: usize = 4;
+        const SNIFF: usize = 5;
+        if self.e.ticks < m.b || self.driven() || lies(self.e, self.w) || !self.c.idle() {
+            return false;
+        }
+        let wet = self.e.in_water();
+        let mut odds: [i32; 6] = match self.e.kind {
+            // A swimming frog that found nowhere to swim to.
+            entity::FROG if wet => [1, 0, 0, 0, 0, 0],
+            entity::FROG => [1, 1, 0, 2, 3, 0],
+            entity::GOAT => [2, 2, 1, 0, 0, 0],
+            entity::SNIFFER => [1, 2, 2, 1, 1, 1],
+            entity::CAMEL => [1, 1, 1, 0, 1, 0],
+            _ => [1, 1, 1, 0, 0, 0],
+        };
+        loop {
+            let all: i32 = odds.iter().sum();
+            if all <= 0 {
+                return false;
+            }
+            let mut n = self.e.rng.next_int_bounded(all);
+            let i = odds.iter().position(|o| {
+                n -= o;
+                n < 0
+            });
+            let i = i.unwrap_or(NOTHING);
+            odds[i] = 0;
+            match i {
+                STROLL => {
+                    m.who = None;
+                    let at = somewhere(self.e, self.w, 10, 7, true, None);
+                    m.at = at.unwrap_or_default();
+                    return at.is_some();
+                }
+                JOIN => {
+                    let Some(p) = self.wild().gaze.filter(|p| self.w.entities.get(*p).is_some()) else { continue };
+                    m.who = Some(p);
+                    return self.steps_to(p) > 3;
+                }
+                REST => {
+                    let (lo, hi) = if self.e.kind == entity::SNIFFER { (5, 20) } else { (30, 60) };
+                    m.b = self.e.ticks + between(&mut self.e.rng, lo, hi);
+                    return false;
+                }
+                NOTHING => return false,
+                _ => {
+                    let mood = match (self.e.kind, i) {
+                        (entity::FROG, _) => Mood::Croak,
+                        (entity::CAMEL, _) if self.wild().cool > 0 => continue,
+                        (entity::CAMEL, _) => Mood::Sit,
+                        (_, SNIFF) if self.e.is_baby() || self.wild().cool > 0 => continue,
+                        (_, SNIFF) => Mood::Sniff,
+                        (_, HABIT) => Mood::Scent,
+                        _ => Mood::None,
+                    };
+                    self.wild().mood = mood;
+                    return false;
+                }
+            }
         }
     }
 
@@ -557,8 +753,8 @@ impl Turn<'_> {
             let by = Harm::from(damage::MOB_ATTACK_NO_AGGRO, self.e);
             let (x, z) = (m.c as f64 / 1000.0, m.path as f64 / 1000.0);
             self.w.with_entity(t, |w, t| {
-                let blocks = t.living.as_ref().and_then(|l| l.using.as_ref()).is_some_and(|u| u.stack.is(item::SHIELD));
-                t.hurt(w, by, n);
+                w.lending(self.e, |w| t.hurt(w, by, n));
+                let blocks = t.block_with_shield(w, &by, n).is_some();
                 t.knock_back(if blocks { 0.5 } else { 1.0 } * power as f64 * force, x, z);
                 t.sync_vel = true;
             });
@@ -829,7 +1025,7 @@ impl Turn<'_> {
             for d in [Dir::North, Dir::East, Dir::South, Dir::West] {
                 let p = below.rel(d);
                 let s = self.w.get(p);
-                if s.is_water() && !s.solid() && self.w.get(p.rel(Dir::Up)).is_air() {
+                if (s.is_water_source() || s.tag(T::SupportsFrogspawn)) && !s.solid() && self.w.get(p.rel(Dir::Up)).is_air() {
                     self.w.set_all(p.rel(Dir::Up), vs_data::default_state(block::FROGSPAWN));
                     self.w.notice_by(vs_data::ids::game_event::BLOCK_PLACE, p.rel(Dir::Up), self.e);
                     self.e.sound(self.w, sound::ENTITY_FROG_LAY_SPAWN, 1.0, 1.0);
@@ -842,7 +1038,7 @@ impl Turn<'_> {
         if self.c.idle() && m.path <= 0 {
             m.path = 40;
             let shore = self.near_place(8, |w, p| {
-                let wet = |d: Dir| w.get(p.rel(Dir::Down).rel(d)).is_water() && w.get(p.rel(d)).is_air();
+                let wet = |d: Dir| w.get(p.rel(Dir::Down).rel(d)).is_water_source() && w.get(p.rel(d)).is_air();
                 !w.get(p).has_fluid()
                     && !w.get(p).solid()
                     && w.get(p.rel(Dir::Down)).sturdy(Dir::Up.id(), vs_data::Support::Full)
@@ -864,7 +1060,7 @@ impl Turn<'_> {
 
     fn can_ball_up(&self) -> bool {
         let env = self.e.living.as_ref().and_then(|l| l.last_harm).is_some_and(|h| self.e.ticks - h.1 <= 40 && vs_data::data().damage_tag(vs_data::ids::DamageTag::PanicEnvironmentalCauses, h.0));
-        !env && !self.e.in_water() && !self.e.in_lava() && self.e.vehicle.is_none() && self.e.riders.is_empty() && mob::of(self.e).is_some_and(|m| m.leash.is_none())
+        !env && !self.e.in_water() && !self.e.in_lava() && self.e.vehicle.is_none() && self.e.riders.is_empty() && self.e.leash().is_none()
     }
 
     fn stay_rolled_up(&mut self, m: &mut Memo) {
@@ -910,7 +1106,7 @@ impl Turn<'_> {
     // ---- sniffers ----
 
     fn may_sniff(&mut self) -> bool {
-        !self.afraid() && !self.e.in_water() && !self.busy_breeding() && self.e.on_ground && self.e.vehicle.is_none() && self.e.m().leash.is_none()
+        !self.afraid() && !self.e.in_water() && !self.busy_breeding() && self.e.on_ground && self.e.vehicle.is_none() && self.e.leash().is_none()
     }
 
     fn nose_at(&self) -> BlockPos {
@@ -933,7 +1129,7 @@ impl Turn<'_> {
             nose::SNIFFING if m.a <= 0 => {
                 for i in 0..5 {
                     let Some(p) = somewhere(self.e, self.w, 10 + 2 * i, 3, true, None).map(block_at) else { continue };
-                    if self.diggable(p.rel(Dir::Down)) && self.set_out(p, 0, 1.25) {
+                    if self.w.env.border().has(p) && self.diggable(p.rel(Dir::Down)) && self.set_out(p, 0, 1.25) {
                         self.state(nose::SEARCHING);
                         m.a = 600;
                         return;
@@ -1074,7 +1270,7 @@ impl Turn<'_> {
     /// Flies about when there is nothing to do.
     fn flit(&mut self, going: bool) {
         if !going && self.c.idle() && self.e.rng.next_int_bounded(20) == 0
-            && let Some(p) = somewhere(self.e, self.w, 10, 7, false, None)
+            && let Some(p) = self.fly_ahead(self.e.look(), false, 10, 7)
         {
             self.c.to(self.e, self.w, p, 1.0);
         }
@@ -1122,6 +1318,10 @@ impl Turn<'_> {
             let Some(p) = self.next_chest(empty) else {
                 return self.give_up();
             };
+            if !self.w.rare_ok(Some(&mut *self.e), Rare::Chest, |w, e| vs_plugin::kit::Event { block: rare::at(w, p).block, ..e.map_or_else(rare::some, rare::about) }) {
+                // Neither this one nor another in the same moment.
+                return self.lose_chest(p);
+            }
             let w = self.wild();
             (w.spot, w.since, w.state) = (Some(p), 0, 0);
             w.seen.push(p);
@@ -1307,7 +1507,7 @@ fn edible(t: &Entity) -> bool {
 fn help(p: &mut Entity, w: &mut World) {
     let left = p.effect(effect::REGENERATION).map_or(0, |x| x.time);
     if (0..2400).contains(&left) {
-        p.add_effect(w, effect::REGENERATION, (100 + left).min(2400), 0);
+        crate::rare::because("axolotl", || p.add_effect(w, effect::REGENERATION, (100 + left).min(2400), 0));
     }
     p.remove_effect(effect::MINING_FATIGUE);
     let by = crate::advance::Snap::thing(entity::AXOLOTL, p.pos);
@@ -1324,6 +1524,7 @@ pub(super) fn tick(e: &mut Entity, w: &mut World) {
             entity::GOAT if screams => (between(&mut e.rng, 100, 300), between(&mut e.rng, 600, 1200)),
             entity::GOAT => (between(&mut e.rng, 600, 6000), between(&mut e.rng, 600, 1200)),
             entity::FROG => (0, between(&mut e.rng, 100, 140)),
+            entity::CAMEL => (347, 0),
             entity::COPPER_GOLEM => (60 + e.rng.next_int_bounded(40), 0),
             _ => (0, 0),
         };
@@ -1373,6 +1574,22 @@ pub(super) fn tick(e: &mut Entity, w: &mut World) {
     e.m().wild = Some(wild);
 }
 
+/// `Camel.standUp`.
+fn stand_up(e: &mut Entity, w: &mut World) {
+    e.sound(w, sound::ENTITY_CAMEL_STAND, 1.0, 1.0);
+    w.notice_at(vs_data::ids::game_event::ENTITY_ACTION, e.pos, e, None);
+    e.pose = Pose::Standing;
+    let x = e.m().wild.get_or_insert_default();
+    (x.state, x.since, x.cool, x.posed_at) = (0, 0, 400, w.env.game_time);
+}
+
+/// A lead pulls a camel to its feet, unless it is just sitting down.
+pub fn pulled_up(e: &mut Entity, w: &mut World) {
+    if of(e).is_some_and(|x| x.posed_at < 0 && w.env.game_time + x.posed_at >= 40) {
+        stand_up(e, w);
+    }
+}
+
 fn petrify(e: &mut Entity, w: &mut World) {
     let p = e.block();
     let pose = e.rng.next_int_bounded(4) as usize;
@@ -1385,12 +1602,24 @@ fn petrify(e: &mut Entity, w: &mut World) {
         c.set("CustomName", n);
     }
     let held = e.gear_mut(Gear::Hand).map(Stack::take).unwrap_or(Stack::EMPTY);
-    w.spawn_item(e.pos, held);
+    w.let_fall(e, e.pos, held);
     e.sound(w, sound::ENTITY_COPPER_GOLEM_BECOME_STATUE, 1.0, 1.0);
+    let drops = w.env.rules.entity_drops;
+    super::super::lead::release(e, w, drops);
     e.removed = true;
 }
 
 /// How much of a blow gets through, and what it sets off.
+/// The same, just looking.
+pub fn is_curled(e: &Entity) -> bool {
+    of(e).is_some_and(|w| w.state != ball::IDLE)
+}
+
+/// Whether a sniffer looks for something, which keeps it quiet.
+pub fn seeks(e: &Entity) -> bool {
+    of(e).is_some_and(|w| matches!(w.state, nose::SEARCHING | nose::DIGGING))
+}
+
 /// Whether an armadillo hides.
 pub fn rolled_up(e: &mut Entity) -> bool {
     of_mut(e).is_some_and(|w| w.state != ball::IDLE)
@@ -1455,14 +1684,15 @@ pub fn note(w: &mut World, p: BlockPos) {
 }
 
 /// A player uses an allay. `None` leaves it to the rest.
-pub fn used_allay(t: &mut Entity, w: &mut World, by: u128, it: &Stack) -> Option<bool> {
+pub fn used_allay(t: &mut Entity, w: &mut World, by: u128, it: &Stack, giver: i32) -> Option<bool> {
     let held = t.gear(Gear::Hand).clone();
     let wild = t.m().wild.get_or_insert_default();
     if wild.dances && it.tag(ItemTag::DuplicatesAllays) && wild.twins == 0 {
         wild.twins = 6000;
-        let mut a = mob::make(w, entity::ALLAY, t.pos, t.yaw);
+        let mut a = mob::make(w, entity::ALLAY, t.pos, t.rng.next_float() * 360.0);
         a.m().mark(bit::STAYS, true);
         a.m().wild = Some(Box::new(Wild { twins: 6000, begun: true, ..Wild::default() }));
+        a.why = "duplication";
         w.add_entity(a);
         t.event(w, 18);
         t.sound(w, sound::BLOCK_AMETHYST_BLOCK_CHIME, 2.0, 1.0);
@@ -1475,7 +1705,7 @@ pub fn used_allay(t: &mut Entity, w: &mut World, by: u128, it: &Stack) -> Option
         }
         t.m().drops[Gear::Hand as usize] = 2.0;
         t.m().mark(bit::STAYS, true);
-        t.sound(w, sound::ENTITY_ALLAY_ITEM_GIVEN, 2.0, 1.0);
+        w.sound_at(Some(giver), t.pos, sound::ENTITY_ALLAY_ITEM_GIVEN, crate::update::Source::Neutral, 2.0, 1.0);
         return Some(true);
     }
     None

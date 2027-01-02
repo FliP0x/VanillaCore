@@ -1,6 +1,6 @@
 # Load test
 
-Puts the same load on Voxspire, Mojang's server, Fabric with performance mods, and Paper, and compares them. All run Minecraft 26.3.
+Puts the same load on Voxspire, Mojang's server, Fabric with performance mods, and Paper, and compares them. All run Minecraft 26.4.1.
 
     cargo build --release
     python bench/run.py            # everything, about two hours
@@ -13,10 +13,10 @@ Runs on Windows with 24 threads: the server gets the first 12, the simulated pla
 
 | Where | What |
 |---|---|
-| `reference/26.3/server.jar` | Mojang's server |
+| `reference/26.4.1/server.jar` | Mojang's server |
 | `reference/tools/jdk25/` | Java 25 |
-| `target/bench/jars/paper.jar` | Paper 26.3 |
-| `target/bench/jars/fabric.jar` | Fabric server launcher for 26.3 |
+| `target/bench/jars/paper.jar` | Paper 26.4.1 |
+| `target/bench/jars/fabric.jar` | Fabric server launcher for 26.4.1 |
 | `target/bench/mods/` | Lithium, FerriteCore, C2ME, Krypton, ScalableLux and Very Many Players, from Modrinth |
 
 `target/bench/versions.txt` lists the versions used. The script writes `eula=true` for the Java servers, so running it means you accept Mojang's EULA.
@@ -49,3 +49,5 @@ Runs on Windows with 24 threads: the server gets the first 12, the simulated pla
 ## Storm
 
 `python bench/storm.py --minutes 180 --cycle 11` looks for mistakes instead of speed. 100 players do everyday things, among pens and machines, while seven pairs trade, use a shop, craft from chests, die and get their graves back, travel, fell trees, and join and leave. They count their items every round, so anything lost or doubled is noticed. Every few minutes the server is stopped, or killed with `--kill-every`, and carries on with the same world. `--world natural` lets players fly over new land instead. The results are in `storm.txt` in the folder given by `--out`.
+
+`track.py` compares two builds of Voxspire in one scene. The test computer runs it every round to notice when a version has become slower.

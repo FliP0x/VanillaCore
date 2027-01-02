@@ -1,6 +1,6 @@
 """Prints one recorded live scene: every operation, change and random seed. live_scene.py <theme> <scene> <from tick> <to tick> [cells]"""
 import json, pathlib, struct, sys
-ref = pathlib.Path(__file__).resolve().parent.parent / 'reference/26.3'
+ref = pathlib.Path(__file__).resolve().parent.parent / 'reference/26.4.1'
 names = {}
 for n, b in json.load(open(ref / 'datagen/generated/reports/blocks.json')).items():
     for s in b['states']:

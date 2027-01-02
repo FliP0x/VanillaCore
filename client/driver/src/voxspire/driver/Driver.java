@@ -140,13 +140,13 @@ public final class Driver implements ClientModInitializer {
                 if (x0 != x1 || y0 != y1) s.mouseDragged(new MouseButtonEvent(x1, y1, b), x1 - x0, y1 - y0);
                 m.mouseHandler.onMove(w.handle(), x1 * k, y1 * k, 0, 0);
                 m.mouseHandler.onButton(w.handle(), b, 0);
-                if (Math.abs(m.mouseHandler.xpos() - x1 * k) > 1) { done.complete("the mouse did not move"); return; }
+                if (Math.abs(m.mouseHandler.getScaledXPos(w) - x1) > 1) { done.complete("the mouse did not move"); return; }
             }
             case "scroll" -> s.mouseScrolled(s.width / 2.0, s.height / 2.0, 0, Double.parseDouble(a[1]));
             case "at" -> press(s, Double.parseDouble(a[1]), Double.parseDouble(a[2]));
             // chars TEXT: types into the screen, whatever has the focus.
-            case "chars" -> { s.keyReleased(new KeyEvent(0, 0, 0)); line.substring(6).codePoints().forEach(x -> s.charTyped(new net.minecraft.client.input.CharacterEvent(x))); }
-            case "key" -> s.keyPressed(new KeyEvent(Integer.parseInt(a[1]), 0, 0));
+            case "chars" -> { s.keyReleased(new KeyEvent(0, 0, 0, false)); line.substring(6).codePoints().forEach(x -> s.charTyped(new net.minecraft.client.input.CharacterEvent(x))); }
+            case "key" -> s.keyPressed(new KeyEvent(Integer.parseInt(a[1]), 0, 0, false));
             case "shot" -> { Screenshot.takeScreenshot(m.gameRenderer.mainRenderTarget(), i -> {
                 try (i) { i.writeToFile(new File(line.substring(5))); done.complete("ok"); } catch (Exception e) { done.complete("FAILED " + e); }
             }); return; }
@@ -208,7 +208,7 @@ public final class Driver implements ClientModInitializer {
             case "seen" -> { done.complete(m.level.getChunkSource().getLoadedChunksCount() + " view " + m.options.getEffectiveRenderDistance()); return; }
             case "look" -> {
                 StringBuilder t = new StringBuilder(s == null ? "none" : s.getClass().getSimpleName() + " '" + s.getTitle().getString() + "'");
-                for (AbstractWidget w : widgets(s)) t.append(" | ").append(w instanceof EditBox b ? "box:" + b.getValue() : w.getMessage().getString()).append(!w.visible ? " (hidden)" : w.active ? "" : " (off)");
+                for (AbstractWidget w : widgets(s)) t.append(" | ").append(w instanceof EditBox b ? "box:" + b.getValue() : w.getMessage().getString()).append(!w.isVisible() ? " (hidden)" : w.active ? "" : " (off)");
                 if (m.player != null) t.append(String.format(Locale.ROOT, " | at %.1f %.1f %.1f", m.player.getX(), m.player.getY(), m.player.getZ()));
                 done.complete(t.toString());
                 return;

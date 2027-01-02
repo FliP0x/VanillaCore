@@ -80,10 +80,17 @@ pub struct Mover3 {
     /// Walks on powder snow, or on lava.
     pub on_snow: bool,
     pub on_lava: bool,
+    /// Where it stands, for the world border, which nobody else runs into.
+    pub at: [f64; 2],
 }
 
 impl Mover3 {
-    pub const NOBODY: Mover3 = Mover3 { feet: f64::INFINITY, sneaking: false, fall: 0.0, on_snow: false, on_lava: false };
+    /// The same one, who does not mind the world border.
+    pub fn boundless(self) -> Self {
+        Self { at: [f64::NAN; 2], ..self }
+    }
+
+    pub const NOBODY: Mover3 = Mover3 { feet: f64::INFINITY, sneaking: false, fall: 0.0, on_snow: false, on_lava: false, at: [f64::NAN; 2] };
 
     pub fn of(e: &Entity) -> Self {
         let boots = e.player().is_some_and(|p| p.inv.armor(0).is(vs_data::ids::item::LEATHER_BOOTS));
@@ -93,6 +100,7 @@ impl Mover3 {
             fall: e.fall,
             on_snow: boots || e.tag(vs_data::ids::EntityTag::PowderSnowWalkableMobs),
             on_lava: e.kind == vs_data::ids::entity::STRIDER,
+            at: [e.pos[0], e.pos[2]],
         }
     }
 }
@@ -147,6 +155,14 @@ impl World {
 
     /// Calls `f` with the parts of every block that touches the box, until it returns false.
     pub(super) fn each_wall(&self, b: &Aabb, m: Mover3, mut f: impl FnMut(&[Aabb], BlockPos) -> bool) {
+        let edge = self.env.border();
+        if edge.is_wall(m.at, b) {
+            for side in edge.walls() {
+                if overlap(&side, b) && !f(&[side], BlockPos::new(0, crate::pos::MIN_Y, 0)) {
+                    return;
+                }
+            }
+        }
         // Fences and walls reach half a block higher than their own space.
         let lo = [0, 1, 2].map(|a| (b[a] - EPS).floor() as i32);
         let hi = [3, 4, 5].map(|a| (b[a] + EPS).floor() as i32);
@@ -194,7 +210,7 @@ impl World {
 
     fn supporting_block(&self, b: &Aabb, m: Mover3, from: V3) -> Option<BlockPos> {
         let mut best: Option<(f64, BlockPos)> = None;
-        self.each_wall(b, m, |_, p| {
+        self.each_wall(b, m.boundless(), |_, p| {
             let far = crate::geo::dist2(p.center(), from);
             let better = best.is_none_or(|(d, q)| far < d || far == d && (q.y, q.z, q.x) < (p.y, p.z, p.x));
             if better {
@@ -254,7 +270,7 @@ impl World {
             let wall = |at: BlockPos, d: Dir| {
                 let n = self.get(at);
                 let same = n.has_fluid() && n.is_water() == s.is_water();
-                !same && n.kind() != Kind::IceBlock && self.firm(n, at, d, vs_data::Support::Full)
+                !same && !matches!(n.kind(), Kind::IceBlock | Kind::FrostedIceBlock | Kind::BrittleIceBlock) && self.firm(n, at, d, vs_data::Support::Full)
             };
             if Dir::HORIZONTAL.iter().any(|d| wall(p.rel(*d), *d) || wall(p.rel(*d).rel(Dir::Up), *d)) {
                 flow = add(unit(flow), [0.0, -6.0, 0.0]);
@@ -268,7 +284,7 @@ impl Entity {
     /// Boats and shulkers, which others cannot walk through.
     pub(crate) fn is_solid_kind(&self) -> bool {
         use vs_data::ids::entity;
-        self.kind == entity::SHULKER || self.info().name.ends_with("boat") || self.info().name.ends_with("raft")
+        matches!(self.kind, entity::SHULKER | entity::HAPPY_GHAST) || self.info().name.ends_with("boat") || self.info().name.ends_with("raft")
     }
 
     pub fn step_height(&self) -> f32 {
@@ -342,6 +358,29 @@ impl Entity {
         out
     }
 
+    /// Tells plugins into which block a vehicle ran.
+    #[cold]
+    fn ran_into(&mut self, w: &mut World, by: V3, done: V3) {
+        use vs_data::ids::entity::*;
+        let rides = match &self.body {
+            crate::entity::Body::Vehicle(_) => self.kind != END_CRYSTAL,
+            _ => matches!(self.kind, HORSE | DONKEY | MULE | ZOMBIE_HORSE | SKELETON_HORSE | LLAMA | TRADER_LLAMA | CAMEL | CAMEL_HUSK | PIG | STRIDER),
+        };
+        let d = match () {
+            _ if by[0] > done[0] => Dir::East,
+            _ if by[0] < done[0] => Dir::West,
+            _ if by[2] > done[2] => Dir::South,
+            _ => Dir::North,
+        };
+        let p = self.block().rel(d);
+        if rides && !w.get(p).is_air() {
+            w.rarely(Some(self), crate::rare::Rare::Wall, |w, e| {
+                let at = crate::rare::at(w, p).block;
+                vs_plugin::kit::Event { block: at, to: Some(crate::rare::vector(by)), ..e.map_or_else(crate::rare::some, crate::rare::about) }
+            });
+        }
+    }
+
     /// `Entity.move`.
     pub fn travel(&mut self, w: &mut World, mover: Mover, mut by: V3) {
         if self.no_physics {
@@ -365,12 +404,6 @@ impl Entity {
         let done = self.collide(w, by);
         let far = len2(done);
         if far > EPS || len2(by) - far < EPS {
-            if self.fall != 0.0 && far >= 1.0 {
-                let to = add(self.pos, scale(unit(done), len(done).min(8.0)));
-                if w.falls_softly(self.pos, to) {
-                    self.fall = 0.0;
-                }
-            }
             let from = self.pos;
             self.pos = add(self.pos, done);
             if self.moves.len() >= 100 {
@@ -389,25 +422,30 @@ impl Entity {
         }
         let at = self.ground_block(w, 0.2);
         let s = w.get(at);
-        // Players say themselves how far they fell.
-        if self.player().is_none() {
-            self.check_fall(w, done[1], self.on_ground, s, at);
-        }
-        if self.removed {
-            return;
-        }
         if by[1].abs() > 0.0 && self.hit_y || self.hit_wall {
             self.bounce(w, s, hit_x, hit_z, done);
+        }
+        if self.hit_wall && crate::rare::on(crate::rare::Rare::Wall) {
+            self.ran_into(w, by, done);
         }
         self.walk_noise(w, done, at, s);
         let f = self.block_speed(w) as f64;
         self.vel = mul(self.vel, [f, 1.0, f]);
+        if super::vehicle::is_cart(self.kind) {
+            // Carts feel the blocks after every single move, where they stand then.
+            self.moves.clear();
+            let here = self.pos;
+            self.touch_between(w, here, here);
+            if !self.removed {
+                self.fell(w, done[1]);
+            }
+        }
     }
 
     /// `restituteMovementAfterCollisions`.
     fn bounce(&mut self, w: &mut World, s: State, hit_x: bool, hit_z: bool, done: V3) {
-        let own = self.own_bounce();
-        let v = self.vel;
+        let own = if self.flags.sneaking { 0.0 } else { self.own_bounce() };
+        let (v, g) = (self.vel, self.pull());
         let mut out = v;
         if hit_x {
             out[0] = -v[0] * own;
@@ -419,19 +457,23 @@ impl Entity {
         if self.hit_y {
             let mut keep = own;
             if self.landed {
-                let calm = -v[1] <= self.gravity() || self.flags.sneaking || s.tag(T::SuppressesBounce);
+                let calm = -v[1] <= g || self.flags.sneaking || s.tag(T::SuppressesBounce);
                 keep = if calm { 0.0 } else { keep.max(self.block_bounce(s)) };
             }
             let (mut extra, mut drag) = (0.0, 1.0);
             if keep > 0.0 {
                 let part = done[1] / v[1];
-                extra = part * self.gravity();
+                extra = part * g;
                 drag = 1.0 + part * (self.air_drag() as f64 - 1.0);
                 bounced = true;
             }
             out[1] = (extra - v[1]) * drag * keep;
         }
         if bounced {
+            if s.kind() == Kind::ShelfMushroomBlock && !matches!(self.body, super::Body::Item(_) | super::Body::Tnt(_)) {
+                let p = self.ground_block(w, 0.500001);
+                w.sound(None, p, sound::BLOCK_SHELF_MUSHROOM_BOUNCE, 1.0, 1.0);
+            }
             w.notice_at(vs_data::ids::game_event::BOUNCE, self.pos, self, None);
             self.sync_pos = true;
         }
@@ -446,7 +488,7 @@ impl Entity {
         let living = self.info().is_living();
         match s.kind() {
             Kind::SlimeBlock => if living { 1.0 } else { 0.8 },
-            Kind::BedBlock | Kind::StrawBedBlock => if living { 0.75 } else { 0.75 * 0.8 },
+            Kind::BedBlock | Kind::StrawBedBlock | Kind::ShelfMushroomBlock => if living { 0.75 } else { 0.75 * 0.8 },
             _ => 0.0,
         }
     }
@@ -464,6 +506,11 @@ impl Entity {
         }
     }
 
+    /// `getEffectiveGravity`.
+    fn pull(&self) -> f64 {
+        if self.living.is_some() { self.fall_speed() } else { self.gravity() }
+    }
+
     pub fn fall_faster(&mut self) {
         self.vel[1] -= self.gravity();
     }
@@ -472,7 +519,7 @@ impl Entity {
         if self.living.is_none() {
             return 0.98;
         }
-        let all_ways = super::ai::sulfur::full(self);
+        let all_ways = matches!(self.kind, vs_data::ids::entity::BEE | vs_data::ids::entity::PARROT) || super::ai::sulfur::full(self);
         super::living::eased(if all_ways { 0.91 } else { 0.98 }, self.attr(attr::AIR_DRAG_MODIFIER))
     }
 
@@ -523,17 +570,34 @@ impl Entity {
         if here.is(block::WATER) || here.is(block::BUBBLE_COLUMN) || f as f64 != 1.0 { f } else { self.floor_block(w).block_info().speed }
     }
 
-    /// `checkFallDamage`: counts how far the entity fell, and lets it land.
-    pub fn check_fall(&mut self, w: &mut World, by: f64, on_ground: bool, s: State, p: BlockPos) {
+    /// `updateFallDistanceAndCheckFallDamage`: counts how far the entity fell, and lets it land.
+    pub fn fell(&mut self, w: &mut World, by: f64) {
+        if by < 0.0 {
+            self.fall -= by;
+        }
+        self.fall *= if self.touched_water || self.in_water() { 0.0 } else if self.in_lava() { 0.5 } else { 1.0 };
+        self.check_fall(w);
+    }
+
+    /// `checkFallDamage`.
+    fn check_fall(&mut self, w: &mut World) {
+        use vs_data::ids::entity::*;
         if self.is_boat() {
-            return super::vehicle::boat_fell(self, w, by, on_ground);
+            return super::vehicle::boat_fell(self);
         }
-        if !self.in_water() && by < 0.0 {
-            self.fall -= by as f32 as f64;
+        match self.kind {
+            ALLAY | BAT | BEE | GHAST | HAPPY_GHAST | PARROT | PHANTOM => return,
+            STRIDER if self.in_lava() => self.fall = 0.0,
+            _ => {}
         }
-        if on_ground {
+        if self.on_ground {
             if self.fall > 0.0 {
+                if self.living.is_some() {
+                    self.trod(w);
+                }
                 let far = self.fall;
+                let p = self.ground_block(w, 0.2);
+                let s = w.get(p);
                 inside::fall_on(self, w, s, p, far);
                 let on = self.support.map_or(s, |p| w.get(p));
                 w.notice_at(vs_data::ids::game_event::HIT_GROUND, self.pos, self, Some(on));
@@ -544,31 +608,47 @@ impl Entity {
 
     /// Updates how deep the entity is in water and lava, and lets currents pull it.
     pub fn update_fluids(&mut self, w: &mut World) -> bool {
-        let pushed = !matches!(self.body, super::Body::Player(ref p) if p.flying);
+        let pushed = self.drifts();
+        self.touched_water = false;
         let (depths, flows, any) = self.look_for_fluids(w, pushed);
         [self.water, self.lava] = depths;
-        if self.in_water() {
-            self.fall = 0.0;
-            if !self.was_in_water && !self.first_tick && !matches!(self.body, super::Body::Xp(_)) {
-                self.splash(w);
-            }
+        if self.in_water() && !self.was_in_water && !self.first_tick && !matches!(self.body, super::Body::Xp(_) | super::Body::Cloud(_)) && !self.is_spectator() {
+            self.splash(w);
         }
         self.was_in_water = self.in_water();
         if pushed && any {
-            for (i, strength) in [(0, 0.014), (1, if w.env.is_hot() { 0.007 } else { 0.0023333333333333335 })] {
-                if depths[i].height > 0.0 {
-                    self.drift(flows[i], strength);
-                }
-            }
+            self.drift(flows, [0.014, if w.env.is_hot() { 0.007 } else { 0.0023333333333333335 }]);
         }
         any
+    }
+
+    /// `isPushedByFluid`.
+    fn drifts(&self) -> bool {
+        use vs_data::ids::entity::*;
+        match self.kind {
+            AXOLOTL | FROG | TURTLE | NAUTILUS | ZOMBIE_NAUTILUS | COD | SALMON | PUFFERFISH | TROPICAL_FISH | TADPOLE | SQUID | GLOW_SQUID | DOLPHIN => false,
+            DROWNED => !self.flags.swimming,
+            _ => match &self.body {
+                super::Body::Player(p) => !p.flying,
+                super::Body::Shot(s) => !s.is_stuck(),
+                _ => true,
+            },
+        }
     }
 
     #[inline]
     fn look_for_fluids(&self, w: &World, pushed: bool) -> ([Depth; 2], [(V3, i32); 2], bool) {
         let mut depths = [Depth::default(); 2];
         let mut flows = [([0.0; 3], 0); 2];
-        let b = grow(self.aabb(), -0.001);
+        let mut b = grow(self.aabb(), -0.001);
+        // Boats keep their passengers dry.
+        if let Some(v) = self.vehicle.and_then(|v| w.entities.get(v)).filter(|v| v.is_boat() && !v.water.eyes) {
+            let rim = v.aabb()[4];
+            if rim >= b[4] {
+                return (depths, flows, false);
+            }
+            b[1] = b[1].max(rim);
+        }
         let lo = [0, 1, 2].map(|a| b[a].floor() as i32);
         let hi = [3, 4, 5].map(|a| b[a].ceil() as i32 - 1);
         let mut any = false;
@@ -591,8 +671,9 @@ impl Entity {
                     any = true;
                     let i = s.is_lava() as usize;
                     let d = &mut depths[i];
-                    if x == eyes[0].floor() as i32 && z == eyes[2].floor() as i32 && eyes[1] >= y as f64 && eyes[1] <= top {
-                        d.eyes = true;
+                    if x == eyes[0].floor() as i32 && z == eyes[2].floor() as i32 && eyes[1] >= y as f64 {
+                        let above = p.rel(Dir::Up);
+                        d.eyes |= eyes[1] <= top || eyes[1] <= y as f64 + 1.0 && s.is_source() && w.firm_at(above, Dir::Down, vs_data::Support::Full);
                     }
                     d.height = d.height.max(top - self.pos[1]);
                     if pushed {
@@ -609,14 +690,16 @@ impl Entity {
         (depths, flows, any)
     }
 
-    fn drift(&mut self, (flow, n): (V3, i32), strength: f64) {
-        if n == 0 || len2(flow) < SMALL {
-            return;
+    /// `applyCurrentsTo`: the currents of all fluids pull together.
+    fn drift(&mut self, flows: [(V3, i32); 2], strength: [f64; 2]) {
+        let mut by = [0.0; 3];
+        for ((flow, n), k) in flows.into_iter().zip(strength) {
+            if n != 0 && len2(flow) >= SMALL {
+                by = add(by, scale(if self.player().is_some() { scale(flow, 1.0 / n as f64) } else { unit(flow) }, k));
+            }
         }
-        let mut by = if self.player().is_some() { scale(flow, 1.0 / n as f64) } else { unit(flow) };
-        by = scale(by, strength);
         const MIN: f64 = 0.0045000000000000005;
-        if self.vel[0].abs() < 0.003 && self.vel[2].abs() < 0.003 && len(by) < MIN {
+        if flat2(add(self.vel, by)) < 9.0e-6 && len(by) > SMALL && len(by) < MIN {
             by = scale(unit(by), MIN);
         }
         self.vel = add(self.vel, by);
@@ -643,6 +726,11 @@ impl Entity {
         w.sound_at(but, self.pos, sound, self.sound_source(), volume, pitch);
     }
 
+    /// `playParticlesAndSoundDestroyBlock`: the look of a breaking block, without the sound if this entity is silent.
+    pub fn shatter(&self, w: &mut World, p: BlockPos, s: State) {
+        w.level_event(None, if self.flags.silent { 2014 } else { 2001 }, p, s.0 as i32);
+    }
+
     /// A sound that also the player who makes it hears.
     pub fn sound_for_all(&mut self, w: &mut World, sound: u16, volume: f32, pitch: f32) {
         if self.flags.silent {
@@ -657,6 +745,7 @@ impl Entity {
             super::Body::Player(_) => Source::Players,
             super::Body::Xp(_) => Source::Ambient,
             _ if self.info().category == "monster" => Source::Hostile,
+            super::Body::Mob(_) if self.kind == vs_data::ids::entity::RABBIT && super::mob::of(self).is_some_and(|m| m.look == super::mob::KILLER) => Source::Hostile,
             _ => Source::Neutral,
         }
     }
@@ -693,7 +782,7 @@ impl Entity {
             }
             _ => {}
         }
-        self.touch(w, &moves);
+        self.touch(w, &moves, true);
         // Reusing both lists keeps this free of allocations.
         std::mem::swap(&mut self.last_moves, &mut moves);
         moves.clear();
@@ -702,16 +791,21 @@ impl Entity {
 
     /// The same for one move of its own.
     pub fn touch_between(&mut self, w: &mut World, from: V3, to: V3) {
-        self.touch(w, &[(from, to, None)]);
+        self.touch(w, &[(from, to, None)], true);
+    }
+
+    /// The same without counting it as a fall.
+    pub fn touch_way(&mut self, w: &mut World) {
+        self.touch(w, &[(self.old, self.pos, None)], false);
     }
 
     pub fn touch_blocks_again(&mut self, w: &mut World) {
         let moves = std::mem::take(&mut self.last_moves);
-        self.touch(w, &moves);
+        self.touch(w, &moves, true);
         self.last_moves = moves;
     }
 
-    fn touch(&mut self, w: &mut World, moves: &[(V3, V3, Option<V3>)]) {
+    fn touch(&mut self, w: &mut World, moves: &[(V3, V3, Option<V3>)], falls: bool) {
         if self.removed || self.no_physics && self.kind != vs_data::ids::entity::VEX {
             return;
         }
@@ -723,11 +817,16 @@ impl Entity {
         let (was_burning, was_freezing) = (self.fire > 0 && !self.fire_immune(), self.frozen > 0);
         let fire = self.fire;
         inside::pass(self, w, moves);
+        // Players say themselves how far they or their mounts fell.
+        if falls && self.player().is_none() && !super::vehicle::steered(self, w) {
+            self.fell(w, moves.iter().fold(0.0, |y, m| y + (m.1[1] - m.0[1])));
+        }
         if w.env.raining && self.in_rain(w) {
             self.clear_fire();
         }
         let burning = self.fire > 0 && !self.fire_immune();
-        if was_burning && !burning || was_freezing && self.frozen <= 0 {
+        if (was_burning && !burning || was_freezing && self.frozen <= 0) && self.quiet_fire <= 0 {
+            self.quiet_fire = 20;
             let pitch = 1.6 + self.spread() * 0.4;
             self.sound_for_all(w, sound::ENTITY_GENERIC_EXTINGUISH_FIRE, 0.7, pitch);
         }
@@ -762,13 +861,36 @@ impl Entity {
         })
     }
 
-    /// `Entity.push(Entity)`: two entities shove each other apart.
-    pub fn shove(&mut self, w: &mut World, other: i32) {
-        let Some(o) = w.entities.get_mut(other) else { return };
-        if self.vehicle == Some(other) || o.vehicle == Some(self.id) || self.no_physics || o.no_physics {
+    /// Whether both sit on the same thing, or one on the other.
+    pub fn rides_with(&self, w: &World, other: i32) -> bool {
+        if self.vehicle.is_none() && self.riders.is_empty() {
+            return false;
+        }
+        let bottom = |mut id: i32| {
+            while let Some(v) = if id == self.id { self.vehicle } else { w.entities.get(id).and_then(|e| e.vehicle) } {
+                id = v;
+            }
+            id
+        };
+        bottom(self.id) == bottom(other)
+    }
+
+    /// `push(Entity)`: `other` comes too close, and both are shoved apart. `other_too` if that one can be moved as well.
+    pub fn meets(&mut self, other: &mut Entity, together: bool, other_too: bool) {
+        use vs_data::ids::entity;
+        if self.kind == entity::SHULKER || self.living.as_ref().is_some_and(|l| l.sleeping.is_some()) {
             return;
         }
-        let d = [o.pos[0] - self.pos[0], 0.0, o.pos[2] - self.pos[2]];
+        if super::vehicle::is_cart(self.kind) {
+            return super::vehicle::bump(other, self);
+        }
+        if self.is_boat() && if other.is_boat() { other.aabb()[1] >= self.aabb()[4] } else { other.aabb()[1] > self.aabb()[1] } {
+            return;
+        }
+        if together || self.no_physics || other.no_physics {
+            return;
+        }
+        let d = [other.pos[0] - self.pos[0], 0.0, other.pos[2] - self.pos[2]];
         let far = d[0].abs().max(d[2].abs());
         if far < 0.01f32 as f64 {
             return;
@@ -778,8 +900,8 @@ impl Entity {
         if self.riders.is_empty() {
             self.push([-d[0] * f, 0.0, -d[2] * f]);
         }
-        if o.riders.is_empty() {
-            o.push([d[0] * f, 0.0, d[2] * f]);
+        if other.riders.is_empty() && other_too {
+            other.push([d[0] * f, 0.0, d[2] * f]);
         }
     }
 }
@@ -819,6 +941,8 @@ pub struct Hit {
     pub block: BlockPos,
     pub face: Dir,
     pub inside: bool,
+    /// Whether this is the world border and no block.
+    pub edge: bool,
 }
 
 impl World {
@@ -886,22 +1010,22 @@ impl World {
         })
     }
 
+    /// `clipIncludingBorder`.
+    pub fn trace_within(&self, a: V3, b: V3, aim: Aim, m: Mover3) -> Option<Hit> {
+        let hit = self.trace(a, b, aim, m);
+        let edge = self.env.border();
+        let end = hit.as_ref().map_or(b, |h| h.at);
+        if edge.has_point(end) || !edge.has_point(a) {
+            return hit;
+        }
+        let at = edge.clamp(end);
+        Some(Hit { at, block: crate::pos::block_at(at), face: blocks::place::nearest(sub(end, a)), inside: false, edge: true })
+    }
+
     pub fn outline_parts(&self, s: State, p: BlockPos, out: &mut Vec<Aabb>) {
         let by = blocks::shift(s, p).unwrap_or([0.0; 2]);
         let at = [p.x as f64 + by[0], p.y as f64, p.z as f64 + by[1]];
         out.extend(s.outline().iter().map(|b| shifted(*b, at)));
-    }
-
-    /// Whether something on the way takes away the fall, such as water or a cobweb.
-    fn falls_softly(&self, a: V3, b: V3) -> bool {
-        self.walk_line(a, b, |p| {
-            let s = self.get(p);
-            if s.is_air() {
-                return None;
-            }
-            (s.tag(T::FallDamageResetting) || s.is_water()).then_some(())
-        })
-        .is_some()
     }
 
     /// Whether any of the chunk sections around these blocks holds water or lava.
@@ -921,7 +1045,7 @@ impl World {
 }
 
 /// `VoxelShape.clip`: also reports starting inside the shape.
-fn hit_parts(parts: &[Aabb], a: V3, b: V3, p: BlockPos) -> Option<Hit> {
+pub(super) fn hit_parts(parts: &[Aabb], a: V3, b: V3, p: BlockPos) -> Option<Hit> {
     if parts.is_empty() || len2(sub(b, a)) < EPS {
         return None;
     }
@@ -929,10 +1053,10 @@ fn hit_parts(parts: &[Aabb], a: V3, b: V3, p: BlockPos) -> Option<Hit> {
     if parts.iter().any(|b| crate::geo::inside(b, probe)) {
         let d = sub(b, a);
         let face = super::super::blocks::place::nearest(d).opposite();
-        return Some(Hit { at: probe, block: p, face, inside: true });
+        return Some(Hit { at: probe, block: p, face, inside: true, edge: false });
     }
     let (t, axis, positive) = crate::geo::clip(parts.iter().copied(), a, b)?;
-    Some(Hit { at: add(a, scale(sub(b, a), t)), block: p, face: Dir::of_axis(axis as u8, positive), inside: false })
+    Some(Hit { at: add(a, scale(sub(b, a), t)), block: p, face: Dir::of_axis(axis as u8, positive), inside: false, edge: false })
 }
 
 /// Makes sure the game data is there before the first entity moves.

@@ -2,6 +2,8 @@
 //!
 //! They work like the common ones: whether a mob wants to start, whether it goes on, and what it does then.
 
+use crate::rare::{self, Rare};
+use vs_plugin::kit::Event;
 use super::*;
 use crate::chunk::Height;
 use crate::entity::living::Using;
@@ -294,11 +296,7 @@ impl Turn<'_> {
             }
             Own::GoHome { .. } => {
                 let p = self.e.block();
-                let Some(h) = self.e.m().home else { return false };
-                let d = [h.x - p.x, h.y - p.y, h.z - p.z].map(i64::from);
-                if d[0] * d[0] + d[1] * d[1] + d[2] * d[2] < 256 {
-                    return false;
-                }
+                let Some((h, _)) = bound(self.e).filter(|_| !within_bound(self.e, p)) else { return false };
                 let to = [h.x as f64 + 0.5, h.y as f64, h.z as f64 + 0.5];
                 self.towards(to, 16, 7, std::f32::consts::FRAC_PI_2).is_some_and(|p| {
                     m.at = p;
@@ -420,7 +418,10 @@ impl Turn<'_> {
                     m.a = self.e.ticks + 20;
                     let cats = self.w.entities.find(&grow(self.e.aabb(), 16.0), |c| c.kind == entity::CAT && !c.is_dead());
                     for c in &cats {
-                        self.w.with_entity(*c, |w, c| c.sound(w, sound::ENTITY_CAT_HISS, 1.0, 1.0));
+                        self.w.with_entity(*c, |w, c| {
+                            let s = c.own_sound("hiss").unwrap_or(sound::ENTITY_CAT_HISS);
+                            c.say(w, s);
+                        });
                     }
                     m.b = !cats.is_empty() as i32;
                 }
@@ -662,7 +663,9 @@ impl Turn<'_> {
             Own::BreakDoor { .. } => {
                 let d = block_at(m.at);
                 if self.chance(20) {
-                    self.w.level_event(None, 1019, d, 0);
+                    if !self.e.flags.silent {
+                        self.w.level_event(None, 1019, d, 0);
+                    }
                     self.e.swing(self.w, false, false);
                 }
                 m.a += 1;
@@ -671,11 +674,13 @@ impl Turn<'_> {
                     m.b = stage;
                     self.crack(d, stage);
                 }
-                if m.a == 240 {
+                if m.a == 240 && self.w.rare_ok(Some(&mut *self.e), Rare::BreakDoor, |w, e| Event { block: rare::at(w, d).block, ..e.map_or_else(rare::some, rare::about) }) {
                     self.w.remove(d, false);
-                    self.w.level_event(None, 1021, d, 0);
+                    if !self.e.flags.silent {
+                        self.w.level_event(None, 1021, d, 0);
+                    }
                     let now = self.w.get(d);
-                    self.w.level_event(None, 2001, d, now.0 as i32);
+                    self.e.shatter(self.w, d, now);
                 }
             }
             Own::Casting => {
@@ -736,9 +741,14 @@ impl Turn<'_> {
                 let Some(b) = self.w.entities.get(t).map(|t| (t.pos, t.height as f64, t.aabb())) else { return };
                 self.c.want = [b.0[0], b.0[1] + b.1 * 0.5, b.0[2]];
                 if overlap(&grow(self.e.aabb(), 0.2f32 as f64), &b.2) {
-                    strike(self.e, self.w, t);
                     self.mark(bit::BUSY, false);
-                    self.w.level_event(None, 1039, self.e.block(), 0);
+                    // Not through a wall.
+                    if self.c.sees(self.w, self.e, t) {
+                        strike(self.e, self.w, t);
+                        if !self.e.flags.silent {
+                            self.w.level_event(None, 1039, self.e.block(), 0);
+                        }
+                    }
                 } else if self.e.hit_wall || self.e.living.as_ref().is_some_and(|l| l.hurt_time > 0) {
                     self.mark(bit::BUSY, false);
                 }
@@ -850,6 +860,8 @@ impl Turn<'_> {
                     let life = 20 * (30 + e.rng.next_int_bounded(90));
                     let m = v.m();
                     (m.owner, m.home, m.clock) = (Some(e.uuid), Some(p), life);
+                    self.w.enlist(v.uuid, e);
+                    v.why = "spell";
                     self.w.add_entity(v);
                     self.w.notice_by(vs_data::ids::game_event::ENTITY_PLACE, p, e);
                 }
@@ -875,10 +887,10 @@ impl Turn<'_> {
                     o.m().colour = 14;
                 }
             }
-            Spell::Vanish => _ = e.add_effect(self.w, effect::INVISIBILITY, 1200, 0),
+            Spell::Vanish => _ = crate::rare::because("illusion", || e.add_effect(self.w, effect::INVISIBILITY, 1200, 0)),
             Spell::Blind => {
                 if let Some(t) = e.m().target {
-                    self.w.with_entity(t, |w, t| t.add_effect(w, effect::BLINDNESS, 400, 0));
+                    self.w.with_entity(t, |w, t| crate::rare::because("attack", || t.add_effect(w, effect::BLINDNESS, 400, 0)));
                 }
             }
         }
@@ -956,6 +968,21 @@ pub(super) fn before(e: &mut Entity, w: &mut World) {
             sip(e, w);
             raid::tick_raider(e, w);
         }
+        entity::ELDER_GUARDIAN => {
+            if (e.ticks + e.id) % 1200 == 0 {
+                let x = crate::entity::living::Effect { kind: effect::MINING_FATIGUE, time: 6000, level: 2, ambient: false, visible: true };
+                for id in crate::sculk::curse(w, e.pos, 50.0, Some(e), x, 1200) {
+                    let loud = !e.flags.silent;
+                    w.entities.player(id).into_iter().for_each(|p| p.send(&crate::game::game_event(10, loud as i32 as f32)));
+                }
+            }
+            let p = e.block();
+            e.m().bound.get_or_insert((p, 16));
+        }
+        entity::NAUTILUS | entity::ZOMBIE_NAUTILUS if e.leash().is_none() && e.riders.is_empty() && e.has_bit(bit::TAME) => {
+            let far = if !e.is_baby() && e.gear(Gear::Saddle).is_empty() { 32 } else { 16 };
+            settle_bound(e, far, 8);
+        }
         k if raid::is_raider(k) => raid::tick_raider(e, w),
         _ => {}
     }
@@ -977,7 +1004,7 @@ fn sip(e: &mut Entity, w: &mut World) {
             && let Some(p) = it.potion()
         {
             for x in crate::interact::potion_effects(p) {
-                e.add_effect_with(w, x);
+                crate::rare::because("potion_drink", || e.add_effect_with(w, x));
             }
         }
         if let Some(l) = &mut e.living {
@@ -1040,10 +1067,10 @@ pub(super) fn swallow(e: &mut Entity, w: &mut World) {
         l.using = None;
     }
     if milk {
-        e.clear_effects();
+        crate::rare::because("milk", || e.clear_effects(w));
     } else if let Some(p) = potion {
         for x in crate::interact::potion_effects(p) {
-            e.add_effect_with(w, x);
+            crate::rare::because("potion_drink", || e.add_effect_with(w, x));
         }
     }
 }
@@ -1059,14 +1086,16 @@ pub(super) fn leaves(e: &mut Entity, w: &World) -> bool {
         return false;
     }
     let ridden = matches!(e.riders[..], [r] if w.entities.get(r).is_some_and(|r| r.player().is_some()));
+    let led = e.leash();
     let m = e.m();
-    let trader = m.leash.and_then(|l| w.entities.get(l)).filter(|l| l.kind == entity::WANDERING_TRADER).and_then(mob::of).map(|t| t.clock);
-    if ridden || m.is(bit::TAME | bit::STAYS | bit::AGE_LOCKED) || m.leash.is_some() && trader.is_none() {
+    let trader = led.and_then(|l| w.entities.get(l)).filter(|l| l.kind == entity::WANDERING_TRADER).and_then(mob::of).map(|t| t.clock);
+    if ridden || m.is(bit::TAME | bit::STAYS | bit::AGE_LOCKED) || led.is_some() && trader.is_none() {
         return false;
     }
     m.clock = trader.unwrap_or(m.clock) - 1;
-    if m.clock <= 0 {
-        m.leash = None;
+    let over = m.clock <= 0;
+    if over {
+        e.lead = None;
     }
-    m.clock <= 0
+    over
 }

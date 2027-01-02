@@ -283,6 +283,8 @@ pub struct Structures {
     monument_waters: BiomeSet,
     starts: [Mutex<FxHashMap<ChunkPos, Arc<OnceLock<Starts>>>>; 16],
     memories: Mutex<FxHashMap<(usize, ChunkPos), Arc<Mutex<Memory>>>>,
+    /// The plugins, which may have a say in what is built.
+    pub asks: OnceLock<Arc<crate::plugins::Hub>>,
 }
 
 /// `WorldgenRandom.setLargeFeatureSeed`.
@@ -447,9 +449,9 @@ impl Structures {
         let mut tags = FxHashMap::default();
         let dir = root.join("datagen/generated/data/minecraft/tags/worldgen/structure");
         let mut lists: FxHashMap<String, Vec<String>> = FxHashMap::default();
-        for f in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
-            let j: Json = vs_data::read_json(&f.path())?;
-            let name = f.path().file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+        for (path, _) in vs_data::files::list(&dir).into_iter().flatten() {
+            let j: Json = vs_data::read_json(&path)?;
+            let name = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
             lists.insert(name, feature::list(&j["values"]).filter_map(|v| v.as_str()).map(|v| v.replace("minecraft:", "")).collect());
         }
         for name in lists.keys() {
@@ -466,7 +468,7 @@ impl Structures {
         let mut no_mines = vec![false; 256];
         tag("mineshaft_blocking").iter().for_each(|b| no_mines[*b as usize] = true);
         let monument_waters = biome_set(&Json::from("#minecraft:required_ocean_monument_surrounding"));
-        Ok(Self { seed, terrain, files, pools, all, sets, tags, no_mines, monument_waters, starts: Default::default(), memories: Mutex::default() })
+        Ok(Self { seed, terrain, files, pools, all, sets, tags, no_mines, monument_waters, starts: Default::default(), memories: Mutex::default(), asks: OnceLock::new() })
     }
 
     /// Structures that cannot be made yet.
@@ -597,7 +599,13 @@ impl Structures {
             }
             shard.entry(c).or_default().clone()
         };
-        slot.get_or_init(|| self.sets.iter().filter(|s| self.chosen(s, c)).filter_map(|s| self.begin(s, c)).collect()).clone()
+        slot.get_or_init(|| self.sets.iter().filter(|s| self.chosen(s, c)).filter_map(|s| self.begin(s, c)).filter(|s| self.agreed(s)).collect()).clone()
+    }
+
+    /// Whether plugins let a structure be made. They are only asked where it starts.
+    fn agreed(&self, s: &Start) -> bool {
+        use crate::rare::{Rare, on};
+        !on(Rare::Build) || self.asks.get().is_none_or(|hub| crate::ground::may_build(hub, self.terrain.dimension, &self.all[s.kind].name, s.chunk, &s.area))
     }
 
     fn begin(&self, set: &Set, c: ChunkPos) -> Option<Arc<Start>> {

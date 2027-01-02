@@ -6,7 +6,7 @@ use crate::pos::{BlockPos, ChunkPos, MAX_Y, MIN_Y, SECTIONS};
 use crate::schedule::TickQueue;
 use crate::section::{Section, index};
 use vs_data::ids::{BlockTag, block, play_out};
-use vs_data::{AIR, Dimension, State, data, default_state};
+use vs_data::{AIR, Dimension, State, default_state};
 use vs_net::Writer;
 use rustc_hash::FxHashMap;
 
@@ -275,8 +275,7 @@ impl Chunk {
             }
         }
         let mut body = Writer(Vec::with_capacity(24 * 1024));
-        let biomes = data().biomes.len();
-        self.own_sections().for_each(|(_, s)| s.write(&mut body, biomes));
+        self.own_sections().for_each(|(_, s)| s.write(&mut body));
         w.varint(body.0.len() as i32).bytes(&body.0);
         block_entities(&mut w);
         self.write_light(&mut w, [sky, u32::MAX]);

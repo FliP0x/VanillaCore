@@ -72,8 +72,9 @@ public final class PasswordScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int x, int y, float a) {
-        super.extractRenderState(g, x, y, a);
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        float a = g.partialTicks();
+        super.extractRenderState(g);
         g.centeredText(font, title, width / 2, height / 2 - 50, -1);
         g.centeredText(font, Component.literal("Forgotten? Ask for a new invite."), width / 2, height / 2 + 46, 0xFFA0A0A0);
     }

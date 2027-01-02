@@ -162,7 +162,7 @@ impl Pools {
         let mut same: FxHashMap<String, Arc<Element>> = FxHashMap::default();
         for name in f.names("template_pool")? {
             // Those of bastions are of no use elsewhere, and the others are of no use in the Nether.
-            if name != "empty" && name.starts_with("bastion/") != (f.dimension == Dimension::Nether) {
+            if name != "empty" && name.starts_with("bastion/") != (f.dimension.kind() == Dimension::Nether) {
                 continue;
             }
             let j = f.read("template_pool", &name)?;

@@ -1,6 +1,6 @@
 //! Spears: the jab, and the charge while the item is in use.
 
-use crate::combat::{after_hit, bonus, readiness};
+use crate::combat::{after_hit, bonus_by, readiness, shove};
 use crate::entity::ai::dragon;
 use crate::entity::living::{ENCHANTS, Gear};
 use crate::entity::physics::{Aim, Mover3};
@@ -43,7 +43,7 @@ fn targets(e: &Entity, w: &World, it: &Stack) -> Vec<i32> {
     let from = add(eyes, scale(look, near));
     let mut to = add(eyes, scale(look, num(&r[max], reach) * factor + dot(speed(e, w), look).max(0.0)));
     let mover = Mover3::NOBODY;
-    if let Some(h) = w.trace(eyes, to, Aim::Solid, mover) {
+    if let Some(h) = w.trace_within(eyes, to, Aim::Solid, mover) {
         to = h.at;
         if dist2(eyes, to) < dist2(eyes, from) {
             return Vec::new();
@@ -65,11 +65,12 @@ fn targets(e: &Entity, w: &World, it: &Stack) -> Vec<i32> {
                     at(b, p, z).is_some()
                 })
     };
+    let ride = w.bottom(e);
     let mut out = w.entities.find(&area, |o| {
-        if o.kind == vs_data::ids::entity::ENDER_DRAGON || o.id == me || o.is_dead() || o.is_spectator() || !target(o) || o.vehicle.is_some() && o.vehicle == e.vehicle {
+        if o.kind == vs_data::ids::entity::ENDER_DRAGON || o.id == me || o.is_dead() || o.is_spectator() || !target(o) || (o.vehicle.is_some() || !o.riders.is_empty()) && w.bottom(o) == ride {
             return false;
         }
-        if o.player().is_some_and(|p| p.mode.invulnerable() || e.player().is_some() && !w.env.rules.pvp) {
+        if o.player().is_some_and(|p| p.mode.invulnerable() || e.player().is_some() && (!w.env.rules.pvp || w.spares(e, o))) {
             return false;
         }
         reached(o.aabb())
@@ -97,7 +98,8 @@ fn hit(e: &mut Entity, w: &mut World, t: &mut Entity, off: bool, base: f32, char
         return false;
     }
     let weapon = e.gear(if off { Gear::OffHand } else { Gear::Hand }).clone();
-    let (mut base, mut extra) = (base, bonus(&weapon, t));
+    let by = Harm::from(damage::SPEAR, e);
+    let (mut base, mut extra) = (base, bonus_by(w, &weapon, t, e, &by, base));
     if e.player().is_some() && !charging {
         let ready = readiness(e);
         extra *= ready;
@@ -105,10 +107,9 @@ fn hit(e: &mut Entity, w: &mut World, t: &mut Entity, off: bool, base: f32, char
     }
     let old_vel = t.vel;
     w.strikes(e, t);
-    let by = Harm::from(damage::SPEAR, e);
-    let hurt = does.damage && t.hurt(w, by, base + extra);
+    let hurt = does.damage && w.lending(e, |w| t.hurt(w, by, base + extra));
     if does.push {
-        let more = (e.attr(attr::ATTACK_KNOCKBACK) as f32 + weapon.enchantment(Some(ENCHANTS.knockback)) as f32) / 2.0;
+        let more = shove(w, &weapon, t, e, &by, e.attr(attr::ATTACK_KNOCKBACK) as f32) / 2.0;
         let a = (e.yaw * (std::f32::consts::PI / 180.0)) as f64;
         let (x, z) = (mth::sin(a) as f64, -mth::cos(a) as f64);
         for push in [0.4f32, more].into_iter().filter(|p| *p > 0.0).map(|p| p as f64) {
@@ -116,12 +117,7 @@ fn hit(e: &mut Entity, w: &mut World, t: &mut Entity, off: bool, base: f32, char
             e.vel = [e.vel[0] * 0.6, e.vel[1], e.vel[2] * 0.6];
             e.flags.sprinting = false;
         }
-        if t.player().is_some() && t.sync_vel {
-            let m = t.motion_packet(t.vel);
-            t.p().send(&m);
-            t.sync_vel = false;
-            t.vel = old_vel;
-        }
+        crate::combat::push_player(e, w, t, old_vel);
     }
     let off_mount = does.dismount && t.vehicle.is_some() && !t.tag(EntityTag::CannotBeDismountedByItemUsage);
     if off_mount {
@@ -137,10 +133,10 @@ fn hit(e: &mut Entity, w: &mut World, t: &mut Entity, off: bool, base: f32, char
         e.wear_down(w, if off { Gear::OffHand } else { Gear::Hand }, weapon.info().weapon_damage);
     }
     if hurt {
-        after_hit(w, e, t, &weapon);
+        after_hit(w, e, t, &weapon, &by);
     }
     if e.player().is_some() {
-        e.p().exhaust(0.1);
+        e.tire(w, 0.1, "ATTACK");
     }
     true
 }
@@ -182,6 +178,7 @@ pub fn jab(e: &mut Entity, w: &mut World) {
 }
 
 fn lunge(e: &mut Entity, w: &mut World, it: &Stack) {
+    crate::charms::pierced(w, e, it);
     let l = it.enchantment(Some(ENCHANTS.lunge));
     let fed = e.player().is_none_or(|p| p.mode == crate::player::Mode::Creative || p.food.level >= 7);
     if l <= 0 || e.vehicle.is_some() || e.flags.gliding || e.in_water() || !fed {
@@ -189,7 +186,7 @@ fn lunge(e: &mut Entity, w: &mut World, it: &Stack) {
     }
     e.wear_down(w, Gear::Hand, 1);
     if e.player().is_some() {
-        e.p().exhaust(4.0 * l as f32);
+        e.tire(w, 4.0 * l as f32, "ENCHANTMENT_EFFECT");
     }
     let look = e.look();
     let by = 0.458 * l as f64;

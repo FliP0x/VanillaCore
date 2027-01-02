@@ -142,7 +142,7 @@ impl Geode {
         }
 
         // The noise of the whole cube at once.
-        let Some(noise) = w.making.as_ref().map(|m| m.geodes.clone()) else { return false };
+        let Some(noise) = w.making.as_ref().and_then(|m| m.geodes.clone()) else { return false };
         let wide = (self.high - self.low + 1) as usize;
         let cube = Volume::new([wide; 3], [p.x + self.low, p.y + self.low, p.z + self.low]);
         let mut rough = vec![0f32; cube.len()];
@@ -388,7 +388,8 @@ impl Stone {
         fits
     }
 
-    fn grow(&self, w: &mut World, mut p: BlockPos, tip: Dir, tall: i32, merged: bool) {
+    /// `attached` marks the block at the root as such.
+    fn grow(&self, w: &mut World, mut p: BlockPos, tip: Dir, tall: i32, merged: bool, attached: bool) {
         if !self.holds(w.get(p.rel(tip.opposite()))) {
             return;
         }
@@ -402,7 +403,10 @@ impl Stone {
                 _ => "middle",
             };
             let way = if tip == Dir::Up { "up" } else { "down" };
-            let s = info.state_with([("vertical_direction", way), ("thickness", part)].into_iter());
+            let mut s = info.state_with([("vertical_direction", way), ("thickness", part)].into_iter());
+            if attached && left == tall && s.get(Prop::Attached).is_some() {
+                s = s.with_bool(Prop::Attached, true);
+            }
             let wet = w.get(p).is_water();
             w.set(p, s.with_bool(Prop::Waterlogged, wet), flag::CLIENTS);
             p = p.rel(tip);
@@ -455,7 +459,7 @@ impl Drip {
             }
         }
         let tall = if r.next_float() < self.taller && wet_or_air(w.get(p.rel(tip))) { 2 } else { 1 };
-        self.stone.grow(w, p, tip, tall, false);
+        self.stone.grow(w, p, tip, tall, false, false);
         true
     }
 }
@@ -474,6 +478,10 @@ pub struct Drips {
     edge_chance: f32,
     edge: i32,
     center: i32,
+    /// On the floor, on the ceiling.
+    sides: [bool; 2],
+    attached: bool,
+    wet: bool,
 }
 
 impl Drips {
@@ -492,6 +500,9 @@ impl Drips {
             edge_chance: num(j, "chance_of_speleothem_at_max_distance_from_center", 0.0),
             edge: int(j, "max_distance_from_edge_affecting_chance_of_speleothem", 1),
             center: int(j, "max_distance_from_center_affecting_height_bias", 1),
+            sides: ["ceiling_only", "floor_only"].map(|k| j["placement_options"]["placement_mode"] != k),
+            attached: j["placement_options"]["base_block_transformer"] == "set_attached",
+            wet: j["placement_options"]["allow_water_placement"] != false,
         }
     }
 
@@ -516,7 +527,15 @@ impl Drips {
 
     #[allow(clippy::too_many_arguments)]
     fn pillar(&self, w: &mut World, r: &mut impl RandomSource, p: BlockPos, far: i32, wetness: f32, chance: f64, height: i32, density: f32) {
-        let Some((mut floor, ceiling)) = column(w, p, self.reach, wet_or_air, |s| !wet_or_air(s)) else { return };
+        let free = |s: State| if self.wet { wet_or_air(s) } else { s.is_air() };
+        let Some((mut floor, mut ceiling)) = column(w, p, self.reach, free, |s| !wet_or_air(s)) else { return };
+        // Spikes on one side only are never higher than the cave.
+        let mut height = height;
+        if self.sides != [true; 2] {
+            height = ceiling.zip(floor).map_or(height, |(c, f)| height.min(c - f - 1));
+            floor = floor.filter(|_| self.sides[0]);
+            ceiling = ceiling.filter(|_| self.sides[1]);
+        }
         if floor.is_none() && ceiling.is_none() {
             return;
         }
@@ -560,13 +579,17 @@ impl Drips {
             let meet = r.next_int_between_inclusive(low, high + 1);
             (hanging, standing) = (c - meet, meet - 1 - f);
         }
+        // Only as far as there is still room.
+        let room = |w: &World, y: i32, d: Dir, most: i32| (0..most).take_while(|i| free(w.get(at(y).rel_n(d, *i)))).count() as i32;
+        hanging = ceiling.map_or(hanging, |y| room(w, y - 1, Dir::Down, hanging));
+        standing = floor.map_or(standing, |y| room(w, y + 1, Dir::Up, standing));
         let whole = ceiling.zip(floor).map(|(c, f)| c - f - 1);
         let merged = r.next_bool() && hanging > 0 && standing > 0 && whole == Some(hanging + standing);
         if let Some(y) = ceiling {
-            self.stone.grow(w, at(y - 1), Dir::Down, hanging, merged);
+            self.stone.grow(w, at(y - 1), Dir::Down, hanging, merged, self.attached);
         }
         if let Some(y) = floor {
-            self.stone.grow(w, at(y + 1), Dir::Up, standing, merged);
+            self.stone.grow(w, at(y + 1), Dir::Up, standing, merged, self.attached);
         }
     }
 
@@ -604,8 +627,9 @@ impl Drips {
     }
 }
 
-/// Large columns of dripstone, bent by a wind.
+/// Large columns of dripstone or ice, bent by a wind.
 pub struct Dripstone {
+    what: State,
     through: Vec<bool>,
     reach: i32,
     radius: (i32, i32),
@@ -670,7 +694,7 @@ impl Cone {
         false
     }
 
-    fn place(&self, w: &mut World, r: &mut impl RandomSource, wind: &Wind) {
+    fn place(&self, w: &mut World, r: &mut impl RandomSource, wind: &Wind, what: State) {
         for x in -self.radius..=self.radius {
             for z in -self.radius..=self.radius {
                 let d = ((x * x + z * z) as f32).sqrt();
@@ -695,7 +719,7 @@ impl Cone {
                     let s = w.get(q);
                     if open(s) {
                         out = true;
-                        w.set(q, default_state(block::DRIPSTONE_BLOCK), flag::CLIENTS);
+                        w.set(q, what, flag::CLIENTS);
                     } else if out && s.tag(T::BaseStoneOverworld) {
                         break;
                     }
@@ -727,6 +751,7 @@ impl Dripstone {
     pub fn read(j: &Json) -> Self {
         let float = |k: &str| Float::read(&j[k]);
         Self {
+            what: default_state(state(&j["base_block"]).block()),
             through: block_set(&j["replaceable_blocks"]),
             reach: int(j, "floor_to_ceiling_search_range", 30),
             radius: Count::read(&j["column_radius"]).range(),
@@ -740,7 +765,7 @@ impl Dripstone {
     }
 
     pub fn place(&self, w: &mut World, r: &mut impl RandomSource, p: BlockPos) -> bool {
-        let edge = |s: State| s.is(block::DRIPSTONE_BLOCK) || self.through[s.block() as usize] || s.is(block::LAVA);
+        let edge = |s: State| s.is(self.what.block()) || self.through[s.block() as usize] || s.is(block::LAVA);
         let Some((Some(floor), Some(ceiling))) = column(w, p, self.reach, wet_or_air, edge) else { return false };
         let height = ceiling - floor - 1;
         if height < 4 {
@@ -764,10 +789,168 @@ impl Dripstone {
         }
         let good = both.each_mut().map(|c| c.anchor(w, &wind));
         for (c, _) in both.iter().zip(good).filter(|c| c.1) {
-            c.place(w, r, &wind);
+            c.place(w, r, &wind, self.what);
         }
         true
     }
+}
+
+// ---- crevasses ----
+
+/// A crack in the ice, partly full of water.
+pub struct Crevasse {
+    wide: i32,
+    long: i32,
+    fewest: usize,
+    /// How far the ground is looked for: from one step to the next, and around a step.
+    reach: [i32; 2],
+    twist: f32,
+    taper: f32,
+    turn: f32,
+    depth: Count,
+    fill: Count,
+    top: Provider,
+    fluid: Provider,
+    through: Test,
+    wall: Test,
+}
+
+/// A place where the crack goes down.
+struct Shaft {
+    top: BlockPos,
+    was: State,
+    low: i32,
+}
+
+type Shafts = std::collections::BTreeMap<(i32, i32), Shaft>;
+
+impl Crevasse {
+    pub fn read(f: &Files, j: &Json) -> Result<Self, DataError> {
+        let n = |k: &str| int(j, k, 1);
+        let part = |k: &str| num(j, k, 0.0);
+        Ok(Self {
+            wide: n("max_width"),
+            long: n("max_length"),
+            fewest: n("min_footprint") as usize,
+            reach: [n("cursor_surface_search_range"), n("column_surface_search_range")],
+            twist: part("twistiness"),
+            taper: part("tapering"),
+            turn: part("turn_factor"),
+            depth: Count::read(&j["carve_depth"]),
+            fill: Count::read(&j["fill_depth"]),
+            top: f.provider(&j["surface_block"])?,
+            fluid: f.provider(&j["fill_block"])?,
+            through: Test::read(&j["carvable_blocks"]),
+            wall: Test::read(&j["acceptable_barrier"]),
+        })
+    }
+
+    pub fn place(&self, w: &mut World, r: &mut impl RandomSource, p: BlockPos) -> bool {
+        let depth = self.depth.pick(r);
+        if p.y <= w.low() + depth {
+            return false;
+        }
+        let yaw = r.next_float() * (PI * 2.0);
+        let fill = self.fill.pick(r);
+        let mut all = Shafts::new();
+        for side in [0.0, PI] {
+            self.branch(w, r, p, depth, yaw + side, &mut all);
+        }
+        let all = connected(&all, p);
+        if all.len() < self.fewest {
+            return false;
+        }
+        let level = all.values().map(|s| s.top.y - 1).min().unwrap_or(p.y).min(p.y - fill);
+        for s in all.values() {
+            self.dig(w, r, &all, s, level);
+        }
+        true
+    }
+
+    /// The first ground under open air around a height.
+    fn ground(&self, w: &World, p: BlockPos, reach: i32) -> Option<BlockPos> {
+        let top = p.y + reach / 2;
+        let at = |y: i32| BlockPos::new(p.x, y, p.z);
+        let mut free = w.get(at(top + 1)).is_air();
+        for y in ((top - reach).max(w.low())..=top).rev() {
+            if free && self.through.holds(w, at(y)) {
+                return Some(at(y));
+            }
+            free = w.get(at(y)).is_air();
+        }
+        None
+    }
+
+    fn branch(&self, w: &World, r: &mut impl RandomSource, p: BlockPos, depth: i32, mut yaw: f32, all: &mut Shafts) {
+        let (mut x, mut y, mut z) = (p.x as f64, p.y, p.z as f64);
+        let mut bend = 0.0f32;
+        let steps = self.long / 2;
+        for step in 0..steps {
+            x += java::cos(yaw as f64);
+            z += java::sin(yaw as f64);
+            let way = r.next_gaussian() as f32;
+            bend = bend * 0.5 + way * r.next_float() * self.twist;
+            yaw += bend * self.turn;
+            let (bx, bz) = (floor(x), floor(z));
+            let Some(here) = self.ground(w, BlockPos::new(bx, y, bz), self.reach[0]) else { continue };
+            let size = 1.0 - step as f32 / steps as f32 * self.taper;
+            let radius = (self.wide as f32 * 0.5 * size).max(0.5);
+            let deepest = ((depth as f32 * size) as i32).max(1);
+            let n = radius.ceil() as i32;
+            for (dx, dz) in (-n..=n).flat_map(|x| (-n..=n).map(move |z| (x, z))) {
+                let at = (bx + dx, bz + dz);
+                if (dx * dx + dz * dz) as f64 > (radius * radius) as f64 || all.contains_key(&at) {
+                    continue;
+                }
+                let Some(top) = self.ground(w, BlockPos::new(at.0, here.y, at.1), self.reach[1]) else { continue };
+                let below = (1..deepest).take_while(|i| self.through.holds(w, top.add(0, -i, 0))).count() as i32;
+                all.insert(at, Shaft { top, was: w.get(top), low: top.y - below });
+            }
+            y = here.y;
+        }
+    }
+
+    fn dig(&self, w: &mut World, r: &mut impl RandomSource, all: &Shafts, s: &Shaft, level: i32) {
+        let mut any = false;
+        for y in (s.low..=s.top.y).rev() {
+            let p = BlockPos::new(s.top.x, y, s.top.z);
+            let fluid = self.fluid.maybe(w, r, p).filter(|_| y <= level);
+            if fluid.is_none() && Dir::HORIZONTAL.iter().any(|d| w.get(p.rel(*d)).has_fluid()) {
+                break;
+            }
+            let new = fluid.unwrap_or(AIR);
+            let open = |w: &World, q: BlockPos| !self.wall.holds(w, q) && !w.get(q).is(new.block());
+            for d in Dir::HORIZONTAL {
+                let q = p.rel(d);
+                if open(w, q) && !all.get(&(q.x, q.z)).is_some_and(|o| (o.low..=o.top.y).contains(&y)) {
+                    w.set(q, s.was, flag::CLIENTS);
+                }
+            }
+            w.set(p, new, flag::CLIENTS);
+            if fluid.is_some() && y == s.low && open(w, p.rel(Dir::Down)) {
+                w.set(p.rel(Dir::Down), s.was, flag::CLIENTS);
+            }
+            any = true;
+        }
+        if any && let Some(top) = self.top.maybe(w, r, s.top) {
+            w.set(s.top, top, flag::CLIENTS);
+        }
+    }
+}
+
+/// What hangs together with the start without steps higher than one block.
+fn connected(all: &Shafts, start: BlockPos) -> Shafts {
+    let beside = |p: BlockPos| Dir::HORIZONTAL.into_iter().filter_map(move |d| all.get(&(p.rel(d).x, p.rel(d).z)));
+    let flat = |s: &Shaft| beside(s.top).all(|o| (s.top.y - o.top.y).abs() <= 1);
+    let mut out = Shafts::new();
+    let mut open: Vec<&Shaft> = all.get(&(start.x, start.z)).into_iter().collect();
+    while let Some(s) = open.pop() {
+        if !out.contains_key(&(s.top.x, s.top.z)) && flat(s) {
+            out.insert((s.top.x, s.top.z), Shaft { ..*s });
+            open.extend(beside(s.top));
+        }
+    }
+    out
 }
 
 // ---- roots of azaleas ----

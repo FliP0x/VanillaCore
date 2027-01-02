@@ -12,7 +12,6 @@ use vs_net::nbt::{Compound, Nbt};
 /// Ties between entities. They have ids that last only as long as the server runs, so files hold UUIDs.
 #[derive(Clone, Copy, Debug)]
 pub enum Link {
-    Leash,
     Owner,
 }
 
@@ -27,7 +26,7 @@ fn read_numbers<const N: usize>(c: &Compound, k: &str) -> Option<[f64; N]> {
 }
 
 /// What all entities have in common.
-fn save_common(e: &Entity) -> Compound {
+pub fn save_common(e: &Entity) -> Compound {
     let mut c = Compound::new()
         .with("Pos", numbers(&e.pos))
         .with("Motion", numbers(&e.vel))
@@ -45,11 +44,17 @@ fn save_common(e: &Entity) -> Compound {
     if !e.tags.is_empty() {
         c.set("Tags", e.tags.iter().map(|t| Nbt::from(t.as_str())).collect::<Vec<_>>());
     }
+    if let Some(k) = &e.kept {
+        c.set("BukkitValues", (**k).clone());
+    }
     let f = &e.flags;
     for (k, on) in [("CustomNameVisible", f.name_shown), ("Silent", f.silent), ("NoGravity", f.no_gravity), ("Glowing", f.glowing)] {
         if on {
             c.set(k, true);
         }
+    }
+    if e.safe_until > e.ticks {
+        c.set("invulnerable_time", e.safe_until - e.ticks);
     }
     if e.frozen > 0 {
         c.set("TicksFrozen", e.frozen);
@@ -72,7 +77,7 @@ fn load_common(e: &mut Entity, c: &Compound) {
     let int = |k: &str| c.int(k).unwrap_or(0) as i32;
     e.fall = c.float("fall_distance").unwrap_or(0.0);
     e.fire = int("Fire");
-    e.air = c.int("Air").unwrap_or(300) as i32;
+    e.air = c.int("Air").map_or(e.air, |a| a as i32);
     e.on_ground = int("OnGround") != 0;
     e.frozen = int("TicksFrozen");
     e.portal_wait = int("PortalCooldown");
@@ -81,6 +86,7 @@ fn load_common(e: &mut Entity, c: &Compound) {
     }
     e.name = c.get("CustomName").cloned();
     e.tags = c.list("Tags").iter().filter_map(Nbt::as_str).map(str::to_owned).collect();
+    e.kept = c.compound("BukkitValues").map(|k| Box::new(k.clone()));
     let f = &mut e.flags;
     (f.invulnerable, f.name_shown, f.silent) = (int("Invulnerable") != 0, int("CustomNameVisible") != 0, int("Silent") != 0);
     (f.no_gravity, f.glowing) = (int("NoGravity") != 0, int("Glowing") != 0);
@@ -104,6 +110,11 @@ pub fn yaw(c: &Compound) -> f32 {
 }
 
 /// An entity with its riders, or `None` if it is not kept.
+/// What only this server knows of somebody, in their file.
+pub(crate) fn own(c: &Compound) -> Option<&Compound> {
+    c.compound(OWN)
+}
+
 pub fn save(w: &World, e: &Entity) -> Option<Compound> {
     let (what, body) = match &e.body {
         Body::Player(_) | Body::Bolt(_) | Body::Eye(_) | Body::Fangs(_) => return None,
@@ -115,10 +126,13 @@ pub fn save(w: &World, e: &Entity) -> Option<Compound> {
         Body::Mob(b) => ("mob", b.save()),
         Body::Shot(b) if b.hook.is_some() => return None,
         Body::Shot(b) => ("shot", b.save()),
+        // Leads know their fence.
+        Body::Vehicle(_) if e.kind == vs_data::ids::entity::LEASH_KNOT => return None,
         Body::Vehicle(b) => ("vehicle", b.save()),
         Body::Cloud(b) => ("cloud", b.save()),
         Body::Drop(b) => ("drop", b.save()),
         Body::Show(b) => ("show", b.save()),
+        Body::Display(_) | Body::Touch(_) => ("display", Compound::new().into()),
     };
     if e.removed || e.living.as_ref().is_some_and(|l| l.dead && l.health <= 0.0) {
         return None;
@@ -126,7 +140,6 @@ pub fn save(w: &World, e: &Entity) -> Option<Compound> {
     let mut own = Compound::new().with("what", what).with("body", body).with("ticks", e.ticks);
     let uuid = |id: Option<i32>| id.and_then(|i| w.entities.get(i)).map(|o| o.uuid);
     let link = match &e.body {
-        Body::Mob(m) => uuid(m.leash).map(|u| ("leash", u)),
         Body::Shot(s) => uuid(s.owner).map(|u| ("owner", u)),
         Body::Tnt(t) => uuid(t.owner).map(|u| ("owner", u)),
         Body::Cloud(c) => uuid(c.owner).map(|u| ("owner", u)),
@@ -135,9 +148,19 @@ pub fn save(w: &World, e: &Entity) -> Option<Compound> {
     if let Some((k, u)) = link {
         own.set(k, u.save());
     }
+    if let Some((k, n)) = crate::entity::lead::save(e) {
+        own.set(k, n);
+    }
+    if !matches!(e.why, "" | "default") {
+        own.set("why", e.why);
+    }
+    if let Some(x) = &e.whim {
+        own.set("whim", x.save());
+    }
     let mut c = save_common(e);
     c.set("id", format!("minecraft:{}", data().entities[e.kind as usize].name).as_str());
     c.set(OWN, own);
+    crate::entity::display::write(e, &mut c);
     let riders: Vec<Nbt> = e.riders.iter().filter_map(|r| w.entities.get(*r)).filter_map(|r| save(w, r)).map(Nbt::from).collect();
     if !riders.is_empty() {
         c.set("Passengers", riders);
@@ -148,7 +171,7 @@ pub fn save(w: &World, e: &Entity) -> Option<Compound> {
 impl World {
     /// Everything in a chunk that is kept, without players and what they ride alone. Riders go with what they ride.
     pub fn save_entities(&self, pos: ChunkPos) -> Vec<Nbt> {
-        self.entities.in_chunk(pos).into_iter().filter_map(|id| self.entities.get(id)).filter(|e| e.vehicle.is_none() && (e.riders.is_empty() || matches!(e.body, Body::Show(_)) || self.players_on(e) != 1)).filter_map(|e| save(self, e)).map(Nbt::from).collect()
+        self.entities.in_chunk(pos).into_iter().filter_map(|id| self.entities.get(id)).filter(|e| !e.whim.as_ref().is_some_and(|w| w.unsaved)).filter(|e| e.vehicle.is_none() && (e.riders.is_empty() || matches!(e.body, Body::Show(_)) || self.players_on(e) != 1)).filter_map(|e| save(self, e)).map(Nbt::from).collect()
     }
 
     pub fn load_entities(&mut self, list: &[Nbt]) {
@@ -163,6 +186,7 @@ impl World {
         c.set("Pos", numbers(&at));
         if let Some(mut own) = c.compound(OWN).cloned() {
             own.remove("leash");
+            own.remove("knot");
             c.set(OWN, own);
         }
         self.load_entity(&c, None)
@@ -195,6 +219,7 @@ impl World {
                     "drop" => Body::Drop(Default::default()),
                     "show" => Body::Show(Default::default()),
                     "plain" => Body::Plain,
+                    "display" => crate::entity::display::body(kind)?,
                     _ => return None,
                 };
                 Entity::new(self, kind, pos, body)
@@ -212,18 +237,25 @@ impl World {
                 Body::Cloud(b) => b.load(n),
                 Body::Drop(b) => b.load(n),
                 Body::Show(b) => b.load(n),
-                Body::Plain | Body::Player(_) | Body::Eye(_) | Body::Fangs(_) | Body::Bolt(Bolt { .. }) => {}
+                Body::Plain | Body::Display(_) | Body::Touch(_) | Body::Player(_) | Body::Eye(_) | Body::Fangs(_) | Body::Bolt(Bolt { .. }) => {}
             }
         }
+        if let Some(n) = own.get("whim") {
+            e.whim().load(n);
+            e.no_physics |= e.is_ghost();
+        }
         load_common(&mut e, c);
+        crate::entity::display::read(&mut e, c);
         e.ticks = own.int("ticks").unwrap_or(0) as i32;
+        e.safe_until = e.ticks + c.int("invulnerable_time").unwrap_or(0) as i32;
         e.first_tick = false;
         e.resize();
         if self.entities.by_uuid(e.uuid).is_some() {
             return None;
         }
         crate::entity::ai::village::return_to_places(&e, self);
-        let id = self.add_entity(e);
+        e.why = own.str("why").map_or("default", crate::rare::origin);
+        let id = self.put_entity(e);
         crate::raid::returned(self, id);
         if let Some(b) = below {
             if let Some(e) = self.entities.get_mut(id) {
@@ -233,12 +265,13 @@ impl World {
                 v.riders.push(id);
             }
         }
-        for (k, link) in [("leash", Link::Leash), ("owner", Link::Owner)] {
-            if let Some(n) = own.get(k) {
-                let mut u = 0u128;
-                u.load(n);
-                self.links.push((id, link, u));
-            }
+        if let Some(n) = own.get("owner") {
+            let mut u = 0u128;
+            u.load(n);
+            self.links.push((id, Link::Owner, u));
+        }
+        if let Some(e) = self.entities.get_mut(id) {
+            e.lead = crate::entity::lead::load(own);
         }
         for r in c.list("Passengers").iter().filter_map(Nbt::as_compound) {
             self.load_entity(r, Some(id));
@@ -277,9 +310,6 @@ impl World {
             let Some(o) = self.entities.by_uuid(*u) else { return true };
             if let Some(e) = self.entities.get_mut(*id) {
                 match (&mut e.body, link) {
-                    (Body::Mob(m), Link::Leash) => {
-                        m.leash = Some(o);
-                    }
                     (Body::Shot(s), Link::Owner) => s.owner = Some(o),
                     (Body::Tnt(t), Link::Owner) => t.owner = Some(o),
                     (Body::Cloud(c), Link::Owner) => c.owner = Some(o),
@@ -294,9 +324,8 @@ impl World {
 
 // ---- players ----
 
-pub fn save_player(e: &mut Entity) -> Compound {
-    let mut c = save_common(e);
-    let p = e.p();
+/// What Mojang's files say about a player beyond what they say about everybody.
+pub fn of_player(p: &crate::player::Player, c: &mut Compound) {
     c.set("playerGameType", p.mode as i32);
     c.set("XpLevel", p.xp_level);
     c.set("XpP", p.xp_progress);
@@ -311,7 +340,13 @@ pub fn save_player(e: &mut Entity) -> Compound {
     c.set("Inventory", crate::block_entity::saved_items(&p.inv.slots[..36]));
     c.set("recipeBook", p.book.save());
     c.set("EnderItems", crate::block_entity::saved_items(&p.ender));
-    let mut own = Compound::new().with("worn", p.inv.slots[36..].iter().map(Save::save).collect::<Vec<_>>()).with("flying", p.flying).with("awake", p.awake).with("warnings", p.warnings.save());
+}
+
+pub fn save_player(e: &mut Entity) -> Compound {
+    let mut c = save_common(e);
+    let p = e.p();
+    of_player(p, &mut c);
+    let mut own = Compound::new().with("worn", p.inv.slots[36..].iter().map(Save::save).collect::<Vec<_>>()).with("flying", p.flying).with("warnings", p.warnings.save());
     let aside = crate::menu::aside(p);
     if !aside.is_empty() {
         own.set("aside", aside.iter().map(Save::save).collect::<Vec<_>>());
@@ -333,7 +368,11 @@ pub fn save_player(e: &mut Entity) -> Compound {
     if let Some(at) = p.nether_from {
         own.set("nether_from", numbers(&at));
     }
+    if !p.plugins.is_empty() {
+        own.set("plugins", crate::plugins::save(&p.plugins));
+    }
     own.set("advancements", p.feats.save());
+    own.set("stats", p.counts.save());
     c.set("seenCredits", p.seen_credits);
     c.set(OWN, own);
     c
@@ -368,8 +407,13 @@ pub fn load_player(e: &mut Entity, c: &Compound) {
             s.load(n);
             s
         }).collect();
+        p.plugins = own.compound("plugins").map(crate::plugins::load).unwrap_or_default();
         p.flying = own.int("flying") == Some(1) && p.mode.may_fly();
-        p.awake = own.int("awake").unwrap_or(0) as i32;
+        match own.compound("stats") {
+            Some(c) => p.counts.load(c),
+            // Older versions only knew how long somebody had not slept.
+            None => p.counts.add(crate::stats::Stat::general(vs_data::ids::custom_stat::TIME_SINCE_REST), own.int("awake").unwrap_or(0) as i32),
+        }
         if let Some(c) = own.compound("advancements") {
             p.feats.load(c);
         }

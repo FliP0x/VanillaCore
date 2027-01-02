@@ -67,9 +67,25 @@ static MALUS: LazyLock<Vec<[f32; WAYS]>> = LazyLock::new(|| {
                 c[i] = *v;
             }
         }
+        if e.name.ends_with("frog") {
+            // The original raises this, but its first search for a path lowers it for good.
+            c[Way::Water as usize] = 0.0;
+        }
         c
     };
     data().entities.iter().map(of).collect()
+});
+
+/// The same while those at home on land and in water look for a path: they would rather swim than walk.
+static AMPHIBIOUS: LazyLock<Vec<[f32; WAYS]>> = LazyLock::new(|| {
+    let of = |c: &[f32; WAYS]| {
+        let mut c = *c;
+        c[Way::Water as usize] = 0.0;
+        c[Way::Walkable as usize] = 6.0;
+        c[Way::WaterBorder as usize] = 4.0;
+        c
+    };
+    MALUS.iter().map(of).collect()
 });
 
 pub fn cost(kind: u16, way: Way) -> f32 {
@@ -281,7 +297,8 @@ pub fn find(w: &World, m: &Walker, target: BlockPos, reach: i32, far: f32) -> Op
         let rail = |y| way_at(w, at.x, y, at.z) == Way::Rail;
         let size = ((m.e.width + 1.0).floor() as i32, (m.e.height + 1.0).floor() as i32);
         let on_rail = rail(at.y) || rail(at.y - 1);
-        Finder { w, m, costs: &MALUS[m.e.kind as usize], b, size, on_rail }.run(target, reach, far)
+        let costs = if m.gait == Gait::Both { &AMPHIBIOUS } else { &MALUS };
+        Finder { w, m, costs: &costs[m.e.kind as usize], b, size, on_rail }.run(target, reach, far)
     })
 }
 
@@ -556,6 +573,18 @@ impl Finder<'_> {
             let n = self.node(b[0].floor() as i32, (b[1] + 0.5).floor() as i32, b[2].floor() as i32);
             return Some(n);
         }
+        if self.m.gait == Gait::Both && e.in_water() {
+            // Where it is, not on the ground below.
+            let b = e.aabb();
+            let up = if e.kind == vs_data::ids::entity::FROG { 0.0 } else { 0.5 };
+            let p = BlockPos::new(b[0].floor() as i32, (b[1] + up).floor() as i32, b[2].floor() as i32);
+            let way = self.way(p.x, p.y, p.z);
+            let n = self.node(p.x, p.y, p.z);
+            let malus = self.cost(way);
+            let x = &mut self.b.nodes[n as usize];
+            (x.way, x.malus) = (way, malus);
+            return Some(n);
+        }
         let mut y = at.y;
         let on_lava = e.kind == vs_data::ids::entity::STRIDER;
         if on_lava && self.w.get(at).is_lava() {
@@ -647,7 +676,7 @@ impl Finder<'_> {
         if self.m.gait == Gait::Both {
             for dy in [1, -1] {
                 let way = self.way(p.x, p.y + dy, p.z);
-                if matches!(way, Way::Water | Way::WaterBorder) && self.cost(way) >= 0.0 {
+                if way == Way::Water && self.cost(way) >= 0.0 {
                     let i = self.valued(p.x, p.y + dy, p.z, way, self.cost(way));
                     if !self.b.nodes[i as usize].closed {
                         out.push(i);

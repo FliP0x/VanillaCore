@@ -102,7 +102,7 @@ final class Surveyor {
         BlockState s = c.getBlockState(p.set(x, y, z));
         int col = colours.of(m, s, p);
         float light = north == Integer.MIN_VALUE || north == y ? 1 : north < y ? 1.13f : .84f;
-        if (s.getFluidState().is(Fluids.WATER) || s.getFluidState().is(Fluids.FLOWING_WATER)) {
+        if (s.getFluidState().is(Fluids.WATER)) {
             int water = colours.of(m, Blocks.WATER.defaultBlockState(), p), depth = 1;
             while (depth < 24 && !c.getBlockState(p.set(x, y - depth, z)).getFluidState().isEmpty()) depth++;
             int floor = colours.of(m, c.getBlockState(p.set(x, y - depth, z)), p);

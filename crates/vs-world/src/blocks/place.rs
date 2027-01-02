@@ -171,7 +171,7 @@ pub fn state_for(w: &mut World, b: u16, c: &Place) -> Option<State> {
     Some(match info.kind {
         BedBlock | StrawBedBlock => {
             let head = pos.rel(toward);
-            if !c.can_replace(w, w.get(head)) {
+            if !c.can_replace(w, w.get(head)) || !w.env.border().has(head) {
                 return None;
             }
             facing(toward)
@@ -187,7 +187,7 @@ pub fn state_for(w: &mut World, b: u16, c: &Place) -> Option<State> {
             let d = c.looking().into_iter().filter(|d| d.is_horizontal()).find(|d| !c.can_replace(w, w.get(pos.rel(*d))))?;
             base.with_bool(Prop::Powered, w.has_signal(pos)).with(Prop::Facing, d.opposite().id())
         }
-        AmethystClusterBlock | LightningRodBlock | WeatheringLightningRodBlock => wet(facing(c.face)),
+        AmethystClusterBlock | IceCrystalBlock | LightningRodBlock | WeatheringLightningRodBlock => wet(facing(c.face)),
         AnvilBlock => facing(toward.clockwise()),
         BambooStalkBlock => return plants::bamboo_for(w, pos),
         BannerBlock => base.with(Prop::Rotation, segment(c.yaw + 180.0)),
@@ -362,6 +362,12 @@ pub fn state_for(w: &mut World, b: u16, c: &Place) -> Option<State> {
         SlabBlock | WeatheringCopperSlabBlock => wet(base.with(Prop::Type, if c.upper_half() { val::TOP } else { val::BOTTOM })),
         SnowLayerBlock if here.is(b) => here.with(Prop::Layers, (here.val(Prop::Layers) + 1).min(8)),
         GrassBlock | MyceliumBlock | SnowyBlock => base.with_bool(Prop::Snowy, w.get(pos.rel(Dir::Up)).tag(BlockTag::Snow)),
+        JukeboxBlock => super::container::jukebox_mode(w, base, pos),
+        IcicleBlock => {
+            let default = if c.pitch < 0.0 { Dir::Down } else { Dir::Up };
+            let s = super::dripstone::state_for(w, base, pos, default, !c.sneaking)?;
+            wet(s.with_bool(Prop::Attached, super::dripstone::starts(w, s, pos)))
+        }
         PointedDripstoneBlock | SulfurSpikeBlock => {
             let default = if c.pitch < 0.0 { Dir::Down } else { Dir::Up };
             wet(super::dripstone::state_for(w, base, pos, default, !c.sneaking)?)

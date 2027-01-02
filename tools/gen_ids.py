@@ -1,11 +1,11 @@
-"""Writes crates/vs-data/src/ids.rs: numeric ids for the names in Mojang's 26.3 reports."""
+"""Writes crates/vs-data/src/ids.rs: numeric ids for the names in Mojang's 26.4.1 reports."""
 import json, re, pathlib
 root = pathlib.Path(__file__).resolve().parent.parent
-rep = root / 'reference/26.3/datagen/generated/reports'
+rep = root / 'reference/26.4.1/datagen/generated/reports'
 reg = json.loads((rep / 'registries.json').read_text('utf8'))
 packets = json.loads((rep / 'packets.json').read_text('utf8'))
 blocks = json.loads((rep / 'blocks.json').read_text('utf8'))
-game = json.loads((root / 'reference/26.3/gamedata/gamedata.json').read_text('utf8'))
+game = json.loads((root / 'reference/26.4.1/gamedata/gamedata.json').read_text('utf8'))
 strip = lambda n: n.split(':', 1)[-1]
 const = lambda n: re.sub(r'\W', '_', strip(n)).upper()
 camel = lambda n: ''.join(p[:1].upper() + p[1:] for p in re.split(r'\W|_', strip(n)))
@@ -29,7 +29,7 @@ def enum(name, names, doc):
 for mod, key, ty in [('block', 'block', 'u16'), ('item', 'item', 'u16'), ('entity', 'entity_type', 'u16'), ('sound', 'sound_event', 'u16'),
                      ('block_entity', 'block_entity_type', 'u8'), ('menu', 'menu', 'u8'), ('effect', 'mob_effect', 'u8'),
                      ('attribute', 'attribute', 'u8'), ('particle', 'particle_type', 'u8'), ('component', 'data_component_type', 'u8'),
-                     ('fluid', 'fluid', 'u8'), ('game_event', 'game_event', 'u8')]:
+                     ('fluid', 'fluid', 'u8'), ('game_event', 'game_event', 'u8'), ('custom_stat', 'custom_stat', 'u8')]:
     module(mod, [(k, v['protocol_id']) for k, v in reg['minecraft:' + key]['entries'].items()], ty)
 for table, key in [('SOUND_NAMES', 'sound_event'), ('ATTRIBUTE_NAMES', 'attribute'), ('EFFECT_NAMES', 'mob_effect'), ('COMPONENT_NAMES', 'data_component_type'),
                    ('BLOCK_ENTITY_NAMES', 'block_entity_type'), ('POTION_NAMES', 'potion'), ('PARTICLE_NAMES', 'particle_type')]:

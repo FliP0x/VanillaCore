@@ -5,14 +5,16 @@
 Every scene starts a fresh server with a new world on 6 cores (12 threads), the size of an i7-8700. The players run on
 the other cores. Needs target/bench/jars and target/bench/mods (see README.md). Results go to target/bench/results.jsonl.
 """
-import argparse, ctypes, ctypes.wintypes as wt, json, os, pathlib, queue, re, shutil, statistics, subprocess, threading, time, traceback
+import argparse, ctypes, ctypes.wintypes as wt, json, os, pathlib, queue, re, shutil, statistics, subprocess, threading, time, traceback, winreg
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 B = ROOT / 'target/bench'
 SERVER_CPUS, PLAYER_CPUS = 0xFFF, 0xFFF000
 K = ctypes.windll.kernel32
 K.GetCurrentProcess.restype = wt.HANDLE
 K.SetProcessAffinityMask.argtypes = [wt.HANDLE, ctypes.c_size_t]
-K.GetProcessTimes.argtypes = [wt.HANDLE] + [ctypes.POINTER(wt.FILETIME)] * 4
+K.QueryProcessCycleTime.argtypes = [wt.HANDLE, ctypes.POINTER(ctypes.c_uint64)]
+with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r'HARDWARE\DESCRIPTION\System\CentralProcessor\0') as k:
+    HZ = winreg.QueryValueEx(k, '~MHz')[0] * 1e6
 JAVA = str(next((ROOT / 'reference/tools/jdk25').iterdir()) / 'bin/java.exe')
 # What Paper recommends for every Java server.
 FLAGS = ('-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:+AlwaysPreTouch '
@@ -36,7 +38,7 @@ class Server:
             shutil.rmtree(self.dir / w, ignore_errors=True)
         if name == 'vc':
             (self.dir / 'settings.json').write_text('{"view_distance":10,"simulation_distance":10}')
-            args = [exe, '--listen', f'127.0.0.1:{port}', '--data', ROOT / 'reference/26.3', '--world', self.dir / 'world', '--settings-file', self.dir / 'settings.json',
+            args = [exe, '--listen', f'127.0.0.1:{port}', '--data', ROOT / 'reference/26.4.1', '--world', self.dir / 'world', '--settings-file', self.dir / 'settings.json',
                     '--flat', str(flat).lower(), '--seed', 4711, '--accounts', 'false']
         else:
             (self.dir / 'eula.txt').write_text('eula=true\n')
@@ -49,7 +51,7 @@ class Server:
             if name == 'fabric':
                 shutil.rmtree(self.dir / 'mods', ignore_errors=True)
                 shutil.copytree(B / 'mods', self.dir / 'mods')
-            jar = ROOT / 'reference/26.3/server.jar' if name == 'vanilla' else B / f'jars/{name}.jar'
+            jar = ROOT / 'reference/26.4.1/server.jar' if name == 'vanilla' else B / f'jars/{name}.jar'
             args = [JAVA, f'-Xms{memory}', f'-Xmx{memory}', *FLAGS, '-jar', jar, 'nogui']
         self.log = []
         self.p = start(args, self.dir, SERVER_CPUS)
@@ -80,9 +82,10 @@ class Server:
             time.sleep(.05)
 
     def cpu(self):
-        t = [wt.FILETIME() for _ in range(4)]
-        K.GetProcessTimes(int(self.p._handle), *map(ctypes.byref, t))
-        return sum((x.dwHighDateTime << 32 | x.dwLowDateTime) / 1e7 for x in t[2:])
+        """Seconds of processor so far. The usual times grow in steps of 15 ms, too coarse for a server that has little to do."""
+        n = ctypes.c_uint64()
+        K.QueryProcessCycleTime(int(self.p._handle), ctypes.byref(n))
+        return n.value / HZ
 
     def memory(self):
         out = subprocess.run(['powershell', '-NoProfile', '-Command', f'(Get-Process -Id {self.p.pid}).PrivateMemorySize64'], capture_output=True, text=True).stdout
@@ -226,7 +229,7 @@ def scene(name, which, port, a):
                 high.append(float(m[4]))
         cpu, seen = (s.cpu() - c) / (time.time() - t), w.stats()
         r = {'server': name, 'scene': which, 'quick': a.quick, 'ms': round(statistics.mean(means), 2) if means else None, 'p99': max(high, default=None), 'tps': seen['tps'], 'longest_20_ticks': seen['longest_20_ticks'],
-             'cores': round(cpu, 2), 'memory_mb': s.memory(), 'players': seen, 'errors': errors[:3], 'when': time.strftime('%Y-%m-%d %H:%M')}
+             'cores': round(cpu, 3), 'memory_mb': s.memory(), 'players': seen, 'errors': errors[:3], 'when': time.strftime('%Y-%m-%d %H:%M')}
         with open(B / 'results.jsonl', 'a') as f:
             f.write(json.dumps(r) + '\n')
         return r

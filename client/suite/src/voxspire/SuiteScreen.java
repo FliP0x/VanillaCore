@@ -115,14 +115,14 @@ public final class SuiteScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mx, int my, float part) {
-        super.extractBackground(g, mx, my, part);
+    public void extractBackground(GuiGraphicsExtractor g) {
+        super.extractBackground(g);
         Canvas.panel(g, (width - WIDE) / 2 - 6, top - 44, (width + WIDE) / 2 + 6, top + 6 * ROW + 26);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float part) {
-        super.extractRenderState(g, mx, my, part);
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        super.extractRenderState(g);
         g.centeredText(font, title, width / 2, top - 38, Canvas.TEXT);
         int l = (width - WIDE) / 2;
         for (int i = 0; i < rows.size(); i++) {

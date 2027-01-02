@@ -45,6 +45,8 @@ pub struct StateInfo {
     pub dampening: u8,
     pub fluid: u8,
     pub fluid_amount: u8,
+    /// Whether the fluid does not flow away.
+    pub source: bool,
     pub push: Push,
     /// Index into `GameData::instruments`.
     pub instrument: u8,
@@ -166,8 +168,20 @@ impl BlockInfo {
         })
     }
 
+    /// Its properties and what each can be, in the order in which the states are numbered.
+    pub fn choices(&self) -> impl Iterator<Item = (Prop, &[u8])> {
+        self.props.iter().map(|p| (p.prop, &p.values[..]))
+    }
+
     pub fn allows(&self, p: Prop, v: u8) -> bool {
         self.props.iter().any(|i| i.prop == p && i.values.contains(&v))
+    }
+
+    /// The saved spelling of a value of one of its properties.
+    pub fn value_name(&self, p: Prop, v: u8) -> String {
+        // The sides of redstone wire go up, those of a fence are there or not.
+        let up = v == 1 && self.props.iter().any(|i| i.prop == p && i.values.len() == 3) && matches!(p, Prop::North | Prop::East | Prop::South | Prop::West);
+        if up { "up".into() } else { value_name(p, v) }
     }
 
     /// A property and its value by their saved names, if the block has them.
@@ -223,6 +237,8 @@ pub struct ItemInfo {
     pub modifiers: Vec<Modifier>,
     /// Equipment slot name, such as `head`.
     pub slot: Option<String>,
+    /// For how many seconds a blow with it keeps others from blocking.
+    pub breaks_shield: f32,
     /// Default components, as in Mojang's report.
     pub components: Value,
 }
@@ -437,11 +453,15 @@ pub type Box6 = [f64; 6];
 
 #[derive(Debug)]
 pub struct GameData {
+    /// The kinds of tags that data packs have changed.
+    pub changed: Vec<String>,
     pub states: Vec<StateInfo>,
     pub blocks: Vec<BlockInfo>,
     pub items: Vec<ItemInfo>,
     pub entities: Vec<EntityInfo>,
     pub damages: Vec<DamageInfo>,
+    /// Sounds of animals with voices of their own, by registry and number, for the grown up and the young.
+    voices: HashMap<String, Vec<[HashMap<String, u16>; 2]>>,
     pub shapes: Vec<Vec<Box6>>,
     pub instruments: Vec<Instrument>,
     pub biomes: Vec<String>,
@@ -590,7 +610,12 @@ pub fn value_name(p: Prop, v: u8) -> String {
             return (*n).to_owned();
         }
     }
-    v.to_string()
+    // Everything else is a number, or yes and no.
+    let number = matches!(p, Prop::Age | Prop::Bites | Prop::Candles | Prop::Charges | Prop::Delay | Prop::Distance | Prop::Dusted | Prop::Eggs | Prop::FlowerAmount | Prop::Hatch | Prop::HoneyLevel | Prop::Hydration | Prop::Layers | Prop::Level | Prop::Moisture | Prop::Note | Prop::Pickles | Prop::Power | Prop::Rotation | Prop::SegmentAmount | Prop::Stage);
+    match v {
+        0 | 1 if !number => (v == 1).to_string(),
+        _ => v.to_string(),
+    }
 }
 
 impl GameData {
@@ -672,6 +697,10 @@ impl GameData {
 
         let mut states = Vec::with_capacity(raw.states.len());
         for (i, s) in raw.states.into_iter().enumerate() {
+            let id = crate::StateId(i as u16);
+            // Other blocks only hold still fluids.
+            let liquid = ["minecraft:water", "minecraft:lava"].contains(&source.block(source.state(id).block).name.as_str());
+            let flows = liquid && source.property(id, "level") != Some("0");
             states.push(StateInfo {
                 block: block_names[&bare(&source.block(source.state(crate::StateId(i as u16)).block).name)],
                 collision: s.0,
@@ -683,12 +712,52 @@ impl GameData {
                 flags: s.6,
                 fluid: s.7,
                 fluid_amount: s.8,
+                source: s.7 != 0 && !flows,
                 push: [Push::PushPull, Push::Push, Push::Popped, Push::Immovable, Push::IgnoreEntity][s.9 as usize],
                 sturdy: s.10,
                 instrument: s.11,
             });
         }
 
+        // Data packs may have changed what is in tags. Then all of that kind are read again, as they are within each other.
+        let kinds: Vec<String> = raw.tags.keys().cloned().collect();
+        let changed: Vec<String> = crate::files::tags_changed(kinds.iter().map(String::as_str)).into_iter().map(str::to_owned).collect();
+        for kind in &changed {
+            let number = |n: &str| match kind.as_str() {
+                "block" => block_names.get(n).copied(),
+                "item" => item_names.get(n).copied(),
+                "entity_type" => entity_names.get(n).copied(),
+                k => raw.dynamic.get(&format!("minecraft:{k}"))?.iter().position(|e| bare(e) == n).map(|i| i as u16),
+            };
+            let folder = format!("tags/{kind}");
+            let files = crate::files::all(root, &folder).map_err(|e| DataError::Io(folder, e))?;
+            let mut texts: HashMap<String, Vec<String>> = HashMap::new();
+            for (name, path) in files {
+                let raw = crate::files::read(&path).map_err(|e| DataError::Io(name.clone(), e))?;
+                let j: Value = serde_json::from_slice(&raw).map_err(|e| DataError::Json(name.clone(), e))?;
+                texts.insert(name, j["values"].as_array().into_iter().flatten().filter_map(|v| Some(v.as_str().or(v["id"].as_str())?.to_owned())).collect());
+            }
+            fn gather(texts: &HashMap<String, Vec<String>>, tag: &str, number: &dyn Fn(&str) -> Option<u16>, seen: &mut Vec<String>, out: &mut Vec<u16>) {
+                if seen.iter().any(|s| s == tag) {
+                    return;
+                }
+                seen.push(tag.to_owned());
+                for v in texts.get(tag).into_iter().flatten() {
+                    match v.strip_prefix('#') {
+                        Some(t) => gather(texts, &bare(t), number, seen, out),
+                        None => out.extend(number(&bare(v)).filter(|n| !out.contains(n))),
+                    }
+                }
+            }
+            let mut all: HashMap<String, Vec<u16>> = HashMap::new();
+            for name in texts.keys() {
+                let mut out = Vec::new();
+                gather(&texts, name, &number, &mut Vec::new(), &mut out);
+                all.insert(name.clone(), out);
+            }
+            // Those that only the game itself fills, if there are any, stay.
+            raw.tags.entry(kind.clone()).or_default().extend(all);
+        }
         let block_ids = &raw.tags["block"];
         let mut items = Vec::with_capacity(raw.items.len());
         for (id, it) in raw.items.into_iter().enumerate() {
@@ -774,6 +843,7 @@ impl GameData {
                     })
                     .collect(),
                 slot: c["minecraft:equippable"]["slot"].as_str().map(str::to_owned),
+                breaks_shield: num(&c["minecraft:weapon"]["disable_blocking_for_seconds"]) as f32,
                 components: c,
                 name,
             });
@@ -787,21 +857,55 @@ impl GameData {
         }
         let folder = root.join("datagen/generated/data/minecraft/damage_type");
         let damages = raw.dynamic["minecraft:damage_type"].iter().map(|n| read(&folder, &format!("{}.json", bare(n)))).collect::<Result<_, _>>()?;
+        // Lists the generated file leaves out. The game numbers them by name.
+        let names = |of: &str| -> Result<Vec<String>, DataError> {
+            let folder = root.join("datagen/generated/data/minecraft").join(of);
+            let files = crate::files::list(&folder).map_err(|e| DataError::Io(folder.display().to_string(), e))?;
+            let mut all: Vec<String> = files.iter().filter_map(|f| Some(f.0.file_name()?.to_str()?.strip_suffix(".json")?.to_owned())).collect();
+            all.sort();
+            Ok(all)
+        };
+        let mut more = vec![("zombie_nautilus_variant".to_owned(), names("zombie_nautilus_variant")?)];
+        let mut voices = HashMap::new();
+        for of in ["wolf", "cat", "pig", "cow", "chicken"].map(|n| format!("{n}_sound_variant")) {
+            let folder = root.join("datagen/generated/data/minecraft").join(&of);
+            let mut all = Vec::new();
+            more.push((of.clone(), names(&of)?));
+            for n in names(&of)? {
+                let v: Value = read(&folder, &format!("{n}.json"))?;
+                let set = |v: &Value| -> HashMap<String, u16> {
+                    v.as_object().into_iter().flatten().filter_map(|(k, v)| Some((k.strip_suffix("_sound")?.to_owned(), sound_id(v.as_str()?)?))).collect()
+                };
+                // Calves sound like cows.
+                all.push([&v["adult_sounds"], &v["baby_sounds"]].map(|part| set(if part.is_null() { &v } else { part })));
+            }
+            voices.insert(of, all);
+        }
         let list = |n: &str| raw.dynamic[n].iter().map(|s| bare(s)).collect::<Vec<_>>();
         let biomes = list("minecraft:worldgen/biome");
         let mut dynamic: HashMap<String, Vec<String>> = raw.dynamic.iter().map(|(k, v)| (bare(k), v.iter().map(|n| bare(n)).collect())).collect();
+        dynamic.extend(more);
         let fixed: HashMap<String, crate::RawRegistry> = read(&root.join("datagen/generated/reports"), "registries.json")?;
         for (k, r) in fixed {
             let mut names: Vec<_> = r.entries.into_iter().map(|(n, e)| (e.protocol_id, bare(&n))).collect();
             names.sort_unstable();
             dynamic.entry(bare(&k)).or_insert_with(|| names.into_iter().map(|n| n.1).collect());
         }
-        let mut horns = Vec::new();
-        for f in std::fs::read_dir(root.join("datagen/generated/data/minecraft/instrument")).into_iter().flatten().flatten() {
-            horns.extend(f.path().file_stem().map(|n| n.to_string_lossy().into_owned()));
+        // These are only in files. Clients are told of them in the order of the alphabet.
+        for kind in [
+            "instrument", "worldgen/structure", "dialog", "wolf_sound_variant", "pig_sound_variant", "cat_sound_variant", "cow_sound_variant", "chicken_sound_variant", "zombie_nautilus_variant", "sulfur_cube_archetype",
+        ] {
+            let all = crate::files::list(&root.join("datagen/generated/data/minecraft").join(kind)).into_iter().flatten();
+            let mut names: Vec<_> = all.filter_map(|f| Some(f.0.file_stem()?.to_string_lossy().into_owned())).collect();
+            names.sort_unstable();
+            dynamic.entry(kind.into()).or_insert(names);
         }
-        horns.sort_unstable();
-        dynamic.insert("instrument".into(), horns);
+        // What packs add comes behind Mojang's own.
+        for kind in ["dialog", "enchantment"] {
+            let mut new: Vec<String> = crate::files::all(root, kind).into_iter().flatten().map(|f| f.0).filter(|n| n.contains(':')).collect();
+            new.sort_unstable();
+            dynamic.entry(kind.into()).or_default().extend(new);
+        }
         let t = &raw.tags;
         let mut tags = raw.tags.clone();
         let folder = root.join("datagen/generated/data/minecraft/tags/instrument");
@@ -813,6 +917,7 @@ impl GameData {
         }
         Ok(Self {
             tags,
+            changed,
             block_tags: Tags::new(&BlockTag::NAMES, &t["block"], blocks.len()),
             item_tags: Tags::new(&ItemTag::NAMES, &t["item"], items.len()),
             entity_tags: Tags::new(&EntityTag::NAMES, &t["entity_type"], entities.len()),
@@ -829,10 +934,16 @@ impl GameData {
             items,
             entities,
             damages,
+            voices,
             block_names,
             item_names,
             entity_names,
         })
+    }
+
+    /// A sound of an animal with a voice of its own.
+    pub fn voice(&self, registry: &str, number: usize, young: bool, what: &str) -> Option<u16> {
+        self.voices.get(registry)?.get(number)?[young as usize].get(what).copied()
     }
 
     /// The id of an entry in a registry.
@@ -844,7 +955,18 @@ impl GameData {
         self.dynamic.get(registry).map_or(&[], |v| v)
     }
 
+    /// All tags, by what they are about.
+    pub fn all_tags(&self) -> impl Iterator<Item = (&str, &HashMap<String, Vec<u16>>)> {
+        self.tags.iter().map(|(k, v)| (k.as_str(), v))
+    }
+
     /// Everything in a tag. For setup, not for ticking.
+    /// Whether there is such a list, even if nothing is in it.
+    pub fn has_tag(&self, registry: &str, tag: &str) -> bool {
+        let t = tag.trim_start_matches("minecraft:");
+        self.tags.get(registry).is_some_and(|l| l.contains_key(t) || l.contains_key(&format!("minecraft:{t}")))
+    }
+
     pub fn tagged(&self, registry: &str, tag: &str) -> Vec<u16> {
         let list = self.tags.get(registry).and_then(|t| t.get(tag).or_else(|| t.get(&format!("minecraft:{tag}"))));
         list.cloned().unwrap_or_default()
@@ -1075,12 +1197,12 @@ impl State {
     /// Still or flowing water, also inside another block.
     #[inline]
     pub fn is_water(self) -> bool {
-        matches!(self.info().fluid, 1 | 2)
+        self.info().fluid == crate::ids::fluid::WATER
     }
 
     #[inline]
     pub fn is_water_source(self) -> bool {
-        self.info().fluid == 2
+        self.is_water() && self.info().source
     }
 
     /// Water at full height, which includes falling water.
@@ -1091,12 +1213,12 @@ impl State {
 
     #[inline]
     pub fn is_lava(self) -> bool {
-        matches!(self.info().fluid, 3 | 4)
+        self.info().fluid == crate::ids::fluid::LAVA
     }
 
     #[inline]
     pub fn is_source(self) -> bool {
-        matches!(self.info().fluid, 2 | 4)
+        self.info().source
     }
 
     #[inline]

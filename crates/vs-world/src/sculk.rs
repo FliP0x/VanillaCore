@@ -3,6 +3,8 @@
 //! `World::tell` is called for every step and every changed block, so it costs next to nothing
 //! while nobody listens: listeners are kept by section and most worlds have none nearby.
 
+use crate::rare::{self, Rare};
+use vs_plugin::kit::Event;
 use crate::block_entity::Data;
 use crate::blocks::signal;
 use crate::entity::living::Effect;
@@ -186,7 +188,7 @@ fn span(a: BlockPos, b: BlockPos) -> f32 {
 impl Ears {
     #[inline]
     pub fn quiet(&self) -> bool {
-        self.blocks.is_empty() && self.mobs.is_empty()
+        self.blocks.is_empty() && self.mobs.is_empty() && !rare::on(Rare::Noise)
     }
 
     pub(crate) fn absorb(&mut self, o: Ears) {
@@ -309,6 +311,12 @@ impl World {
         if self.ears.quiet() {
             return;
         }
+        if rare::on(Rare::Noise) {
+            let ev = Event { screen: vs_data::data().entries("game_event")[event as usize].clone(), to: Some(rare::spot(self, at)), by: rare::who(self, c.by), number: 16.0, ..rare::some() };
+            if self.rare(None, Rare::Noise, ev).is_none() {
+                return;
+            }
+        }
         let quiet = matches!(event, ev::HIT_GROUND | ev::PROJECTILE_SHOOT | ev::STEP | ev::SWIM | ev::ITEM_INTERACT_START | ev::ITEM_INTERACT_FINISH);
         if let (true, Some(by)) = (c.careful && quiet && !c.unheard && self.env.achievements, c.by) {
             self.sneaked_past(at, event, by);
@@ -332,6 +340,9 @@ impl World {
                     continue;
                 }
                 let n = Noise { event, far: dist2(at, to).sqrt() as f32, at, cause: c };
+                if !self.rare_ok(None, Rare::Notice, |w, _| Event { screen: vs_data::data().entries("game_event")[event as usize].clone(), by: rare::who(w, c.by), ..rare::at(w, p) }) {
+                    continue;
+                }
                 if let Some(l) = listener(self, p).filter(|l| !l.ear.busy()) {
                     l.ear.hear(n, now);
                 }
@@ -347,7 +358,7 @@ impl World {
                 continue;
             };
             let to = add(e.pos, [0.0, e.eye as f64, 0.0]);
-            if block_dist2(block_at(to), from) > 256 || Some(id) == c.by || !crate::entity::ai::warden::listens(e, now) || self.muffled(at, to) {
+            if block_dist2(block_at(to), from) > 256 || !self.env.border().has(from) || Some(id) == c.by || !crate::entity::ai::warden::listens(e, now) || self.muffled(at, to) {
                 continue;
             }
             let n = Noise { event, far: dist2(at, to).sqrt() as f32, at, cause: c };
@@ -565,7 +576,7 @@ pub fn stepped_on(e: &mut Entity, w: &mut World, s: State, p: BlockPos) {
 /// How close a player is to calling a warden.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Warnings {
-    since: i32,
+    pub since: i32,
     pub level: i32,
     pub wait: i32,
 }
@@ -677,13 +688,16 @@ pub fn answer(w: &mut World, s: State, p: BlockPos) {
         };
         w.sound_at(None, at, s, Source::Hostile, 5.0, 1.0);
     }
-    darken(w, p.center(), 40.0);
+    darken(w, p.center(), 40.0, None);
 }
 
 fn summon(w: &mut World, p: BlockPos) -> bool {
     for _ in 0..20 {
         let (x, z) = (w.rng.next_int_between_inclusive(-5, 5), w.rng.next_int_between_inclusive(-5, 5));
         let mut q = p.add(x, 6, z);
+        if !w.env.border().has(q) {
+            continue;
+        }
         let mut found = false;
         for _ in 0..13 {
             let under = q.rel(Dir::Down);
@@ -718,16 +732,22 @@ impl World {
 }
 
 /// `Warden.applyDarknessAround`.
-pub fn darken(w: &mut World, at: V3, far: f64) {
+pub fn darken(w: &mut World, at: V3, far: f64, by: Option<&Entity>) {
+    curse(w, at, far, by, Effect { kind: effect::DARKNESS, time: 260, level: 0, ambient: false, visible: false }, 200);
+}
+
+/// `MobEffectUtil.addEffectToPlayersAround`: `x` for all players near, unless they have it for at least another `limit` ticks. Returns those who got it.
+pub fn curse(w: &mut World, at: V3, far: f64, by: Option<&Entity>, x: Effect, limit: i32) -> Vec<i32> {
     let fits = |e: &Entity| {
         let mode = e.player().is_some_and(|p| !p.mode.invulnerable());
-        let due = e.effect(effect::DARKNESS).is_none_or(|x| x.level < 0 || x.time >= 0 && x.time <= 199);
-        mode && dist2(e.pos, at) < far * far && due
+        let due = e.effect(x.kind).is_none_or(|o| o.level < x.level || (0..limit).contains(&o.time));
+        mode && dist2(e.pos, at) < far * far && due && by.is_none_or(|by| !w.allied(by, e))
     };
     let all: Vec<i32> = w.entities.players.iter().copied().filter(|i| w.entities.get(*i).is_some_and(fits)).collect();
-    for id in all {
-        w.with_entity(id, |w, e| e.add_effect_with(w, Effect { kind: effect::DARKNESS, time: 260, level: 0, ambient: false, visible: false }));
+    for id in &all {
+        w.with_entity(*id, |w, e| e.add_effect_with(w, x.clone()));
     }
+    all
 }
 
 // ---- catalysts ----

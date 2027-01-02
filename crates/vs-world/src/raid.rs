@@ -3,6 +3,8 @@
 //! A raid only holds the ids of its raiders. Their health is added up once per tick for the bar, instead of on every
 //! hit.
 
+use crate::rare::{self, Rare};
+use vs_plugin::kit::Event;
 use crate::chunk::Height;
 use crate::entity::living::{Effect, Gear};
 use crate::entity::mob::{self, Mob, Why};
@@ -87,7 +89,7 @@ static BANNER: LazyLock<Stack> = LazyLock::new(|| {
     s.set(component::BANNER_PATTERNS, Value::Raw(w.0.into()));
     // Shown without its patterns listed.
     let mut w = Writer::new();
-    w.bool(false).varint(1).varint(component::BANNER_PATTERNS as i32);
+    w.bool(true).bool(false).varint(1).varint(component::BANNER_PATTERNS as i32);
     s.set(component::TOOLTIP_DISPLAY, Value::Raw(w.0.into()));
     let mut w = Writer::new();
     text("block.minecraft.ominous_banner").write(&mut w);
@@ -350,7 +352,17 @@ impl Raid {
         if self.bonus_wave() { self.waves <= self.groups } else { self.waves != self.groups }
     }
 
-    fn stop(&mut self, w: &mut World) {
+    /// Plugins hear of what becomes of it.
+    fn tells(&self, w: &mut World, id: i32, what: &str, who: Vec<u128>) {
+        if rare::on(Rare::Raid) {
+            let c = crate::paper::raid(w, self.one(id));
+            let list = who.iter().filter_map(|u| w.entities.get(w.entities.by_uuid(*u)?)).map(|e| format!("{:032x} {}", e.uuid, crate::plugins::being(e).kind)).collect();
+            w.rarely(None, Rare::Raid, |w, _| Event { screen: what.into(), list, data: crate::paper::pack(c), ..rare::at(w, self.center) });
+        }
+    }
+
+    fn stop(&mut self, w: &mut World, id: i32, why: &str) {
+        self.tells(w, id, &format!("stop {why}"), Vec::new());
         self.active = false;
         self.bar.show_to(w, Vec::new());
         self.status = STOPPED;
@@ -363,7 +375,7 @@ impl Raid {
         if self.is_over() {
             self.celebrated += 1;
             if self.celebrated >= 600 {
-                return self.stop(w);
+                return self.stop(w, id, "FINISHED");
             }
             if self.celebrated % 20 == 0 {
                 self.update_players(w, id, all);
@@ -380,7 +392,7 @@ impl Raid {
         let was = self.active;
         self.active = w.loaded(self.center);
         if w.env.difficulty == 0 {
-            return self.stop(w);
+            return self.stop(w, id, "PEACE");
         }
         if was != self.active {
             self.bar.show(w, self.active);
@@ -391,12 +403,17 @@ impl Raid {
         if !w.is_village(self.center) {
             self.move_center(w);
             if !w.is_village(self.center) {
-                if self.waves > 0 { self.status = LOSS } else { self.stop(w) }
+                if self.waves > 0 {
+                    self.status = LOSS;
+                    self.tells(w, id, "finish", Vec::new());
+                } else {
+                    self.stop(w, id, "NOT_IN_VILLAGE");
+                }
             }
         }
         self.ticks += 1;
         if self.ticks >= 48000 {
-            return self.stop(w);
+            return self.stop(w, id, "TIMEOUT");
         }
         let mut health = 0.0;
         for r in &mut self.raiders {
@@ -452,7 +469,7 @@ impl Raid {
                 None => failed += 1,
             }
             if failed > 5 {
-                self.stop(w);
+                self.stop(w, id, "UNSPAWNABLE");
                 break;
             }
         }
@@ -461,6 +478,7 @@ impl Raid {
                 self.after += 1;
             } else {
                 self.status = VICTORY;
+                self.tells(w, id, "finish", self.heroes.clone());
                 let level = self.omen - 1;
                 for h in self.heroes.iter().filter_map(|h| w.entities.by_uuid(*h)).collect::<Vec<_>>() {
                     w.with_entity(h, |w, e| {
@@ -468,6 +486,7 @@ impl Raid {
                             e.add_effect_with(w, Effect { kind: effect::HERO_OF_THE_VILLAGE, time: 48000, level, ambient: false, visible: false });
                         }
                         w.feat(e.id, crate::advance::Feat::WonRaid);
+                        e.tick_off(vs_data::ids::custom_stat::RAID_WIN);
                     });
                 }
             }
@@ -585,6 +604,8 @@ impl Raid {
         self.next_at = None;
         self.waves += 1;
         self.bar.progress(w, 1.0);
+        let new = self.raiders.iter().filter_map(|r| Some(w.entities.get(r.1)?.uuid)).collect();
+        self.tells(w, id, "wave", new);
     }
 
     fn raider(&mut self, w: &mut World, id: i32, kind: u16, wave: i32, at: BlockPos, leads: bool, on: Option<i32>) -> i32 {
@@ -671,6 +692,35 @@ pub struct Raids {
 }
 
 impl Raids {
+    /// What there is to say about all raids.
+    pub fn told(&self) -> Vec<Compound> {
+        self.list.iter().map(|(id, r)| r.one(*id)).collect()
+    }
+}
+
+impl Raid {
+    fn one(&self, id: i32) -> Compound {
+        let r = self;
+        {
+            let raiders: Vec<Nbt> = r.raiders.iter().map(|(_, e, _)| Nbt::Int(*e)).collect();
+            Compound::new()
+                .with("id", id)
+                .with("at", vec![Nbt::Int(r.center.x), Nbt::Int(r.center.y), Nbt::Int(r.center.z)])
+                .with("started", r.started)
+                .with("ticks", r.ticks)
+                .with("omen", r.omen)
+                .with("waves", r.waves)
+                .with("groups", r.groups)
+                .with("total", r.total)
+                .with("status", r.status as i32)
+                .with("heroes", r.heroes.iter().map(|h| crate::claims::uuid(*h)).collect::<Vec<_>>())
+                .with("raiders", raiders)
+        }
+    }
+}
+
+impl Raids {
+
     pub(crate) fn share_ids(&mut self, with: &Raids) {
         self.last = with.last.clone();
     }
@@ -800,7 +850,14 @@ impl World {
                 if b.hummed < 40 {
                     b.hummed += 1;
                 } else {
-                    for i in raiders(self, 48.0) {
+                    let mut all = raiders(self, 48.0);
+                    if rare::on(Rare::Resonate) {
+                        let list = all.iter().filter_map(|i| self.entities.get(*i)).map(|e| format!("{:032x} {}", e.uuid, crate::plugins::being(e).kind)).collect();
+                        let ev = Event { list, ..rare::at(self, b.at) };
+                        let left = self.rare(None, Rare::Resonate, ev).map_or(Vec::new(), |ev| ev.list);
+                        all.retain(|i| self.entities.get(*i).is_some_and(|e| left.contains(&format!("{:032x}", e.uuid))));
+                    }
+                    for i in all {
                         self.with_entity(i, |w, e| e.add_effect(w, effect::GLOWING, 60, 0));
                     }
                     b.hums = false;
@@ -848,7 +905,7 @@ impl World {
         let places: Vec<(i32, BlockPos)> = all.list.iter().filter(|r| r.1.active).map(|r| (r.0, r.1.center)).collect();
         for (id, r) in &mut all.list {
             if !self.env.rules.raids {
-                r.stop(self);
+                r.stop(self, *id, "PEACE");
             }
             r.tick(self, *id, &places);
         }
@@ -857,7 +914,7 @@ impl World {
     }
 
     /// `createOrExtendRaid`.
-    pub fn start_raid(&mut self, level: i32, at: BlockPos) {
+    pub fn start_raid(&mut self, by: i32, level: i32, at: BlockPos) {
         if !self.env.rules.raids || self.raid_proof(at) {
             return;
         }
@@ -871,6 +928,12 @@ impl World {
                 let id = self.raids.last.fetch_add(1, Ordering::Relaxed) + 1;
                 let mut r = Raid { center, groups: waves_of(self.env.difficulty), ..Raid::default() };
                 r.bar.id = 0x7261_6964_0000_4000_8000_0000_0000_0000 | id as u128;
+                if !self.rare_ok(None, Rare::Raid, |w, _| {
+                    let c = crate::paper::raid(w, r.one(id));
+                    Event { screen: "trigger".into(), by: rare::who(w, Some(by)), data: crate::paper::pack(c), ..rare::at(w, center) }
+                }) {
+                    return;
+                }
                 self.raids.list.push((id, r));
                 id
             }
@@ -879,6 +942,9 @@ impl World {
             && (!r.started || r.omen < 5)
         {
             r.omen = (r.omen + level + 1).clamp(0, 5);
+            if r.waves == 0 {
+                self.count(by, crate::stats::Stat::general(vs_data::ids::custom_stat::RAID_TRIGGER), 1);
+            }
         }
     }
 }
@@ -979,7 +1045,7 @@ pub fn omen(e: &mut Entity, w: &mut World, x: &Effect) {
     } else if x.time == 1
         && let Some(at) = e.p().omen_at.take()
     {
-        w.start_raid(x.level, at);
+        w.start_raid(e.id, x.level, at);
         e.remove_effect(effect::RAID_OMEN);
     }
 }
@@ -1072,7 +1138,7 @@ pub fn tick_ravager(e: &mut Entity, w: &mut World) {
         for id in near {
             w.with_entity(id, |w, o| {
                 if !is_illager(o.kind) {
-                    o.hurt(w, by, 6.0);
+                    w.lending(e, |w| o.hurt(w, by, 6.0));
                 }
                 if o.player().is_none() {
                     throw_back(from, o);

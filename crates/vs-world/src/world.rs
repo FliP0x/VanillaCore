@@ -1,5 +1,7 @@
 //! One island of the world: everything a worker needs to simulate it alone.
 
+use crate::rare::{self, Rare};
+use vs_plugin::kit::Event;
 use crate::chunk::Chunk;
 use crate::light::{Layer, LightQueues, Window, changes_light};
 use crate::entity::{Entities, mob};
@@ -17,12 +19,42 @@ use vs_math::random::{LegacyRandom, RandomSource, XoroshiroRandom};
 use vs_net::Writer;
 use vs_net::nbt::Nbt;
 
+/// How a clock runs, `ServerClockInstance`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pace {
+    /// How far into the next tick it is.
+    pub part: f32,
+    pub rate: f32,
+    pub paused: bool,
+}
+
+impl Default for Pace {
+    fn default() -> Self {
+        Self { part: 0.0, rate: 1.0, paused: false }
+    }
+}
+
+impl Pace {
+    pub fn tick(&mut self, time: &mut i64) {
+        if !self.paused {
+            self.part += self.rate;
+            let whole = self.part.floor();
+            self.part -= whole;
+            *time += whole as i64;
+        }
+    }
+}
+
 /// State shared by the whole dimension, copied to every island at the start of a tick.
 #[derive(Clone, Debug)]
 pub struct Env {
     pub dimension: Dimension,
     pub game_time: i64,
     pub day_time: i64,
+    pub pace: Pace,
+    /// The clock of the End, on which only the flashes in its sky depend.
+    pub end_time: i64,
+    pub end_pace: Pace,
     pub seed: i64,
     pub spawn: BlockPos,
     pub raining: bool,
@@ -43,8 +75,65 @@ pub struct Env {
     /// Whether changes are written down, and players hear what became of the things they dropped as they died.
     pub history: bool,
     pub death_info: bool,
+    /// Whether `/tick freeze` keeps everything but players from going on in this tick.
+    pub still: bool,
     /// Shapes the borders between biomes.
     pub zoom: i64,
+    /// Teams, and what scores follow.
+    pub board: std::sync::Arc<crate::score::View>,
+    /// The world border of each dimension.
+    pub borders: [crate::border::Border; 3],
+    /// The names of everybody who has been here since the server started.
+    pub names: std::sync::Arc<rustc_hash::FxHashMap<u128, String>>,
+    pub plugins: std::sync::Arc<crate::plugins::Hub>,
+    /// What plugins keep for the whole server, as it was when the tick began.
+    pub plugin_data: std::sync::Arc<crate::plugins::Store>,
+    /// What plugins want otherwise about whole worlds.
+    pub bends: std::sync::Arc<Vec<(Dimension, Bend)>>,
+}
+
+/// What plugins want otherwise about a world. Nobody keeps this: they say it again when the server starts, as with Paper.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Bend {
+    /// How many mobs of each category there are around a player, and every how many ticks more may come.
+    pub most: [Option<i32>; 7],
+    pub pace: [Option<i32>; 7],
+    pub no_monsters: bool,
+    pub no_animals: bool,
+    /// How far players see, and how far from them things happen.
+    pub view: Option<i32>,
+    pub near: Option<i32>,
+    /// Harm below the world, if any, and how far below that starts.
+    pub void: Option<f32>,
+    pub void_off: bool,
+    pub void_from: Option<f64>,
+}
+
+impl Bend {
+    pub fn told(&mut self, c: &vs_net::nbt::Compound) {
+        let int = |k: &str| c.int(k).map(|n| n as i32);
+        if let Some(k) = int("category").and_then(|k| usize::try_from(k).ok()).filter(|k| *k < 7) {
+            if let Some(n) = int("most") {
+                self.most[k] = Some(n).filter(|n| *n >= 0);
+            }
+            if let Some(n) = int("pace") {
+                self.pace[k] = Some(n).filter(|n| *n >= 0);
+            }
+        }
+        int("monsters").into_iter().for_each(|v| self.no_monsters = v == 0);
+        int("animals").into_iter().for_each(|v| self.no_animals = v == 0);
+        int("view").into_iter().for_each(|v| self.view = Some(v.clamp(2, 32)));
+        int("near").into_iter().for_each(|v| self.near = Some(v.clamp(2, 32)));
+        int("void").into_iter().for_each(|v| self.void_off = v == 0);
+        c.float("void_harm").into_iter().for_each(|v| self.void = Some(v as f32));
+        c.float("void_from").into_iter().for_each(|v| self.void_from = Some(v));
+    }
+}
+
+impl Env {
+    pub fn bend(&self, d: Dimension) -> Bend {
+        self.bends.iter().find(|b| b.0 == d).map_or(Bend::default(), |b| b.1)
+    }
 }
 
 impl Default for Env {
@@ -53,6 +142,9 @@ impl Default for Env {
             dimension: Dimension::Overworld,
             game_time: 0,
             day_time: 1000,
+            pace: Pace::default(),
+            end_time: 0,
+            end_pace: Pace::default(),
             seed: 0,
             spawn: BlockPos::new(0, 64, 0),
             raining: false,
@@ -66,9 +158,16 @@ impl Default for Env {
             achievements: true,
             appleskin: true,
             history: true,
+            still: false,
             death_info: true,
             now: 0,
             zoom: 0,
+            board: Default::default(),
+            borders: Default::default(),
+            names: Default::default(),
+            plugins: Default::default(),
+            plugin_data: Default::default(),
+            bends: Default::default(),
         }
     }
 }
@@ -132,6 +231,14 @@ pub struct Rules {
     pub max_cramming: i32,
     /// How many blocks one command may change.
     pub max_changes: i32,
+    /// For how many at once `execute` may go on.
+    pub max_forks: i32,
+    /// Whether commands answer, and other operators hear of them.
+    pub command_feedback: bool,
+    /// Whether the log tells what operators do.
+    pub log_commands: bool,
+    /// Clients show no places on the debug screen.
+    pub short_info: bool,
 }
 
 impl Default for Rules {
@@ -185,6 +292,10 @@ impl Default for Rules {
             spawn_monsters: true,
             max_cramming: 24,
             max_changes: 32768,
+            max_forks: 65536,
+            command_feedback: true,
+            log_commands: true,
+            short_info: false,
         }
     }
 }
@@ -242,6 +353,9 @@ impl Rules {
             "show_death_messages" => &mut self.show_deaths,
             "show_advancement_messages" => &mut self.show_advancements,
             "spawn_monsters" => &mut self.spawn_monsters,
+            "send_command_feedback" => &mut self.command_feedback,
+            "log_admin_commands" => &mut self.log_commands,
+            "reduced_debug_info" => &mut self.short_info,
             _ => {
                 return Some(Rule::Number(match name {
                     "random_tick_speed" => &mut self.random_tick_speed,
@@ -253,6 +367,7 @@ impl Rules {
                     "max_entity_cramming" => &mut self.max_cramming,
                     "respawn_radius" => &mut self.respawn_radius,
                     "max_block_modifications" => &mut self.max_changes,
+                    "max_command_forks" => &mut self.max_forks,
                     _ => return None,
                 }));
             }
@@ -272,7 +387,7 @@ impl Env {
 
     /// Night-time from the `day` timeline, for things that switch at dusk.
     fn between(&self, from: i64, to: i64) -> bool {
-        self.dimension == Dimension::Overworld && (from..to).contains(&self.time_of_day())
+        self.dimension.kind() == Dimension::Overworld && (from..to).contains(&self.time_of_day())
     }
 
     pub fn creaking_active(&self) -> bool {
@@ -284,27 +399,33 @@ impl Env {
     }
 
     pub fn monsters_burn(&self) -> bool {
-        self.dimension == Dimension::Overworld && !self.between(12542, 23460)
+        self.dimension.kind() == Dimension::Overworld && !self.between(12542, 23460)
     }
 
     /// The same as another world of this server sees it.
     pub fn of(&self, dimension: Dimension) -> Self {
         let e = Self { dimension, ..self.clone() };
-        if dimension == Dimension::Overworld { e } else { Self { raining: false, thundering: false, rain: 0.0, thunder: 0.0, ..e } }
+        if dimension.kind() == Dimension::Overworld { e } else { Self { raining: false, thundering: false, rain: 0.0, thunder: 0.0, ..e } }
+    }
+
+    /// The world border of this dimension.
+    #[inline]
+    pub fn border(&self) -> &crate::border::Border {
+        &self.borders[self.dimension.kind().i()]
     }
 
     /// Lava runs further and faster, and water turns to steam.
     #[inline]
     pub fn is_hot(&self) -> bool {
-        self.dimension == Dimension::Nether
+        self.dimension.kind() == Dimension::Nether
     }
 
     /// `skyDarken`: how much weaker the sky is than at noon.
     pub fn sky_darken(&self) -> i32 {
-        match self.dimension {
+        match self.dimension.kind() {
             Dimension::Overworld => {}
             Dimension::Nether => return 11,
-            Dimension::End => return 0,
+            _ => return 0,
         }
         let t = self.time_of_day() as f32;
         const NIGHT: f32 = 0.266_666_68;
@@ -322,7 +443,7 @@ impl Env {
 
     /// Dark enough for players to sleep.
     pub fn is_dark(&self) -> bool {
-        self.dimension == Dimension::Overworld && self.sky_darken() >= 4
+        self.dimension.kind() == Dimension::Overworld && self.sky_darken() >= 4
     }
 }
 
@@ -379,6 +500,8 @@ pub struct World {
     pub(crate) missed: Vec<(i32, Shout)>,
     /// Random streams of the loot tables used so far.
     pub(crate) sequences: Sequences,
+    /// Functions that advancements call, and for whom.
+    pub(crate) calls: Vec<(i32, String)>,
     pub entities: Entities,
     /// Set while a piston pushes entities this way, so its own blocks let them through.
     pub(crate) pushing: Option<Dir>,
@@ -398,6 +521,8 @@ pub struct World {
     pub(crate) trips: Vec<crate::travel::Trip>,
     /// Chunks that stay awake for a while because something came through a portal.
     pub(crate) tickets: std::sync::Arc<Vec<(ChunkPos, i32)>>,
+    /// While something dies and plugins want to hear of it: its things and experience, which are not dropped yet.
+    pub(crate) caught: Option<(Vec<crate::item::Stack>, i32)>,
     /// Claims and parties.
     pub land: std::sync::Arc<crate::claims::Land>,
     pub raids: crate::raid::Raids,
@@ -406,6 +531,9 @@ pub struct World {
     pub(crate) ears: crate::sculk::Ears,
     /// The player whose packet is being worked on.
     pub(crate) actor: Option<crate::sculk::Cause>,
+    /// Those who are striking somebody right now, for plugins that ask about them. And one that lies in their place meanwhile.
+    pub(crate) lent: Vec<Box<crate::entity::Entity>>,
+    pub(crate) spare: Vec<Box<crate::entity::Entity>>,
     pub(crate) blow: Option<crate::player::Blow>,
     /// Who is behind what changes now, if that is to be remembered, and what has changed in this tick.
     pub(crate) hand: Option<crate::journal::Hand>,
@@ -415,9 +543,15 @@ pub struct World {
     /// Items that players lost by dying in this tick.
     /// Who killed something, for the rankings.
     pub(crate) slain: Vec<i32>,
+    /// Events for plugins that need more than this island.
+    pub(crate) for_plugins: Vec<crate::plugins::Waiting>,
+    /// Whether plugins are asked about the next block that changes by itself.
+    pub(crate) wary: crate::plugins::Wary,
     /// What shops have sold.
     pub(crate) sales: Vec<crate::shops::Sale>,
     pub(crate) losses: Vec<crate::losses::Loss>,
+    /// What the scoreboard has to hear about.
+    pub(crate) score_news: Vec<crate::score::News>,
     /// Time spent on each chunk, while somebody wants to know.
     pub(crate) meter: Option<crate::heat::Meter>,
     /// What piglins and hoglins still have to react to.
@@ -437,14 +571,22 @@ pub struct World {
     /// Whom ender pearls bring here from other dimensions, and whether they have to wait at portals afterwards.
     /// What players did in this tick.
     pub(crate) feats: Vec<(i32, crate::advance::Feat)>,
+    /// What players away from their place in this list have done, for the end of the tick.
+    pub(crate) counted: Vec<(i32, crate::stats::Stat, i32)>,
     /// The same for all players in a box.
     pub(crate) feats_near: Vec<(crate::geo::Aabb, crate::advance::Feat)>,
     /// What flies and hits something just now, and what somebody holds who strikes: they are out of the world meanwhile.
     pub(crate) flies: Option<(i32, u16)>,
     pub(crate) wields: Option<(i32, u16, i32)>,
+    /// A snowball is hitting: it pushes players although it does no harm.
+    pub(crate) pelts: bool,
     pub(crate) landed: Vec<(i32, [f64; 3], bool)>,
+    /// What enchantments of data packs brought about.
+    pub(crate) charmed: Vec<crate::charms::Act>,
     pub(crate) errands: Vec<crate::islands::Errand>,
     pub everyone: crate::islands::Everyone,
+    /// The same for all dimensions together.
+    pub online: crate::islands::Everyone,
     /// Mobs on this island at the last count, and on all others.
     pub(crate) crowd: crate::islands::Crowd,
     pub(crate) others: crate::islands::Crowd,
@@ -469,19 +611,25 @@ pub struct World {
 }
 
 #[derive(Clone, Default)]
-pub(crate) struct Sequences(FxHashMap<&'static str, XoroshiroRandom>);
+pub(crate) struct Sequences(FxHashMap<String, XoroshiroRandom>);
 
 impl Sequences {
     pub fn remove(&mut self, name: &str) -> Option<XoroshiroRandom> {
         self.0.remove(name)
     }
 
-    pub fn insert(&mut self, name: &'static str, r: XoroshiroRandom) {
-        self.0.insert(name, r);
+    pub fn insert(&mut self, name: &str, r: XoroshiroRandom) {
+        self.0.insert(name.to_owned(), r);
     }
 }
 
 impl World {
+    /// A random number for something new, marked as `UUID.randomUUID` marks them.
+    pub fn new_uuid(&mut self) -> u128 {
+        let n = (self.rng.next_long() as u64 as u128) << 64 | self.rng.next_long() as u64 as u128;
+        n & !(0xF << 76) & !(0x3 << 62) | 0x4 << 76 | 0x2 << 62
+    }
+
     pub fn new(env: Env, seed: i64) -> Self {
         Self {
             env,
@@ -507,6 +655,7 @@ impl World {
             shouts: Vec::new(),
             missed: Vec::new(),
             sequences: Sequences::default(),
+            calls: Vec::new(),
             entities: Entities::new(seed ^ 0x5DEE_CE66),
             pushing: None,
             moving_blocks: 0,
@@ -519,18 +668,24 @@ impl World {
             maps: Default::default(),
             trips: Vec::new(),
             tickets: Default::default(),
+            caught: None,
             land: Default::default(),
             raids: Default::default(),
             fight: None,
             ears: Default::default(),
             actor: None,
+            lent: Vec::new(),
+            spare: Vec::new(),
             blow: None,
             hand: None,
             journal: Vec::new(),
             posts: Vec::new(),
             slain: Vec::new(),
+            for_plugins: Vec::new(),
+            wary: Default::default(),
             sales: Vec::new(),
             losses: Vec::new(),
+            score_news: Vec::new(),
             meter: None,
             upset: Vec::new(),
             cells: FxHashMap::default(),
@@ -539,12 +694,16 @@ impl World {
             many: false,
             afar: Vec::new(),
             feats: Vec::new(),
+            counted: Vec::new(),
             feats_near: Vec::new(),
             flies: None,
             wields: None,
+            pelts: false,
             landed: Vec::new(),
+            charmed: Vec::new(),
             errands: Vec::new(),
             everyone: Default::default(),
+            online: Default::default(),
             crowd: Default::default(),
             others: Default::default(),
             charges: Vec::new(),
@@ -740,25 +899,39 @@ impl World {
 impl World {
     /// Runs one tick of this island in Vanilla's order. The clocks in `env` have already moved on.
     pub fn tick(&mut self) {
+        let runs = !self.env.still;
         self.update_light();
         self.in_block_phase = true;
-        self.run_scheduled(false);
-        self.run_scheduled(true);
-        self.tick_raids();
-        self.tick_chunks();
+        if runs {
+            self.run_scheduled(false);
+            self.run_scheduled(true);
+            self.tick_raids();
+            self.tick_chunks();
+        }
         self.deliver();
         self.show_changes();
         self.track_entities();
-        self.run_events();
+        if runs {
+            self.run_events();
+        }
         self.in_block_phase = false;
-        self.tick_fight();
+        if runs {
+            self.tick_fight();
+        }
         self.tick_entities();
         self.path_news.clear();
-        self.tick_block_entities();
+        if runs {
+            self.tick_block_entities();
+        }
+        // First what was heard and seen on the way, then where everything is now.
+        self.deliver();
+        self.tell_changes();
         for id in self.entities.players.clone() {
             self.with_entity(id, |w, e| crate::player::late_tick(e, w));
         }
+        self.settle_charms();
         self.settle_feats();
+        self.settle_counts();
         for id in self.entities.players.clone() {
             self.with_entity(id, |w, e| crate::advance::tell(e, w));
         }
@@ -875,14 +1048,21 @@ impl World {
     }
 
     pub fn particles_with(&mut self, kind: impl Into<i32>, more: impl Fn(&mut Writer), at: [f64; 3], count: i32, spread: [f64; 3], speed: f64) {
+        self.particles_fully(kind, more, at, count, spread, [speed; 3], 0);
+    }
+
+    /// Particles with everything there is to say about them. `way` is how clients spread them: 0 more in the middle, 1 evenly,
+    /// 2 evenly with the speed as it is.
+    #[allow(clippy::too_many_arguments)]
+    pub fn particles_fully(&mut self, kind: impl Into<i32>, more: impl Fn(&mut Writer), at: [f64; 3], count: i32, spread: [f64; 3], speed: [f64; 3], way: i32) {
         let mut w = Writer::packet(play_out::LEVEL_PARTICLES);
         w.varint(kind.into());
         more(&mut w);
         w.bool(false).bool(false);
         at.iter().for_each(|c| _ = w.f64(*c));
         spread.iter().for_each(|c| _ = w.f32(*c as f32));
-        (0..3).for_each(|_| _ = w.f32(speed as f32));
-        w.varint(count).varint(0);
+        speed.iter().for_each(|c| _ = w.f32(*c as f32));
+        w.varint(count).varint(way);
         self.shouts.push(Shout { to: To::Near { except: None, at, range: 32.0 }, packet: w });
     }
 }
@@ -905,7 +1085,16 @@ impl World {
     pub fn drop_block_full(&mut self, s: State, p: BlockPos, who: Option<Who>, tool: Option<&Stack>, kept: Vec<(u8, Value)>, pot: Vec<Stack>) {
         let bare = Stack::EMPTY;
         let tool = tool.unwrap_or(&bare);
-        let loot = self.block_loot(&Case { state: s, pos: p, tool: Some(tool), this: who, kept, dynamic: pot, ..Case::default() });
+        let mut loot = self.block_loot(&Case { state: s, pos: p, tool: Some(tool), this: who, kept, dynamic: pot, ..Case::default() });
+        if let Some(who) = rare::digs().filter(|_| rare::on(Rare::Drops)) {
+            let ev = Event { player: Some(who), data: rare::pack(&loot), block: crate::plugins::block(self, p, s), screen: crate::paper::state_name(s), ..rare::some() };
+            loot = self.rare(None, Rare::Drops, ev).map_or(Vec::new(), |ev| crate::paper::unpack_items(&ev.data));
+        }
+        if let Some(by) = rare::breaker().filter(|_| rare::on(Rare::BrokenBy)) {
+            let to = Some(rare::spot(self, [by.x as f64, by.y as f64, by.z as f64]));
+            let ev = Event { data: rare::pack(&loot), to, ..rare::at(self, p) };
+            loot = self.rare(None, Rare::BrokenBy, ev).map_or(Vec::new(), |ev| crate::paper::unpack_items(&ev.data));
+        }
         for stack in loot {
             self.pop_item(p, stack);
         }
@@ -936,7 +1125,14 @@ impl World {
         if high <= 0 {
             return;
         }
-        let n = if low == high { low } else { self.rng.next_int_between_inclusive(low, high) };
+        let mut n = if low == high { low } else { self.rng.next_int_between_inclusive(low, high) };
+        if rare::on(Rare::BlockXp) && self.env.rules.block_drops && tool.is_none_or(|t| t.enchantment_named("silk_touch") == 0) {
+            let ev = Event { number: n as f64, block: crate::plugins::block(self, p, s), ..rare::some() };
+            n = self.rare(None, Rare::BlockXp, ev).map_or(0, |ev| ev.number as i32);
+        }
+        if let Some(t) = tool.filter(|_| crate::charms::any()) {
+            n = crate::charms::change(self, crate::charms::What::BlockXp, t, n as f32, Default::default()) as i32;
+        }
         if n > 0 && tool.is_none_or(|t| t.enchantment_named("silk_touch") == 0) && self.env.rules.block_drops {
             self.spawn_experience(p.center(), n);
         }

@@ -135,7 +135,10 @@ pub fn hurt(e: &mut Entity, w: &mut World, by: Harm, mut n: f32) -> bool {
     if d.phase == DYING {
         return false;
     }
-    if matches!(d.phase, FLAMING | SCANNING | ROARING) && matches!(by.kind, damage::ARROW | damage::TRIDENT | damage::WIND_CHARGE) {
+    if matches!(d.phase, FLAMING | SCANNING | ROARING) && data().damage_tag(DamageTag::CannotHurtPerchingEnderDragon, by.kind) {
+        if let Some(o) = by.direct {
+            w.with_entity(o, |_, o| o.ignite(20));
+        }
         return false;
     }
     if part != HEAD as i8 && part != NECK as i8 {
@@ -241,7 +244,7 @@ pub fn lost_crystal(e: &mut Entity, w: &mut World, crystal: i32, at: V3, by: &Ha
     }
 }
 
-fn change(e: &mut Entity, w: &mut World, phase: i32) {
+pub fn change(e: &mut Entity, w: &mut World, phase: i32) {
     fly(e, w, |f| f.enter(phase));
 }
 
@@ -257,7 +260,7 @@ fn closest(w: &World, e: Option<&Entity>, at: V3, range: f64, see: bool, test: i
         return None;
     }
     let good = |t: &&Entity| {
-        let fair = !t.is_dead() && !t.flags.invulnerable && t.player().is_some_and(|p| !p.mode.invulnerable()) && test(t);
+        let fair = !t.is_dead() && !t.untouchable() && t.player().is_some_and(|p| !p.mode.invulnerable()) && test(t);
         let near = || {
             let Some(e) = e.filter(|_| range > 0.0) else { return true };
             let far = (range * visible(t, e.kind)).max(2.0);
@@ -694,7 +697,7 @@ impl Flight<'_> {
             d[1] = (d[1] / flat).clamp(-climb, climb);
         }
         let e = &mut *self.e;
-        e.vel[1] += d[1] * 0.01;
+        e.vel[1] += d[1] * 0.1;
         e.yaw = wrap(e.yaw as f64) as f32;
         let aim = unit(sub(to, e.pos));
         let (s, c) = heading(e.yaw);
@@ -764,7 +767,7 @@ impl Flight<'_> {
     }
 
     fn victims(&self, b: &Aabb) -> Vec<i32> {
-        self.w.entities.find(b, |o| o.living.is_some() && !o.is_dead() && !o.removed && !o.player().is_some_and(|p| p.mode.invulnerable()))
+        self.w.entities.find(b, |o| o.living.is_some() && !o.is_dead() && !o.removed && !o.player().is_some_and(|p| p.mode.invulnerable()) && !self.w.spares(self.e, o))
     }
 
     /// The wings throw everything away from the body.
@@ -780,7 +783,7 @@ impl Flight<'_> {
                 let far = (x * x + z * z).max(0.1);
                 o.push([x / far * 4.0, 0.2f32 as f64, z / far * 4.0]);
                 if !calm && o.living.as_ref().is_some_and(|l| l.attacked_at < o.ticks - 2) {
-                    o.hurt(w, by, 5.0);
+                    w.lending(self.e, |w| o.hurt(w, by, 5.0));
                 }
             });
         }
@@ -790,7 +793,7 @@ impl Flight<'_> {
         let b = grow(part_box(self.d.parts[i], i), 1.0);
         let by = Harm::from(damage::MOB_ATTACK, self.e);
         for id in self.victims(&b) {
-            self.w.with_entity(id, |w, o| o.hurt(w, by, 10.0));
+            self.w.with_entity(id, |w, o| w.lending(self.e, |w| o.hurt(w, by, 10.0)));
         }
     }
 

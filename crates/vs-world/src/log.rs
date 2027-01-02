@@ -45,10 +45,14 @@ pub enum To {
     Warning,
 }
 
+/// Gets every line that goes to the console.
+pub type Tap = Box<dyn Fn(To, &str) + Send>;
+
 enum Job {
     Line(To, String),
     Open(File),
     Done(mpsc::Sender<()>),
+    Tap(Tap),
 }
 
 static JOBS: LazyLock<mpsc::Sender<Job>> = LazyLock::new(|| {
@@ -61,9 +65,11 @@ static WORDS: OnceLock<HashMap<String, String>> = OnceLock::new();
 
 fn write(jobs: mpsc::Receiver<Job>) {
     let mut file: Option<File> = None;
+    let mut tap: Option<Tap> = None;
     for j in jobs {
         match j {
             Job::Open(f) => file = Some(f),
+            Job::Tap(t) => tap = Some(t),
             Job::Done(tell) => _ = tell.send(()),
             Job::Line(to, text) => {
                 let now = chrono::Local::now().format("%H:%M:%S");
@@ -73,6 +79,9 @@ fn write(jobs: mpsc::Receiver<Job>) {
                 if to != To::Console && file.as_mut().is_some_and(|f| f.write_all(line.as_bytes()).is_err()) {
                     file = None;
                     _ = writeln!(std::io::stderr(), "[{now}] WARNING: cannot write the log any longer");
+                }
+                if let Some(t) = tap.as_ref().filter(|_| to != To::File) {
+                    t(to, &line);
                 }
                 if to != To::File {
                     let mut out = std::io::stdout().lock();
@@ -90,9 +99,14 @@ pub fn line(to: To, text: String) {
     _ = JOBS.send(Job::Line(to, text));
 }
 
+/// From now on `t` gets what the console gets.
+pub fn tap(t: Tap) {
+    _ = JOBS.send(Job::Tap(t));
+}
+
 /// A dimension as part of a sentence.
 pub fn place(d: vs_data::Dimension) -> &'static str {
-    ["the overworld", "the Nether", "the End"][d as usize]
+    if d.is_extra() { d.name() } else { ["the overworld", "the Nether", "the End"][d.i()] }
 }
 
 /// A length of time in words.
@@ -144,9 +158,14 @@ fn is_old_log(p: &Path) -> bool {
 /// Reads the English texts, for messages that only have keys. Without them, the keys must do.
 pub fn load_words(root: &Path) {
     let file = root.join("source/assets/minecraft/lang/en_us.json");
-    if let Some(all) = std::fs::read(file).ok().and_then(|t| serde_json::from_slice(&t).ok()) {
+    if let Some(all) = vs_data::files::read(&file).ok().and_then(|t| serde_json::from_slice(&t).ok()) {
         _ = WORDS.set(all);
     }
+}
+
+/// All of them as JSON.
+pub fn words() -> Nbt {
+    Nbt::ByteArray(WORDS.get().and_then(|w| serde_json::to_vec(w).ok()).unwrap_or_default().into_iter().map(|b| b as i8).collect())
 }
 
 /// A chat message as plain text.

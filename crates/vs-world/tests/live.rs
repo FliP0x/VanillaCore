@@ -46,7 +46,7 @@ fn at(base: BlockPos, i: usize) -> BlockPos {
 }
 
 fn replay(theme: &str) {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../reference/26.3");
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../reference/26.4.1");
     vs_world::load(&root).unwrap();
     let bytes = std::fs::read(std::env::var("RECORDING").map_or_else(|_| root.join(format!("oracle/live_{theme}.bin")), PathBuf::from)).unwrap();
     let mut input = Input(&bytes);

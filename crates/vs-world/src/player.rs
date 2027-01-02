@@ -1,5 +1,7 @@
 //! A connected player.
 
+use crate::rare::{self, Rare};
+use vs_plugin::kit::{Event, On};
 use crate::entity::living::Gear;
 use crate::entity::physics::{Mover, Mover3};
 use crate::entity::{Body, Entity, Harm, Pose};
@@ -8,10 +10,11 @@ use crate::inventory::Inventory;
 use crate::item::Stack;
 use crate::menu::{self, Menu};
 use crate::pos::{BlockPos, ChunkPos, PosExt};
+use crate::stats::Stat;
 use crate::world::World;
 use rustc_hash::FxHashSet;
 use vs_data::{Dimension, data};
-use vs_data::ids::{attribute as attr, damage, entity, play_in, play_out, sound};
+use vs_data::ids::{attribute as attr, custom_stat, damage, entity, play_in, play_out, sound};
 use vs_math::mth;
 use vs_math::random::RandomSource;
 use vs_net::nbt::{Compound, Nbt};
@@ -30,6 +33,15 @@ pub struct Profile {
 }
 
 impl Profile {
+    /// As a head wears it.
+    pub fn on_head(&self) -> Vec<u8> {
+        let mut w = Writer::new();
+        w.bool(true).uuid(self.uuid).str(&self.name);
+        self.write_properties(&mut w);
+        w.u8(0).u8(0).u8(0).u8(0);
+        w.0
+    }
+
     pub fn write_properties(&self, w: &mut Writer) {
         w.varint(self.properties.len() as i32);
         for (name, value, signature) in &self.properties {
@@ -47,17 +59,31 @@ pub struct Settings {
     pub view_distance: i32,
     pub skin_parts: u8,
     pub left_handed: bool,
+    pub language: String,
+    /// From where they play. Not something they say themselves.
+    pub address: String,
+}
+
+/// Whether plugins let somebody change the game mode, or fly.
+pub fn may_mode(e: &mut Entity, w: &mut World, to: &str) -> bool {
+    !w.heeds(On::Mode) || crate::plugins::allow(e, w, Event { text: to.into(), ..crate::plugins::event(On::Mode) })
+}
+
+fn client(e: &mut Entity, w: &mut World, what: &str, more: String) {
+    if w.heeds(On::Client) {
+        crate::plugins::tell(Some(e), w, Event { text: what.into(), list: vec![more], ..crate::plugins::event(On::Client) });
+    }
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { view_distance: 8, skin_parts: 0x7F, left_handed: false }
+        Self { view_distance: 8, skin_parts: 0x7F, left_handed: false, language: String::new(), address: String::new() }
     }
 }
 
 impl Settings {
     pub fn read(r: &mut Reader) -> Result<Self> {
-        r.str(16)?;
+        let language = r.str(16)?.to_owned();
         let view_distance = r.u8()? as i8 as i32;
         r.varint()?;
         r.bool()?;
@@ -66,7 +92,7 @@ impl Settings {
         r.bool()?;
         r.bool()?;
         r.varint()?;
-        Ok(Self { view_distance, skin_parts, left_handed })
+        Ok(Self { view_distance, skin_parts, left_handed, language, address: String::new() })
     }
 }
 
@@ -82,6 +108,10 @@ pub enum Mode {
 impl Mode {
     pub fn from_id(i: i32) -> Option<Mode> {
         [Mode::Survival, Mode::Creative, Mode::Adventure, Mode::Spectator].get(i as usize).copied()
+    }
+
+    pub fn name(self) -> &'static str {
+        ["survival", "creative", "adventure", "spectator"][self as usize]
     }
 
     pub fn invulnerable(self) -> bool {
@@ -146,7 +176,17 @@ pub struct Player {
     pub handle: std::sync::Arc<str>,
     pub settings: Settings,
     pub mode: Mode,
+    /// The one before.
+    pub mode_before: Option<Mode>,
     pub flying: bool,
+    /// A plugin lets them fly, whatever their game mode.
+    pub let_fly: bool,
+    /// Whom a plugin hides from them.
+    pub hidden: rustc_hash::FxHashSet<u128>,
+    /// What a plugin lets them keep when they come back: things and levels.
+    pub keeps: Option<(bool, bool)>,
+    /// How fast they walk and fly, as Mojang's clients count it. Only plugins change it.
+    pub speeds: [f32; 2],
     pub operator: bool,
     pub loaded: bool,
     /// Ticks until the client counts as loaded even if it never says so.
@@ -188,11 +228,17 @@ pub struct Player {
     pub appleskin: Option<(f32, f32, bool)>,
 
     pub inv: Inventory,
+    /// What plugins have heard is in it.
+    pub slots_told: Vec<Stack>,
     pub ender: Vec<Stack>,
     /// The player's own inventory screen. It is always there.
     pub own_menu: Menu,
     pub book: crate::book::Book,
     pub feats: crate::advance::Progress,
+    pub counts: crate::stats::Counts,
+    pub seen: crate::score::Seen,
+    /// Whose effects the client knows because of riding it, and those effects with their ends.
+    mounted: (i32, Vec<(crate::entity::living::Effect, i32)>),
     /// Falling only counts from this height, after a wind charge or a blow with a mace.
     pub cushion: Option<f64>,
     /// Ticks for which standing somewhere does not end that.
@@ -208,15 +254,19 @@ pub struct Player {
     pub xp_total: i32,
     pub xp_delay: i32,
     level_up_at: i32,
+    /// Whose eyes a spectator looks through.
+    pub camera: Option<i32>,
     pub enchant_seed: i32,
     pub score: i32,
+    /// After how many ticks they heal when full, heal when not hungry, and starve.
+    pub paces: [i32; 3],
+    /// The keys held down, as the client tells them.
+    pub keys: u8,
     pub dig: Dig,
     /// Ticks since the last hit.
     pub charge: i32,
     last_held: Stack,
     pub sleep: i32,
-    /// Ticks since the last rest.
-    pub awake: i32,
     pub warnings: crate::sculk::Warnings,
     /// Where a raid will start when the omen runs out.
     pub omen_at: Option<BlockPos>,
@@ -233,7 +283,7 @@ pub struct Player {
     /// Items that cannot be used again before a certain tick.
     pub cooldowns: Vec<(u16, i32)>,
     shown_health: (f32, i32, bool),
-    shown_xp: i32,
+    pub shown_xp: i32,
     pub fishing: Option<i32>,
     /// When they last did something themselves, by the server's clock, and whether that was long ago.
     pub touched: i64,
@@ -243,6 +293,8 @@ pub struct Player {
     pub marked_idle: bool,
     /// What lay in an open window when this player was saved the last time, to be given back.
     pub aside: Vec<Stack>,
+    /// What plugins keep for this player.
+    pub plugins: crate::plugins::Store,
     /// Holds the key that fells whole trees and mines whole veins.
     pub eager: bool,
     /// Until this tick, clicks of a hand still belong to the last one.
@@ -258,6 +310,8 @@ pub struct Player {
 }
 
 pub enum Said {
+    /// Asks what may come next in a command of a plugin.
+    Complete(i32, String),
     /// Clicked on another player while sneaking.
     Trade(i32),
     /// Clicked on a lodestone.
@@ -283,10 +337,15 @@ impl Player {
         let operator = profile.operator;
         Self {
             handle: profile.name.as_str().into(),
+            slots_told: Vec::new(),
             profile,
             settings,
             mode: if operator { Mode::Creative } else { Mode::Survival },
             flying: false,
+            let_fly: false,
+            hidden: Default::default(),
+            keeps: None,
+            speeds: [0.1, 0.05],
             operator,
             loaded: false,
             load_wait: 60,
@@ -319,6 +378,8 @@ impl Player {
             ender: vec![Stack::EMPTY; 27],
             own_menu: Menu::inventory(),
             feats: Default::default(),
+            counts: Default::default(),
+            mounted: (0, Vec::new()),
             cushion: None,
             grace: 0,
             dusty: false,
@@ -326,18 +387,21 @@ impl Player {
             menu: None,
             menu_id: 0,
             food: Food::default(),
+            seen: Default::default(),
             xp_level: 0,
             xp_progress: 0.0,
             xp_total: 0,
             xp_delay: 0,
             level_up_at: 0,
+            camera: None,
             enchant_seed: 0,
             score: 0,
+            paces: [10, 80, 80],
+            keys: 0,
             dig: Dig::default(),
             charge: 0,
             last_held: Stack::EMPTY,
             sleep: 0,
-            awake: 0,
             warnings: Default::default(),
             omen_at: None,
             perched: [None, None],
@@ -346,6 +410,7 @@ impl Player {
             seen_credits: false,
             credits: false,
             died_at: None,
+            mode_before: None,
             nether_from: None,
             cooldowns: Vec::new(),
             shown_health: (-1.0, -1, false),
@@ -356,6 +421,7 @@ impl Player {
             to_party: false,
             marked_idle: false,
             aside: Vec::new(),
+            plugins: Default::default(),
             eager: false,
             calm: 0,
             stood: None,
@@ -375,9 +441,9 @@ impl Player {
 
     pub fn abilities(&mut self) {
         let creative = self.mode == Mode::Creative;
-        let bits = self.mode.invulnerable() as u8 | (self.flying as u8) << 1 | (self.mode.may_fly() as u8) << 2 | (creative as u8) << 3;
+        let bits = self.mode.invulnerable() as u8 | (self.flying as u8) << 1 | ((self.mode.may_fly() || self.let_fly) as u8) << 2 | (creative as u8) << 3;
         let mut w = Writer::packet(play_out::PLAYER_ABILITIES);
-        w.u8(bits).f32(0.05).f32(0.1);
+        w.u8(bits).f32(self.speeds[1]).f32(self.speeds[0]);
         self.send(&w);
     }
 
@@ -455,11 +521,16 @@ impl Player {
         self.own_menu.forget();
     }
 
-    pub fn resume_after_respawn(&mut self) {
+    /// `keep`: whether the new body gets the old one's experience.
+    pub fn resume_after_respawn(&mut self, keep: bool) {
+        if !keep {
+            (self.xp_level, self.xp_progress, self.xp_total, self.score) = (0, 0.0, 0, 0);
+        }
         (self.loaded, self.load_wait) = (false, 60);
         self.food = Food::default();
+        self.seen = Default::default();
         self.sleep = 0;
-        (self.awake, self.omen_at) = (0, None);
+        self.omen_at = None;
         self.warnings = Default::default();
         self.dig = Dig::default();
         self.forget_shown();
@@ -570,6 +641,10 @@ impl Entity {
             ]
         };
         let thrower = by_hand.then_some(self.uuid);
+        if by_hand {
+            self.count(Stat::dropped(s.item), s.count);
+            self.tick_off(custom_stat::DROP);
+        }
         let id = w.drop_item(at, v, s, 40)?;
         if let Some(Body::Item(i)) = w.entities.get_mut(id).map(|e| &mut e.body) {
             i.thrower = thrower;
@@ -586,7 +661,13 @@ impl Entity {
         }
     }
 
-    pub fn add_experience(&mut self, w: &mut World, n: i32) {
+    pub fn add_experience(&mut self, w: &mut World, mut n: i32) {
+        if n > 0 && w.heeds(On::Experience) {
+            match crate::plugins::ask(Some(self), w, Event { number: n as f64, ..crate::plugins::event(On::Experience) }) {
+                Ok(ev) => n = ev.number as i32,
+                Err(_) => return,
+            }
+        }
         let p = self.p();
         p.score += n;
         p.xp_progress += n as f32 / p.next_level() as f32;
@@ -615,6 +696,11 @@ impl Entity {
     pub fn add_levels(&mut self, w: &mut World, n: i32) {
         let ticks = self.ticks;
         let p = self.p();
+        if n != 0 && rare::on(Rare::Level) {
+            let ev = Event { number: p.xp_level as f64, screen: p.xp_level.saturating_add(n).max(0).to_string(), ..rare::some() };
+            w.rarely(Some(&mut *self), Rare::Level, |_, _| ev);
+        }
+        let p = self.p();
         p.xp_level = p.xp_level.saturating_add(n);
         p.shown_xp = -1;
         if p.xp_level < 0 {
@@ -628,11 +714,17 @@ impl Entity {
     }
 
     pub fn set_mode(&mut self, mode: Mode) {
-        self.p().mode = mode;
+        let old = std::mem::replace(&mut self.p().mode, mode);
+        if old != mode {
+            self.p().mode_before = Some(old);
+        }
         self.no_physics = mode == Mode::Spectator;
         self.flags.invisible = mode == Mode::Spectator;
+        if mode != Mode::Spectator && self.p().camera.is_some() {
+            self.look_back();
+        }
         let p = self.p();
-        p.flying = mode == Mode::Spectator || p.flying && mode == Mode::Creative;
+        p.flying = mode == Mode::Spectator || p.flying && (mode == Mode::Creative || p.let_fly);
         p.abilities();
         let mut w = Writer::packet(play_out::GAME_EVENT);
         w.u8(3).f32(mode as u8 as f32);
@@ -642,12 +734,76 @@ impl Entity {
         }
     }
 
+    /// Back to one's own eyes.
+    pub fn look_back(&mut self) {
+        let id = self.id;
+        self.teleport(self.pos, self.yaw, self.pitch);
+        let p = self.p();
+        p.camera = None;
+        let mut w = Writer::packet(play_out::SET_CAMERA);
+        w.varint(id);
+        p.send(&w);
+    }
+
+    /// `ServerPlayer.setCamera`. Returns whether anything is different now.
+    pub fn look_through(&mut self, w: &mut World, who: Option<i32>) -> bool {
+        let who = who.filter(|i| *i != self.id);
+        if self.p().camera == who {
+            return false;
+        }
+        let Some(i) = who else {
+            let old = self.p().camera;
+            if !w.rare_ok(Some(&mut *self), Rare::Watch, |w, _| Event { target: rare::who(w, old), ..rare::some() }) {
+                return false;
+            }
+            self.look_back();
+            return true;
+        };
+        let old = self.p().camera;
+        if !w.rare_ok(Some(&mut *self), Rare::Watch, |w, _| Event { target: rare::who(w, Some(i)), by: rare::who(w, old), number: 1.0, ..rare::some() }) {
+            return false;
+        }
+        let Some((at, yaw, pitch)) = w.entities.get(i).map(|t| (t.pos, t.yaw, t.pitch)) else { return false };
+        self.teleport(at, yaw, pitch);
+        let p = self.p();
+        p.camera = who;
+        let mut w = Writer::packet(play_out::SET_CAMERA);
+        w.varint(i);
+        p.send(&w);
+        true
+    }
+
+    /// Goes along with whom a spectator looks through, until that is gone or they crouch.
+    fn go_along(&mut self, w: &mut World) {
+        let Some(i) = self.p().camera else { return };
+        match w.entities.get(i).filter(|t| !t.removed && !t.is_dead()).map(|t| (t.pos, t.yaw, t.pitch)) {
+            Some((at, yaw, pitch)) => {
+                (self.pos, self.old, self.yaw, self.pitch, self.head) = (at, at, yaw, pitch, yaw);
+                if self.flags.sneaking {
+                    self.look_through(w, None);
+                }
+            }
+            None => _ = self.look_through(w, None),
+        }
+    }
+
     /// Whether a block is close enough to be used.
     pub fn reaches(&self, p: BlockPos, extra: f64) -> bool {
         let far = self.attr(attr::BLOCK_INTERACTION_RANGE) + extra;
         let c = p.corner();
         let b = [c[0], c[1], c[2], c[0] + 1.0, c[1] + 1.0, c[2] + 1.0];
         crate::geo::dist2_to(&b, self.eyes()) < far * far
+    }
+
+    /// `causeFoodExhaustion`, for reasons in the words of Paper.
+    pub fn tire(&mut self, w: &mut World, mut by: f32, why: &str) {
+        if rare::on(Rare::Hunger) && !self.p().mode.invulnerable() {
+            match w.rare(Some(&mut *self), Rare::Hunger, Event { number: by as f64, screen: why.into(), ..rare::some() }) {
+                Some(ev) => by = ev.number as f32,
+                None => return,
+            }
+        }
+        self.p().exhaust(by);
     }
 
     /// Shows others that the player swings an arm.
@@ -778,8 +934,39 @@ pub fn tick(e: &mut Entity, w: &mut World) {
     crate::advance::tick(e, w);
 }
 
+/// Who stays on the death screen leaves the world after a second: nobody sees the body any more, and what is around it
+/// goes to sleep if nobody else is near.
+fn lie(e: &mut Entity, w: &mut World) {
+    let Some(l) = &mut e.living else { return };
+    l.death_time += 1;
+    if l.death_time >= 20 {
+        e.event_all(w, 60);
+        w.dismount(e);
+        e.away = true;
+        w.stop_tracking(e);
+    }
+}
+
+/// Tells plugins which slots have something else than a tick ago.
+#[cold]
+fn tell_slots(e: &mut Entity, w: &mut World) {
+    let p = e.p();
+    let old = std::mem::replace(&mut p.slots_told, p.inv.slots.to_vec());
+    let news: Vec<_> = old.iter().zip(&p.slots_told).enumerate().filter(|(_, (a, b))| a != b).map(|(i, (a, b))| (i, rare::pack(&[a.clone(), b.clone()]))).collect();
+    for (i, data) in news {
+        w.rarely(Some(&mut *e), Rare::Slot, |_, _| Event { number: i as f64, data, ..rare::some() });
+    }
+}
+
 /// `ServerPlayer.doTick`: runs after everything else, like Mojang's connections.
 pub fn late_tick(e: &mut Entity, w: &mut World) {
+    if rare::on(Rare::Slot) {
+        tell_slots(e, w);
+    }
+    for (s, n) in std::mem::take(&mut e.p().counts.told) {
+        let now = e.p().counts.value(s);
+        w.rarely(Some(&mut *e), Rare::Count, |_, _| Event { list: vec![s.name()], number: (now - n) as f64, screen: now.to_string(), ..rare::some() });
+    }
     let ticks = e.ticks;
     let pos = e.pos;
     let p = e.p();
@@ -804,11 +991,29 @@ pub fn late_tick(e: &mut Entity, w: &mut World) {
         e.on_ground = false;
     }
     let sleeping = e.living.as_ref().is_some_and(|l| l.sleeping.is_some());
+    let (dead, sneaks) = (e.is_dead(), e.flags.sneaking);
     let p = e.p();
+    for (n, on) in [
+        (custom_stat::PLAY_TIME, true),
+        (custom_stat::TOTAL_WORLD_TIME, true),
+        (custom_stat::TIME_SINCE_DEATH, !dead),
+        (custom_stat::SNEAK_TIME, sneaks),
+        (custom_stat::TIME_SINCE_REST, !sleeping),
+    ] {
+        if on {
+            p.counts.add(Stat::general(n), 1);
+        }
+    }
     p.warnings.tick();
-    p.awake = if sleeping { 0 } else { p.awake.saturating_add(1) };
+    crate::score::look(e, w);
+    tell_mount(e, w);
+    let p = e.p();
+    let fresh_sleep = p.sleep == 99;
     if sleeping {
         p.sleep = (p.sleep + 1).min(100);
+        if p.sleep == 100 && fresh_sleep && !w.rare_ok(Some(&mut *e), Rare::DeepSleep, |_, _| rare::some()) {
+            e.p().sleep = i32::MIN;
+        }
     } else if p.sleep > 0 {
         p.sleep = if p.sleep + 1 >= 110 { 0 } else { p.sleep + 1 };
     }
@@ -816,8 +1021,12 @@ pub fn late_tick(e: &mut Entity, w: &mut World) {
         e.wake(w);
     }
     e.old = e.pos;
+    e.leave_souls(w);
     e.base_tick(w);
     e.tick_living(w);
+    if e.is_dead() && !e.away {
+        lie(e, w);
+    }
     if !e.is_dead() {
         crate::interact::tick_using(e, w);
         e.check_gear(w);
@@ -853,6 +1062,7 @@ pub fn late_tick(e: &mut Entity, w: &mut World) {
     if e.vehicle.is_none() && e.p().teleport_id == teleports {
         e.pos = pos;
     }
+    e.go_along(w);
     let held = e.gear(Gear::Hand).clone();
     let p = e.p();
     p.charge += 1;
@@ -863,7 +1073,7 @@ pub fn late_tick(e: &mut Entity, w: &mut World) {
         p.last_held = held;
     }
     if !e.water.eyes && e.gear(Gear::Head).is(vs_data::ids::item::TURTLE_HELMET) {
-        e.add_effect(w, vs_data::ids::effect::WATER_BREATHING, 200, 0);
+        rare::because("turtle_helmet", || e.add_effect(w, vs_data::ids::effect::WATER_BREATHING, 200, 0));
     }
     if !e.is_dead() {
         e.update_pose(w);
@@ -918,13 +1128,13 @@ pub fn can_glide(e: &Entity) -> bool {
 }
 
 /// Healing and filling up in peaceful worlds.
-fn regenerate(e: &mut Entity, w: &World) {
+fn regenerate(e: &mut Entity, w: &mut World) {
     if w.env.difficulty != 0 || !w.env.rules.natural_regeneration {
         return;
     }
     let t = e.ticks;
     if t % 20 == 0 {
-        e.heal(1.0);
+        e.recover(w, 1.0, "peaceful");
         let f = &mut e.p().food;
         if f.saturation < 20.0 {
             f.saturation += 1.0;
@@ -949,15 +1159,24 @@ fn digest(e: &mut Entity, w: &mut World) {
             f.saturation = (f.saturation - 1.0).max(0.0);
         } else if hard != 0 {
             f.level = (f.level - 1).max(0);
+            if w.heeds(On::Hunger) {
+                let now = f.level;
+                let ev = Event { number: now as f64, ..crate::plugins::event(On::Hunger) };
+                if crate::plugins::ask(Some(e), w, ev).is_err() {
+                    e.p().food.level = now + 1;
+                }
+            }
         }
     }
+    let paces = e.p().paces;
+    let f = &mut e.p().food;
     let (wait, heal, cost) = if regen && f.saturation > 0.0 && hurt && f.level >= 20 {
         let s = f.saturation.min(6.0);
-        (10, s / 6.0, s)
+        (paces[0], s / 6.0, s)
     } else if regen && f.level >= 18 && hurt {
-        (80, 1.0, 6.0)
+        (paces[1], 1.0, 6.0)
     } else if f.level <= 0 {
-        (80, 0.0, 0.0)
+        (paces[2], 0.0, 0.0)
     } else {
         f.timer = 0;
         return;
@@ -969,7 +1188,7 @@ fn digest(e: &mut Entity, w: &mut World) {
     f.timer = 0;
     if heal > 0.0 {
         f.exhaustion = (f.exhaustion + cost).min(40.0);
-        e.heal(heal);
+        e.recover(w, heal, "food");
     } else if health > 10.0 || hard == 3 || health > 1.0 && hard == 2 {
         e.hurt(w, Harm::plain(damage::STARVE), 1.0);
     }
@@ -1015,12 +1234,21 @@ fn pick_up_item(e: &mut Entity, w: &mut World, id: i32) {
     if i.delay != 0 || i.owner.is_some_and(|o| o != me) {
         return;
     }
-    let (before, from) = (i.stack.count, i.thrower);
+    if w.heeds(On::PickUp) {
+        // Lying on it, they would hear it every tick, so this one says nothing.
+        let item = w.entities.get(id).and_then(|o| if let Body::Item(i) = &o.body { crate::plugins::an_item(&i.stack) } else { None });
+        if crate::plugins::ask(Some(e), w, Event { item, target: w.entities.get(id).map(crate::plugins::being), ..crate::plugins::event(On::PickUp) }).is_err() {
+            return;
+        }
+    }
+    let Some(Body::Item(i)) = w.entities.get_mut(id).map(|o| &mut o.body) else { return };
+    let (before, from, what) = (i.stack.count, i.thrower, i.stack.item);
     let took = e.p().inv.add(&mut i.stack, creative);
     let left = i.stack.count;
     if !took {
         return;
     }
+    e.count(Stat::picked_up(what), before);
     if let Some(o) = from.and_then(|u| w.entities.by_uuid(u)).and_then(|o| w.entities.get(o)) {
         let s = crate::advance::Snap::of(o);
         w.feat(e.id, crate::advance::Feat::Got(s));
@@ -1039,15 +1267,25 @@ fn pick_up_orb(e: &mut Entity, w: &mut World, id: i32) {
     if e.p().xp_delay != 0 {
         return;
     }
+    if rare::on(Rare::PickOrb) {
+        let Some(ev) = w.entities.get(id).map(rare::about) else { return };
+        if w.rare(Some(&mut *e), Rare::PickOrb, ev).is_none() {
+            return;
+        }
+    }
     let Some(o) = w.entities.get_mut(id) else { return };
     let seen = o.seen_by.clone();
     let Body::Xp(orb) = &mut o.body else { return };
     let value = orb.value;
     orb.count -= 1;
     let done = orb.count <= 0;
-    e.p().xp_delay = 2;
+    let mut wait = 2;
+    if rare::on(Rare::OrbWait) {
+        wait = w.rare(Some(&mut *e), Rare::OrbWait, Event { number: 2.0, ..rare::some() }).map_or(2, |ev| ev.number as i32);
+    }
+    e.p().xp_delay = wait;
     w.shouts.push(crate::world::Shout { to: crate::world::To::These(seen), packet: take_packet(id, e.id, 1) });
-    let left = mend(e, value);
+    let left = mend(e, w, value);
     if left > 0 {
         e.add_experience(w, left);
     }
@@ -1057,7 +1295,7 @@ fn pick_up_orb(e: &mut Entity, w: &mut World, id: i32) {
 }
 
 /// Mending: experience repairs a random damaged item that is worn or held.
-fn mend(e: &mut Entity, value: i32) -> i32 {
+fn mend(e: &mut Entity, w: &mut World, value: i32) -> i32 {
     let id = crate::entity::living::ENCHANTS.mending;
     let damaged = |g: &Gear| e.gear(*g).enchantment(Some(id)) > 0 && e.gear(*g).damage() > 0;
     let all: Vec<Gear> = Gear::ALL.into_iter().filter(damaged).collect();
@@ -1065,11 +1303,16 @@ fn mend(e: &mut Entity, value: i32) -> i32 {
         return value;
     }
     let g = all[e.rng.next_int_bounded(all.len() as i32) as usize];
+    let mut fix = (value * 2).min(e.gear(g).damage());
+    if rare::on(Rare::Mend) {
+        let ev = rare::with_item(Event { number: fix as f64, ..rare::some() }, e.gear(g));
+        let Some(ev) = w.rare(Some(e), Rare::Mend, ev) else { return value };
+        fix = (ev.number as i32).clamp(0, e.gear(g).damage());
+    }
     let Some(s) = e.gear_mut(g) else { return value };
-    let fix = (value * 2).min(s.damage());
     s.set_damage(s.damage() - fix);
     let left = value - fix * value / (value * 2);
-    if left > 0 { mend(e, left) } else { 0 }
+    if left > 0 && fix > 0 { mend(e, w, left) } else { 0 }
 }
 
 // ---- packets ----
@@ -1118,7 +1361,15 @@ pub fn packet(e: &mut Entity, w: &mut World, id: i32, r: &mut Reader) -> Result<
             moved(e, w, None, Some(look), r.u8()?);
         }
         play_in::MOVE_PLAYER_STATUS_ONLY => moved(e, w, None, None, r.u8()?),
-        play_in::PLAYER_LOADED => e.p().loaded = true,
+        play_in::PLAYER_LOADED => {
+            e.p().loaded = true;
+            client(e, w, "loaded", String::new());
+        }
+        play_in::RESOURCE_PACK => {
+            r.uuid()?;
+            let how = ["loaded", "declined", "failed", "accepted", "downloaded", "bad address", "not reloaded", "discarded"].get(r.varint()? as usize).copied().unwrap_or_default();
+            client(e, w, "pack", how.into());
+        }
         play_in::CHUNK_BATCH_RECEIVED => {
             let wanted = r.f32()?;
             let p = e.p();
@@ -1130,17 +1381,27 @@ pub fn packet(e: &mut Entity, w: &mut World, id: i32, r: &mut Reader) -> Result<
             p.max_open = 10;
         }
         play_in::CLIENT_INFORMATION => {
-            let s = Settings::read(r)?;
+            let s = Settings { address: std::mem::take(&mut e.p().settings.address), ..Settings::read(r)? };
+            let language = s.language.clone();
             e.p().settings = s;
+            client(e, w, "settings", language);
         }
-        play_in::CLIENT_COMMAND => {
-            if r.varint()? == 0 && (e.is_dead() || e.p().credits) {
-                e.p().wants_respawn = true;
+        play_in::CLIENT_COMMAND => match r.varint()? {
+            0 if e.is_dead() || e.p().credits => e.p().wants_respawn = true,
+            1 => {
+                let p = e.p();
+                let all = p.counts.answer();
+                p.send(&all);
             }
+            _ => {}
         }
         play_in::CUSTOM_PAYLOAD => {
-            // Whatever other mods say is none of our business.
-            match r.str(32767)? {
+            let channel = r.str(32767)?;
+            if w.heeds(On::Message) {
+                let ev = Event { text: channel.into(), data: r.remaining().to_vec(), ..crate::plugins::event(On::Message) };
+                crate::plugins::tell(Some(e), w, ev);
+            }
+            match channel {
                 crate::claims::maps::CHANNEL => {
                     if e.p().said.len() < 64 && r.remaining().len() <= 256 {
                         e.p().said.push(Said::Map(r.remaining().to_vec()));
@@ -1157,6 +1418,10 @@ pub fn packet(e: &mut Entity, w: &mut World, id: i32, r: &mut Reader) -> Result<
         }
         play_in::CUSTOM_CLICK_ACTION => {
             let id = r.str(32767)?;
+            if w.heeds(On::Client) {
+                let data = r.remaining().to_vec();
+                crate::plugins::tell(Some(e), w, Event { text: "click".into(), list: vec![id.into()], data, ..crate::plugins::event(On::Client) });
+            }
             let p = e.p();
             if p.said.len() >= 64 {
                 return Ok(());
@@ -1200,7 +1465,15 @@ pub fn packet(e: &mut Entity, w: &mut World, id: i32, r: &mut Reader) -> Result<
             if !e.p().loaded => {}
         play_in::PLAYER_INPUT => {
             let bits = r.u8()?;
-            e.flags.sneaking = bits & 32 != 0;
+            if bits != e.p().keys {
+                w.rarely(Some(&mut *e), Rare::Keys, |_, _| Event { number: bits as f64, ..rare::some() });
+            }
+            e.p().keys = bits;
+            let was = std::mem::replace(&mut e.flags.sneaking, bits & 32 != 0);
+            if was != e.flags.sneaking {
+                let now = e.flags.sneaking as i32 as f64;
+                crate::plugins::note(e, w, On::Sneak, "", now);
+            }
             if let Some(l) = &mut e.living {
                 let axis = |a: u8, b: u8| (bits & a != 0) as i32 as f64 - (bits & b != 0) as i32 as f64;
                 l.input = [axis(4, 8), 0.0, axis(1, 2)];
@@ -1215,8 +1488,8 @@ pub fn packet(e: &mut Entity, w: &mut World, id: i32, r: &mut Reader) -> Result<
                         e.wake(w);
                     }
                 }
-                1 => set_sprinting(e, true),
-                2 => set_sprinting(e, false),
+                1 => sprint(e, w, true),
+                2 => sprint(e, w, false),
                 3 if r.varint()? > 0 => {
                     if let Some(v) = e.vehicle {
                         let me = e.id;
@@ -1234,18 +1507,28 @@ pub fn packet(e: &mut Entity, w: &mut World, id: i32, r: &mut Reader) -> Result<
                         e.p().wants_cart = v;
                     }
                 }
-                6 => e.flags.gliding = !e.flags.gliding && can_glide(e),
+                6 => {
+                    let on = !e.flags.gliding && can_glide(e);
+                    e.glide(w, on);
+                }
                 _ => {}
             }
         }
         play_in::PLAYER_ABILITIES => {
             let bits = r.u8()?;
-            let p = e.p();
-            p.flying = bits & 2 != 0 && p.mode.may_fly();
+            let flies = bits & 2 != 0 && (e.p().mode.may_fly() || e.p().let_fly);
+            if flies != e.p().flying && !may_mode(e, w, if flies { "fly" } else { "land" }) {
+                e.p().abilities();
+            } else {
+                e.p().flying = flies;
+            }
         }
         play_in::PUNCH => {
             e.p().charge = 0;
             e.swing(w, false, false);
+            if !e.p().dig.active {
+                crate::plugins::note(e, w, On::Swing, "", 0.0);
+            }
         }
         play_in::SET_CARRIED_ITEM => {
             let slot = r.i16()?;
@@ -1256,6 +1539,9 @@ pub fn packet(e: &mut Entity, w: &mut World, id: i32, r: &mut Reader) -> Result<
                 if changed && e.living.as_ref().and_then(|l| l.using.as_ref()).is_some_and(|u| !u.off_hand) {
                     crate::interact::stop_using(e);
                 }
+                if changed {
+                    crate::plugins::note(e, w, On::Held, "", slot as f64);
+                }
             }
         }
         play_in::PLAYER_ACTION => crate::dig::action(e, w, r)?,
@@ -1263,6 +1549,9 @@ pub fn packet(e: &mut Entity, w: &mut World, id: i32, r: &mut Reader) -> Result<
         play_in::USE_ITEM => crate::interact::use_item(e, w, r)?,
         play_in::ATTACK => {
             let id = r.varint()?;
+            if rare::on(Rare::Strange) && w.entities.get(id).is_none() && w.entities.dragon_part(id).is_none() && id != e.id {
+                w.rarely(Some(&mut *e), Rare::Strange, |_, _| Event { number: id as f64, list: vec!["attack".into()], ..rare::some() });
+            }
             crate::combat::attack(e, w, id);
         }
         play_in::INTERACT => crate::interact::use_entity(e, w, r)?,
@@ -1284,8 +1573,12 @@ pub fn packet(e: &mut Entity, w: &mut World, id: i32, r: &mut Reader) -> Result<
         }
         play_in::COMMAND_SUGGESTION => {
             let (n, line) = (r.varint()?, r.str(32500)?.to_owned());
+            if crate::syntax::asks_plugins(&line, e.p().operator) && e.p().said.len() < 64 {
+                e.p().said.push(Said::Complete(n, line));
+                return Ok(());
+            }
             if e.p().operator {
-                let answer = crate::syntax::suggest(w, n, &line);
+                let answer = crate::syntax::suggest(w, e.id, n, &line);
                 e.p().send(&answer);
             }
         }
@@ -1308,8 +1601,9 @@ pub fn packet(e: &mut Entity, w: &mut World, id: i32, r: &mut Reader) -> Result<
         }
         play_in::CHANGE_GAME_MODE => {
             let mode = r.varint()?;
-            if e.p().operator {
-                e.set_mode(Mode::from_id(mode).unwrap_or(Mode::Survival));
+            let mode = Mode::from_id(mode).unwrap_or(Mode::Survival);
+            if e.p().operator && may_mode(e, w, mode.name()) {
+                e.set_mode(mode);
                 let info = crate::game::player_info(e.player().into_iter());
                 w.shouts.push(crate::world::Shout { to: crate::world::To::All, packet: info });
             }
@@ -1337,6 +1631,12 @@ pub fn packet(e: &mut Entity, w: &mut World, id: i32, r: &mut Reader) -> Result<
     Ok(())
 }
 
+fn sprint(e: &mut Entity, w: &mut World, on: bool) {
+    if e.flags.sprinting != on && w.rare_ok(Some(&mut *e), Rare::Sprint, |_, _| Event { number: on as i32 as f64, ..rare::some() }) {
+        set_sprinting(e, on);
+    }
+}
+
 fn set_sprinting(e: &mut Entity, on: bool) {
     if e.flags.sprinting != on {
         e.flags.sprinting = on;
@@ -1357,6 +1657,14 @@ fn one_step(e: &mut Entity) -> bool {
 }
 
 /// `handleMovePlayer`.
+/// Whether a plugin lets somebody go where they cannot.
+fn lets(e: &mut Entity, w: &mut World, why: &str, to: V3) -> bool {
+    rare::on(Rare::FailMove) && {
+        let ev = Event { screen: why.into(), to: Some(rare::spot(w, to)), ..rare::some() };
+        w.rare(Some(e), Rare::FailMove, ev).is_some_and(|ev| ev.number != 0.0)
+    }
+}
+
 fn moved(e: &mut Entity, w: &mut World, pos: Option<V3>, look: Option<(f32, f32)>, bits: u8) {
     let finite = pos.is_none_or(|p| p.iter().all(|c| c.is_finite())) && look.is_none_or(|(a, b)| a.is_finite() && b.is_finite());
     if !finite {
@@ -1398,7 +1706,7 @@ fn moved(e: &mut Entity, w: &mut World, pos: Option<V3>, look: Option<(f32, f32)
     let p = e.p();
     p.moves += 1;
     let n = if p.moves > 5 { 1 } else { p.moves };
-    if far - expected > (if gliding { 300.0 } else { 100.0 }) * n as f64 {
+    if far - expected > (if gliding { 300.0 } else { 100.0 }) * n as f64 && !lets(e, w, "moved_too_quickly", to) {
         let (yaw, pitch) = (e.yaw, e.pitch);
         e.teleport(start, yaw, pitch);
         return;
@@ -1406,9 +1714,14 @@ fn moved(e: &mut Entity, w: &mut World, pos: Option<V3>, look: Option<(f32, f32)
     let old_box = e.aabb();
     let up = by[1] > 0.0;
     if e.on_ground && !on_ground && up {
+        if !w.rare_ok(Some(&mut *e), Rare::Jump, |w, _| Event { to: Some(rare::spot(w, to)), ..rare::some() }) {
+            e.teleport(start, yaw, pitch);
+            return;
+        }
         e.jump(w);
-        let tired = if e.flags.sprinting { 0.2 } else { 0.05 };
-        e.p().exhaust(tired);
+        e.tick_off(custom_stat::JUMP);
+        let (tired, why) = if e.flags.sprinting { (0.2, "JUMP_SPRINT") } else { (0.05, "JUMP") };
+        e.tire(w, tired, why);
     }
     e.travel(w, Mover::Own, by);
     // Mojang ignores the height here.
@@ -1416,9 +1729,9 @@ fn moved(e: &mut Entity, w: &mut World, pos: Option<V3>, look: Option<(f32, f32)
     let mode = e.p().mode;
     let wrong = off > 0.0625 && !mode.invulnerable();
     let accept = e.no_physics || (!wrong || !w.is_free(&old_box, Mover3::of(e), e.id)) && !hits_something_new(e, w, &old_box, to);
-    if !accept {
+    if !accept && !lets(e, w, if wrong { "moved_wrongly" } else { "clipped_into_block" }, to) {
         e.teleport(start, yaw, pitch);
-        fell(e, w, 0.0, on_ground);
+        fell(e, w, [0.0; 3], on_ground);
         e.moves.pop();
         return;
     }
@@ -1430,7 +1743,7 @@ fn moved(e: &mut Entity, w: &mut World, pos: Option<V3>, look: Option<(f32, f32)
     let moved = sub(to, start);
     e.hit_wall = bits & 2 != 0;
     e.set_ground(w, on_ground, Some(moved));
-    fell(e, w, moved[1], on_ground);
+    fell(e, w, moved, on_ground);
     let p = e.p();
     p.known_move = moved;
     p.tally.walked += flat2(moved).sqrt();
@@ -1442,49 +1755,114 @@ fn moved(e: &mut Entity, w: &mut World, pos: Option<V3>, look: Option<(f32, f32)
     if e.p().cushion.is_some() && e.p().grace == 0 && (on_ground || e.in_water() || e.in_lava() || e.climbing(w) || e.is_spectator() || e.flags.gliding) {
         e.p().cushion = None;
     }
-    tire(e, moved);
+    way_made(e, w, moved);
+    if w.heeds(On::Moved) && crate::pos::block_at(start) != crate::pos::block_at(to) {
+        let ev = Event { to: crate::plugins::spot(w, e), ..crate::plugins::event(On::Moved) };
+        crate::plugins::tell(Some(e), w, ev);
+    }
 }
 
 /// `doCheckFallDamage`.
-fn fell(e: &mut Entity, w: &mut World, by: f64, on_ground: bool) {
+fn fell(e: &mut Entity, w: &mut World, way: V3, on_ground: bool) {
+    let by = way[1];
     if !w.loaded(e.block()) {
         return;
     }
+    if by < 0.0 {
+        let from = [e.pos[0] - way[0], e.pos[1] - by, e.pos[2] - way[2]];
+        crate::entity::inside::soften(e, w, from);
+    }
+    e.set_ground(w, on_ground, Some(way));
     let at = e.ground_block(w, 0.2);
     let s = w.get(at);
-    if on_ground && e.fall > 0.0 && std::mem::take(&mut e.p().dusty) {
-        let n = (50.0 * e.fall).clamp(0.0, 200.0) as i32;
+    let gone = e.touched_water || e.in_water();
+    let fall = if gone { 0.0 } else { (e.fall - by.min(0.0)) * if e.in_lava() { 0.5 } else { 1.0 } };
+    if on_ground && fall > 0.0 && std::mem::take(&mut e.p().dusty) {
+        let n = (50.0 * fall).clamp(0.0, 200.0) as i32;
         let c = at.center();
         w.block_particles(vs_data::ids::particle::BLOCK, s, [c[0], c[1] + 0.5, c[2]], n, [0.3; 3], 0.15);
     }
-    e.check_fall(w, by, on_ground, s, at);
+    e.fell(w, by);
 }
 
 fn hits_something_new(e: &Entity, w: &World, old: &Aabb, to: V3) -> bool {
     let small = 1.0e-5f32 as f64;
     let new = grow(crate::geo::shifted(e.aabb(), sub(to, e.pos)), -small);
     let old = grow(*old, -small);
-    let m = Mover3 { feet: old[1], ..Mover3::of(e) };
+    let m = Mover3 { feet: old[1], ..Mover3::of(e).boundless() };
     w.walls(&new, m).iter().any(|b| overlap(b, &new) && !overlap(b, &old))
 }
 
-/// Moving makes hungry.
-fn tire(e: &mut Entity, by: V3) {
+/// Riders know the effects of what they ride, as their client moves it.
+fn tell_mount(e: &mut Entity, w: &World) {
+    let on = e.vehicle.and_then(|v| w.entities.get(v));
+    let now = on.and_then(|v| Some((v.id, v.ticks, &v.living.as_ref()?.effects)));
+    let p = e.p();
+    let (old, had) = &mut p.mounted;
+    let (id, ticks, new) = now.unwrap_or((0, 0, const { &Vec::new() }));
+    if had.is_empty() && new.is_empty() {
+        return;
+    }
+    let mut out = Vec::new();
+    for (x, _) in had.extract_if(.., |(x, _)| id != *old || new.iter().all(|n| n.kind != x.kind)) {
+        if w.entities.get(*old).is_some() {
+            let mut r = Writer::packet(play_out::REMOVE_MOB_EFFECT);
+            r.varint(*old).varint(x.kind as i32);
+            out.push(r);
+        }
+    }
+    *old = id;
+    for x in new {
+        let end = if x.time < 0 { -1 } else { ticks.wrapping_add(x.time) };
+        let known = had.iter_mut().find(|h| h.0.kind == x.kind);
+        // What is told and what is there may be a tick apart.
+        if known.as_ref().is_some_and(|h| h.0.level == x.level && (h.1 < 0) == (end < 0) && (h.1 - end).abs() <= 2) {
+            continue;
+        }
+        out.push(crate::entity::living::effect_packet(id, x, false));
+        match known {
+            Some(h) => *h = (*x, end),
+            None => had.push((*x, end)),
+        }
+    }
+    out.iter().for_each(|w| p.send(w));
+}
+
+/// `checkMovementStatistics`: every way of moving is counted for itself, and most make hungry.
+fn way_made(e: &mut Entity, w: &mut World, by: V3) {
+    use custom_stat::*;
     if e.vehicle.is_some() || by == [0.0; 3] {
         return;
     }
-    let cm = |d: f64| (d as f32 * 100.0).round();
-    let cost = if e.flags.swimming || e.water.eyes {
-        0.01 * cm(len(by)) * 0.01
+    let cm = |d: f64| (d as f32 * 100.0).round() as i32;
+    let (all, flat) = (cm(len(by)), cm(flat2(by).sqrt()));
+    let (what, n, cost) = if e.flags.swimming {
+        (SWIM_ONE_CM, all, 0.01)
+    } else if e.water.eyes {
+        (WALK_UNDER_WATER_ONE_CM, all, 0.01)
     } else if e.in_water() {
-        0.01 * cm(flat2(by).sqrt()) * 0.01
-    } else if e.on_ground && e.flags.sprinting {
-        0.1 * cm(flat2(by).sqrt()) * 0.01
+        (WALK_ON_WATER_ONE_CM, flat, 0.01)
+    } else if e.climbing(w) {
+        (CLIMB_ONE_CM, (by[1].max(0.0) * 100.0).round() as i32, 0.0)
+    } else if e.on_ground {
+        let how = if e.flags.sprinting { SPRINT_ONE_CM } else if e.pose == Pose::Crouching { CROUCH_ONE_CM } else { WALK_ONE_CM };
+        (how, flat, if e.flags.sprinting { 0.1 } else { 0.0 })
+    } else if e.flags.gliding {
+        (AVIATE_ONE_CM, all, 0.0)
     } else {
-        0.0
+        (FLY_ONE_CM, if flat > 25 { flat } else { 0 }, 0.0)
     };
-    if cost > 0.0 {
-        e.p().exhaust(cost);
+    if n > 0 {
+        e.count(Stat::general(what), n);
+        if cost > 0.0 {
+            let why = match what {
+                SWIM_ONE_CM => "SWIM",
+                WALK_UNDER_WATER_ONE_CM => "WALK_UNDERWATER",
+                WALK_ON_WATER_ONE_CM => "WALK_ON_WATER",
+                _ => "SPRINT",
+            };
+            e.tire(w, cost * n as f32 * 0.01, why);
+        }
     }
 }
 
@@ -1519,7 +1897,7 @@ impl World {
     /// Notes down who is about to hit a player, for the message in case it is the last blow.
     pub fn strikes(&mut self, e: &Entity, t: &Entity) {
         if t.player().is_some() {
-            self.blow = Some(Blow { id: e.id, name: name_of(e), weapon: weapon_name(e) });
+            self.blow = Some(Blow { id: e.id, name: self.title_of(e), weapon: weapon_name(e) });
         }
     }
 }
@@ -1532,18 +1910,18 @@ pub fn death_message(e: &Entity, w: &World, by: &Harm) -> Nbt {
     let near = |k: i32| if k == e.id { Some(e) } else { w.entities.get(k) };
     let (killer, weapon) = match cause {
         Some(k) => match (near(k), &w.blow, by.foe) {
-            (Some(k), ..) => (Some(name_of(k)), weapon_name(k).filter(|_| by.by.is_some())),
+            (Some(k), ..) => (Some(w.title_of(k)), weapon_name(k).filter(|_| by.by.is_some())),
             (_, Some(b), _) if b.id == k => (Some(b.name.clone()), b.weapon.clone()),
             (.., Some(f)) => (Some(name_of_kind(f.who.kind)), None),
             _ => (None, None),
         },
-        None => (e.living.as_ref().and_then(|l| l.killer).and_then(near).map(name_of), None),
+        None => (e.living.as_ref().and_then(|l| l.killer).and_then(near).map(|k| w.title_of(k)), None),
     };
     let mut key = format!("death.attack.{}", d.message_id);
     if by.kind == damage::FALL {
         key = if e.fall > 5.0 { "death.fell.accident.generic".into() } else { "death.attack.fall".into() };
     }
-    let mut with = vec![name_of(e)];
+    let mut with = vec![w.title_of(e)];
     match killer {
         Some(k) if cause.is_some() => {
             with.push(k);
@@ -1561,18 +1939,75 @@ pub fn death_message(e: &Entity, w: &World, by: &Harm) -> Nbt {
     Compound::new().with("translate", key.as_str()).with("with", with).into()
 }
 
-pub fn died(e: &mut Entity, w: &mut World, by: Harm) {
-    let text = death_message(e, w, &by);
+/// What plugins say about the death of a player.
+pub struct Passing {
+    /// Nothing for the usual text, and nothing within for none.
+    text: Option<Option<Nbt>>,
+    keeps: (bool, bool),
+    drops: Option<Vec<Stack>>,
+    xp: Option<i32>,
+}
+
+impl Default for Passing {
+    fn default() -> Self {
+        Self { text: None, keeps: (false, false), drops: None, xp: None }
+    }
+}
+
+/// Asks plugins whether a player dies, and how. Nothing if they shall live.
+pub fn passing(e: &mut Entity, w: &mut World, by: &Harm) -> Option<Passing> {
+    use vs_plugin::kit::On;
+    let rule = w.env.rules.keep_inventory || e.is_spectator();
+    let text = crate::snbt::show(&death_message(e, w, by));
+    let mut list = crate::entity::living::direct(w, by);
+    if rule {
+        list.push("keep".into());
+    }
+    let had: Vec<Stack> = if rule { Vec::new() } else { e.p().inv.slots.iter().filter(|s| !s.is_empty() && !crate::charms::vanishes(s)).cloned().collect() };
+    let ev = vs_plugin::kit::Event {
+        target: Some(crate::plugins::being(e)),
+        by: by.foe(w).map(|f| crate::plugins::foe(w, &f)),
+        screen: data().entries("damage_type").get(by.kind as usize).cloned().unwrap_or_default(),
+        text: text.clone(),
+        number: if rule { 0.0 } else { (e.p().xp_level * 7).min(100) as f64 },
+        list,
+        data: crate::paper::pack_items(&had),
+        ..crate::plugins::event(On::Dying)
+    };
+    let (xp, rules) = (ev.number, rule);
+    let new = crate::plugins::ask(Some(e), w, ev).ok()?;
+    let has = |f: &str| new.list.iter().any(|l| l == f);
+    // Whoever says nothing of keeping things has not changed the rule.
+    let keeps = if has("keep") { (rules, rules) } else { (has("keep items"), has("keep level")) };
+    Some(Passing {
+        text: (new.text != text).then(|| crate::game::message(&new.text)),
+        keeps,
+        drops: has("other drops").then(|| crate::paper::unpack_items(&new.data)),
+        xp: (new.number != xp).then_some(new.number as i32),
+    })
+}
+
+pub fn died(e: &mut Entity, w: &mut World, by: Harm, says: Passing) {
+    let asked = w.heeds(vs_plugin::kit::On::Dying);
+    let usual = death_message(e, w, &by);
+    let quiet = says.text.as_ref().is_some_and(Option::is_none);
+    let text = says.text.flatten().unwrap_or(usual);
+    let keeps = if asked { says.keeps.0 } else { w.env.rules.keep_inventory };
+    e.p().keeps = asked.then_some(says.keeps);
     let at = e.block();
     e.p().died_at = Some((w.env.dimension, at));
     let spot = crate::people::Spot { world: w.env.dimension, at: e.pos, yaw: e.yaw, pitch: e.pitch };
     let t = &mut e.p().tally;
     (t.deaths, t.back) = (t.deaths + 1, Some(spot));
+    let c = &mut e.p().counts;
+    c.add(Stat::general(custom_stat::DEATHS), 1);
+    c.reset(custom_stat::TIME_SINCE_DEATH);
+    c.reset(custom_stat::TIME_SINCE_REST);
     let id = e.id;
     menu::close(e, w, false);
     let mut k = Writer::packet(play_out::PLAYER_COMBAT_KILL);
     k.varint(id);
-    let shown = w.env.rules.show_deaths;
+    let shown = w.env.rules.show_deaths && !quiet;
     crate::say!("{} ({} {} {} in {})", crate::log::plain(&text), at.x, at.y, at.z, crate::log::place(w.env.dimension));
     if shown { text.clone() } else { Nbt::from("") }.write(&mut k);
     e.p().send(&k);
@@ -1581,13 +2016,26 @@ pub fn died(e: &mut Entity, w: &mut World, by: Harm) {
     all.bool(false);
     if shown {
         w.posts.push((crate::discord::About::Deaths, crate::log::plain(&text)));
-        w.shouts.push(crate::world::Shout { to: crate::world::To::All, packet: all });
+        match w.env.board.team(e.uuid).map_or(0, |t| t.deaths) {
+            0 => w.shouts.push(crate::world::Shout { to: crate::world::To::All, packet: all }),
+            1 => {}
+            _ => w.score_news.push(crate::score::News::Obituary(id, text.clone())),
+        }
     }
-    if !e.is_spectator() && !w.env.rules.keep_inventory {
-        let vanishing = Some(crate::entity::living::ENCHANTS.vanishing);
+    // Packs may say what a player leaves behind. By itself the game has nothing there.
+    if !e.is_spectator() && crate::packs::library().player_loot {
+        e.drop_loot_of(w, &by);
+    }
+    if keeps {
+        // Plugins may still drop something, though nothing is lost.
+        says.drops.into_iter().flatten().for_each(|s| _ = e.drop_stack(w, s, true, false));
+        w.spawn_experience(e.pos, says.xp.unwrap_or(0));
+    } else if !e.is_spectator() {
         let all: Vec<Stack> = e.p().inv.slots.iter_mut().map(Stack::take).collect();
-        let all: Vec<Stack> = all.into_iter().map(|s| if s.enchantment(vanishing) == 0 { s } else { Stack::EMPTY }).collect();
-        let xp = (e.p().xp_level * 7).min(100);
+        let all: Vec<Stack> = all.into_iter().map(|s| if !crate::charms::vanishes(&s) { s } else { Stack::EMPTY }).collect();
+        let all = says.drops.unwrap_or(all);
+        let own = if asked && says.keeps.1 { 0 } else { (e.p().xp_level * 7).min(100) };
+        let xp = says.xp.unwrap_or(own);
         let buried = w.env.set.graves && all.iter().any(|s| !s.is_empty());
         let items: Vec<i32> = if buried {
             // Out of reach is no place for a grave.
@@ -1605,9 +2053,8 @@ pub fn died(e: &mut Entity, w: &mut World, by: Harm) {
         if w.env.death_info && !items.is_empty() {
             w.losses.push(crate::losses::Loss { who: e.uuid, world: w.env.dimension, at, items });
         }
-        let p = e.p();
-        let n = (p.xp_level * 7).min(100);
-        (p.xp_level, p.xp_progress, p.xp_total) = (0, 0.0, 0);
+        // The body keeps its experience; the new one starts without.
+        let n = xp;
         if !buried && !crate::sculk::feed(w, e, n) {
             w.spawn_experience(e.pos, n);
         }
@@ -1636,6 +2083,7 @@ pub fn left_bed(e: &mut Entity, w: &mut World, bed: BlockPos) {
     a.varint(e.id).u8(0);
     e.tell_all(w, a);
     if e.player().is_some() {
+        w.rarely(Some(&mut *e), Rare::Wake, |w, _| rare::at(w, bed));
         let (yaw, pitch) = (e.yaw, e.pitch);
         e.p().sleep = 0;
         e.teleport(to, yaw, pitch);

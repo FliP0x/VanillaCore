@@ -57,11 +57,16 @@ pub struct Warden {
 crate::saved!(Warden { suspects });
 
 /// Whom wardens care about at all.
+/// This also asks whether they are on the same side.
+fn hunts(w: &World, e: &Entity, t: &Entity) -> bool {
+    minds(t) && !w.allied(e, t) && w.env.border().has_box(&t.aabb())
+}
+
 pub fn minds(t: &Entity) -> bool {
     t.living.is_some()
         && !t.is_dead()
         && !t.removed
-        && !t.flags.invulnerable
+        && !t.untouchable()
         && !matches!(t.kind, entity::ARMOR_STAND | entity::WARDEN)
         && t.player().is_none_or(|p| !p.mode.invulnerable())
 }
@@ -101,10 +106,10 @@ fn take(e: &mut Entity, p: Phase) {
 }
 
 /// The most annoying one: the angry before the calm, players before others.
-fn worst(e: &mut Entity, w: &World) -> Option<i32> {
+fn worst(e: &Entity, w: &World) -> Option<i32> {
     let me = e.id;
-    let all = state(e).suspects.iter().filter_map(|(u, n)| {
-        let t = w.entities.by_uuid(*u).filter(|t| *t != me).and_then(|t| w.entities.get(t)).filter(|t| minds(t))?;
+    let all = mob::of(e)?.warden.as_ref()?.suspects.iter().filter_map(|(u, n)| {
+        let t = w.entities.by_uuid(*u).filter(|t| *t != me).and_then(|t| w.entities.get(t)).filter(|t| hunts(w, e, t))?;
         Some(((*n >= ANGRY, t.player().is_some(), *n), t.id))
     });
     all.fold(None, |a: Option<((bool, bool, i32), i32)>, b| if a.is_none_or(|a| b.0 > a.0) { Some(b) } else { a }).map(|a| a.1)
@@ -160,8 +165,8 @@ fn annoy(e: &mut Entity, w: &mut World, t: (u128, bool), n: i32, aloud: bool) {
     }
 }
 
-fn known(w: &World, id: Option<i32>) -> Option<(u128, bool)> {
-    id.and_then(|i| w.entities.get(i)).filter(|t| minds(t)).map(|t| (t.uuid, t.player().is_some()))
+fn known(w: &World, e: &Entity, id: Option<i32>) -> Option<(u128, bool)> {
+    id.and_then(|i| w.entities.get(i)).filter(|t| hunts(w, e, t)).map(|t| (t.uuid, t.player().is_some()))
 }
 
 /// Remembers where it heard something.
@@ -181,13 +186,35 @@ fn attack(e: &mut Entity, now: i64, t: i32) {
     (x.roar, x.boom, x.path) = (None, now + 200, 0);
 }
 
+/// Whom it is angry at, for plugins.
+pub fn describe(e: &Entity, c: &mut vs_net::nbt::Compound) {
+    if let Some(x) = mob::of(e).and_then(|m| m.warden.as_ref()) {
+        c.set("suspects", x.suspects.iter().map(|(u, n)| vs_net::nbt::Compound::new().with("who", crate::claims::uuid(*u)).with("n", *n).into()).collect::<Vec<vs_net::nbt::Nbt>>());
+    }
+}
+
+/// Plugins have it get angry at somebody, by `n` more or at all by `n`.
+pub fn told(e: &mut Entity, w: &mut World, who: u128, player: bool, n: i32, more: bool) {
+    if !more {
+        state(e).suspects.retain(|s| s.0 != who);
+        if n <= 0 {
+            return;
+        }
+    }
+    annoy(e, w, (who, player), n, false);
+}
+
+pub fn told_of_noise(e: &mut Entity, w: &World, p: BlockPos) {
+    look_into(e, w, p);
+}
+
 /// Somebody hurt it, or tried to.
 pub fn hurt(e: &mut Entity, w: &mut World, by: &Harm) {
     if hidden(e) || by.by == Some(e.id) {
         return;
     }
     let acts = by.foe.filter(|f| f.living && !f.invulnerable && !matches!(f.who.kind, entity::ARMOR_STAND | entity::WARDEN)).map(|f| (f.uuid, f.player));
-    let Some(t) = acts.or_else(|| known(w, by.by)) else { return };
+    let Some(t) = acts.or_else(|| known(w, e, by.by)) else { return };
     annoy(e, w, t, ANGRY + 20, false);
     let (id, now) = (by.by.unwrap_or(0), w.env.game_time);
     let close = by.by == by.direct || w.entities.get(id).is_some_and(|t| dist2(t.pos, e.pos) < 25.0);
@@ -203,7 +230,7 @@ pub fn bumped(e: &mut Entity, w: &mut World, id: i32) {
         return;
     }
     state(e).touch = now + 20;
-    if let Some(t) = known(w, Some(id)) {
+    if let Some(t) = known(w, e, Some(id)) {
         annoy(e, w, t, 35, true);
     }
     if let Some(p) = w.entities.get(id).map(Entity::block) {
@@ -220,7 +247,7 @@ fn hear(e: &mut Entity, w: &mut World, n: sculk::Noise) {
     let mut p = block_at(n.at);
     if let Some(o) = n.cause.shooter.and_then(|o| w.entities.get(o)) {
         let (close, at) = (dist2(o.pos, e.pos) < 900.0, o.block());
-        let t = known(w, n.cause.shooter);
+        let t = known(w, e, n.cause.shooter);
         if close {
             let again = state(e).shot > now;
             if again && t.is_some() {
@@ -231,7 +258,7 @@ fn hear(e: &mut Entity, w: &mut World, n: sculk::Noise) {
             }
         }
         state(e).shot = now + 100;
-    } else if let Some(t) = known(w, n.cause.by) {
+    } else if let Some(t) = known(w, e, n.cause.by) {
         annoy(e, w, t, 35, true);
     }
     if anger(e, w) < ANGRY {
@@ -275,15 +302,17 @@ impl Turn<'_> {
     pub(super) fn warden(&mut self) {
         let now = self.w.env.game_time;
         if (self.e.ticks + self.e.id) % 120 == 0 {
-            sculk::darken(self.w, self.e.pos, 20.0);
+            sculk::darken(self.w, self.e.pos, 20.0, Some(self.e));
         }
         if self.e.ticks % 20 == 0 {
             let w = &*self.w;
+            let all = mob::of(self.e).and_then(|m| m.warden.as_ref()).into_iter().flat_map(|x| &x.suspects);
+            let friends: Vec<u128> = all.map(|s| s.0).filter(|u| w.entities.by_uuid(*u).and_then(|i| w.entities.get(i)).is_some_and(|t| w.allied(self.e, t))).collect();
             let x = state(self.e);
             // Whoever is not loaded calms down all the same.
             x.suspects.retain_mut(|(u, n)| {
                 *n -= 1;
-                *n > 0 && w.entities.by_uuid(*u).and_then(|i| w.entities.get(i)).is_none_or(minds)
+                *n > 0 && !friends.contains(u) && w.entities.by_uuid(*u).and_then(|i| w.entities.get(i)).is_none_or(minds)
             });
             let n = anger(self.e, self.w);
             state(self.e).shown = n;
@@ -292,9 +321,8 @@ impl Turn<'_> {
         if state(self.e).place.is_some_and(|p| p.1 <= now) {
             state(self.e).place = None;
         }
-        let gone = |w: &World, t: Option<i32>| t.is_some_and(|t| w.entities.get(t).is_none_or(|t| !minds(t)));
         let roar = state(self.e).roar;
-        if gone(self.w, roar) {
+        if roar.is_some_and(|t| self.w.entities.get(t).is_none_or(|t| !hunts(self.w, self.e, t))) {
             state(self.e).roar = None;
         }
         let (phase, at) = (state(self.e).phase, state(self.e).at);
@@ -401,7 +429,7 @@ impl Turn<'_> {
         let area = crate::geo::grow(e.aabb(), far);
         let mut best: Option<((bool, f64), i32)> = None;
         self.w.entities.visit(&area, |t| {
-            if t.id != e.id && minds(t) {
+            if t.id != e.id && hunts(self.w, e, t) {
                 let key = (t.player().is_none(), dist2(t.pos, e.pos));
                 if best.is_none_or(|b| key < b.0) {
                     best = Some((key, t.id));
@@ -433,7 +461,7 @@ impl Turn<'_> {
         self.c.halt();
         self.face_place(t);
         if at == 0
-            && let Some(u) = known(self.w, t)
+            && let Some(u) = known(self.w, self.e, t)
         {
             annoy(self.e, self.w, u, 20, false);
         }
@@ -450,9 +478,9 @@ impl Turn<'_> {
 
     fn sniffed(&mut self) {
         let Some(t) = state(self.e).near else { return };
-        let Some((at, p)) = self.w.entities.get(t).filter(|t| minds(t)).map(|t| (t.pos, t.block())) else { return };
+        let Some((at, p)) = self.w.entities.get(t).filter(|t| hunts(self.w, self.e, t)).map(|t| (t.pos, t.block())) else { return };
         if close_to(at, self.e.pos, 6.0, 20.0)
-            && let Some(u) = known(self.w, Some(t))
+            && let Some(u) = known(self.w, self.e, Some(t))
         {
             annoy(self.e, self.w, u, 35, true);
         }
@@ -526,7 +554,7 @@ impl Turn<'_> {
         self.e.sound(self.w, sound::ENTITY_WARDEN_SONIC_BOOM, 3.0, 1.0);
         let by = Harm::from(damage::SONIC_BOOM, self.e);
         self.w.with_entity(t, |w, o| {
-            if o.hurt(w, by, 10.0) {
+            if w.lending(self.e, |w| o.hurt(w, by, 10.0)) {
                 let f = 1.0 - o.attr(attr::KNOCKBACK_RESISTANCE);
                 o.push([way[0] * 2.5 * f, way[1] * 0.5 * f, way[2] * 2.5 * f]);
             }

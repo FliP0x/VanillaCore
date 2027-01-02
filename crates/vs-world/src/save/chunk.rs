@@ -10,8 +10,10 @@ use crate::section::{Biomes, Section};
 use vs_data::{AIR, Dimension, data, default_state};
 use vs_net::nbt::{Compound, Nbt};
 
-/// Minecraft 26.3.
-pub const VERSION: i32 = 5023;
+/// Minecraft 26.4.1.
+pub const VERSION: i32 = 5141;
+/// From here on, chunks store a biome for every block. Before, there was one for every cell of four.
+const FINE_BIOMES: i64 = 5116;
 
 /// Packs numbers without letting one cross from one word to the next.
 fn pack(v: impl ExactSizeIterator<Item = u64>, bits: usize) -> Vec<i64> {
@@ -61,30 +63,77 @@ fn container<T: Copy + PartialEq>(all: &[T], least: usize, name: impl Fn(T) -> N
 fn save_section(s: &Section, y: i32) -> Compound {
     let mut c = Compound::new().with("Y", y as i8);
     c.set("block_states", container(&s.states()[..], 4, |s| state_nbt(s).into()));
-    let biomes: [u8; 64] = match &s.biomes {
-        Biomes::Single(b) => [*b; 64],
-        Biomes::Mixed(d) => **d,
+    let name = |b: u8| Nbt::from(crate::packs::full(&data().biomes[b as usize]).as_str());
+    let biomes = match &s.biomes {
+        Biomes::Single(b) => Compound::new().with("palette", vec![name(*b)]),
+        b => container(&std::array::from_fn::<u8, 4096, _>(|i| b.at(i)), 1, name),
     };
-    c.set("biomes", container(&biomes, 1, |b| Nbt::from(format!("minecraft:{}", data().biomes[b as usize]).as_str())));
+    c.set("biomes", biomes);
     c
 }
 
-fn load_section(c: &Compound, fallback: u8) -> Section {
-    let biome = |n: &Nbt| {
+/// Reads the biomes of a section, as many as there are in `N`.
+fn load_biomes<const N: usize>(c: &Compound) -> Option<[u8; N]> {
+    let c = c.compound("biomes")?;
+    let id = |n: &Nbt| {
         let name = n.as_str().unwrap_or_default().trim_start_matches("minecraft:");
-        data().biomes.iter().position(|b| b == name).map_or(fallback, |i| i as u8)
+        data().biomes.iter().position(|b| b == name).map_or(0, |i| i as u8)
     };
-    let biomes = c.compound("biomes").map_or(Biomes::Single(fallback), |c| {
-        let palette: Vec<u8> = c.list("palette").iter().map(biome).collect();
-        match (palette.len(), c.longs("data")) {
-            (0, _) => Biomes::Single(fallback),
-            (1, _) | (_, None) => Biomes::Single(palette[0]),
-            (n, Some(d)) => {
-                let bits = bits_for(n, 1);
-                Biomes::Mixed(Box::new(std::array::from_fn(|i| palette.get(unpack(d, bits, i)).copied().unwrap_or(fallback))))
-            }
+    let palette: Vec<u8> = c.list("palette").iter().map(id).collect();
+    let first = *palette.first()?;
+    let Some(d) = c.longs("data").filter(|_| palette.len() > 1) else { return Some([first; N]) };
+    let bits = bits_for(palette.len(), 1);
+    Some(std::array::from_fn(|i| palette.get(unpack(d, bits, i)).copied().unwrap_or(first)))
+}
+
+/// The biomes of a chunk in cells of four blocks, by height from the bottom of the world, then z, then x.
+pub type Cells = Vec<u8>;
+
+fn is_old(n: &Compound) -> bool {
+    n.int("DataVersion").unwrap_or(0) < FINE_BIOMES
+}
+
+/// The biomes of a saved chunk as cells. `None` for one that has none yet.
+pub fn cells(n: &Compound) -> Option<Cells> {
+    let status = n.str("Status").or(n.str("status"))?.trim_start_matches("minecraft:");
+    if ["empty", "structure_starts", "structure_references", "noise_biomes"].contains(&status) {
+        return None;
+    }
+    let mut out = vec![0; crate::pos::SECTIONS * 64];
+    for s in n.list("sections").iter().filter_map(Nbt::as_compound) {
+        let y = s.int("Y").unwrap_or(-99) as i32 - (MIN_Y >> 4);
+        let Some(to) = usize::try_from(y).ok().and_then(|y| out.get_mut(y * 64..y * 64 + 64)) else { continue };
+        if is_old(n) {
+            load_biomes::<64>(s).into_iter().for_each(|b| to.copy_from_slice(&b));
+        } else if let Some(b) = load_biomes::<4096>(s) {
+            to.iter_mut().enumerate().for_each(|(i, to)| *to = b[(i >> 4) << 10 | (i >> 2 & 3) << 6 | (i & 3) << 2]);
         }
-    });
+    }
+    Some(out)
+}
+
+/// Whether the chunk comes from a version with a biome for every cell of four blocks. It then needs `refine`.
+pub fn needs_refining(n: &Compound) -> bool {
+    is_old(n)
+}
+
+/// Gives every block its biome, from the cells of this chunk and the eight around it, row by row along x. It is the one
+/// that the older versions worked out while playing.
+pub fn refine(c: &mut Chunk, zoom: i64, nine: &[std::sync::Arc<Cells>]) {
+    let (low, high) = (c.dimension.min_y() >> 2, (c.dimension.max_y() >> 2) - 1);
+    let pos = c.pos;
+    for (i, s) in c.sections.iter_mut().enumerate() {
+        let cell = |[x, y, z]: [i32; 3]| {
+            let y = (y.clamp(low, high) - (MIN_Y >> 2)) as usize;
+            nine[(((z >> 2) - pos.z + 1) * 3 + (x >> 2) - pos.x + 1) as usize][y << 4 | (z as usize & 3) << 2 | x as usize & 3]
+        };
+        s.biomes = (&vs_gen::terrain::refine(zoom, [pos.x, (MIN_Y >> 4) + i as i32, pos.z], cell)).into();
+    }
+}
+
+fn load_section(c: &Compound, old: bool) -> Section {
+    let fine = if old { None } else { load_biomes::<4096>(c) };
+    let biomes = fine.map_or(Biomes::Single(0), |b| Biomes::new(|i| b[i]));
     let Some(blocks) = c.compound("block_states") else { return Section::from_states(&[AIR; 4096], biomes) };
     let palette: Vec<_> = blocks.list("palette").iter().map(|n| n.as_compound().and_then(read_state).unwrap_or(AIR)).collect();
     let mut states = Box::new([palette.first().copied().unwrap_or(AIR); 4096]);
@@ -128,7 +177,7 @@ fn load_ticks(q: &mut TickQueue, list: &[Nbt], now: i64, id: impl Fn(&str) -> Op
     }
 }
 
-const FLUIDS: [&str; 5] = ["empty", "flowing_water", "water", "flowing_lava", "lava"];
+const FLUIDS: [&str; 3] = ["empty", "water", "lava"];
 
 /// Everything about a chunk except its entities. `now` is the game time.
 pub fn save(c: &Chunk, now: i64) -> Compound {
@@ -158,7 +207,7 @@ pub fn save(c: &Chunk, now: i64) -> Compound {
         .with("zPos", c.pos.z)
         .with("LastUpdate", now)
         .with("InhabitedTime", c.inhabited)
-        .with("Status", match c.stage {
+        .with("status", match c.stage {
             Stage::Terrain => "minecraft:terrain",
             Stage::Decorated => "minecraft:features",
             Stage::Full => "minecraft:full",
@@ -172,11 +221,12 @@ pub fn save(c: &Chunk, now: i64) -> Compound {
         .with("entities", c.born.clone())
 }
 
-/// Light is not stored; it follows from the blocks. Gives nothing for chunks without ground.
+/// Light is not stored; it follows from the blocks. Gives nothing for chunks without ground. Those of older versions
+/// come without biomes, see `needs_refining`.
 pub fn load(n: &Compound, dimension: Dimension, pos: ChunkPos, now: i64) -> Option<Chunk> {
     let mut c = Chunk::empty_in(dimension, pos, 0);
     let inside = dimension.min_y()..dimension.max_y();
-    c.stage = match n.str("Status").unwrap_or_default().trim_start_matches("minecraft:") {
+    c.stage = match n.str("status").or(n.str("Status")).unwrap_or_default().trim_start_matches("minecraft:") {
         "terrain" | "noise" | "surface" | "carvers" => Stage::Terrain,
         "features" | "initialize_light" | "light" | "spawn" => Stage::Decorated,
         "full" => Stage::Full,
@@ -185,7 +235,7 @@ pub fn load(n: &Compound, dimension: Dimension, pos: ChunkPos, now: i64) -> Opti
     for s in n.list("sections").iter().filter_map(Nbt::as_compound) {
         let y = s.int("Y").unwrap_or(-99) as i32 - (MIN_Y >> 4);
         if let Some(to) = usize::try_from(y).ok().and_then(|y| c.sections.get_mut(y)) {
-            *to = load_section(s, 0);
+            *to = load_section(s, is_old(n));
         }
     }
     c.rebuild_heights();
@@ -211,7 +261,7 @@ pub fn load(n: &Compound, dimension: Dimension, pos: ChunkPos, now: i64) -> Opti
     c.inhabited = n.int("InhabitedTime").unwrap_or(0);
     c.unsaved = false;
     let block = |s: &str| data().block_id(s);
-    let fluid = |s: &str| FLUIDS.iter().position(|f| *f == s.trim_start_matches("minecraft:")).map(|i| i as u16);
+    let fluid = |s: &str| FLUIDS.iter().position(|f| *f == s.trim_start_matches("minecraft:").trim_start_matches("flowing_")).map(|i| i as u16);
     load_ticks(&mut c.block_ticks, n.list("block_ticks"), now, block);
     load_ticks(&mut c.fluid_ticks, n.list("fluid_ticks"), now, fluid);
     let mut order = 0;
@@ -280,7 +330,7 @@ const SHOP: &str = "vanillacore:shop";
 const KEPT: &str = "vanillacore:kept";
 
 fn save_loot(c: &mut Compound, (table, seed): &(String, i64)) {
-    c.set("LootTable", format!("minecraft:{table}").as_str());
+    c.set("LootTable", crate::packs::full(table).as_str());
     c.set("LootTableSeed", *seed);
 }
 
@@ -316,7 +366,12 @@ fn save_items(c: &mut Compound, i: &Items) {
         }
         Work::Book { page } => c.set("Page", *page),
         Work::Pot { sides } => crate::block_entity::save_sides(c, sides),
-        Work::Disc { since, length } => c.set(OWN, Compound::new().with("since", *since).with("length", *length)),
+        Work::Disc { since, length, slot } => {
+            c.set(OWN, Compound::new().with("since", *since).with("length", *length));
+            if let Some(n) = slot {
+                c.set("playlist_position", *n);
+            }
+        }
     }
 }
 
@@ -358,7 +413,11 @@ pub(crate) fn load_block_entity(s: vs_data::State, c: &Compound) -> Data {
                 Work::None => {}
                 Work::Pot { sides } => *sides = crate::block_entity::read_sides(c),
                 Work::Oven(o) => o.load(&own),
-                Work::Brew(b) => b.load(&own),
+                Work::Brew(b) => {
+                    b.load(&own);
+                    // Its number may be one of another version.
+                    b.ingredient = i.slots.get(3).map_or(0, |s| s.item);
+                }
                 Work::Hopper { wait, ticked } => (*wait, *ticked) = (c.int("TransferCooldown").unwrap_or(-1) as i32, own_int("ticked")),
                 Work::Campfire { done, total } => {
                     ints("CookingTimes", done);
@@ -371,7 +430,10 @@ pub(crate) fn load_block_entity(s: vs_data::State, c: &Compound) -> Data {
                     *flash = num("crafting_ticks_remaining");
                 }
                 Work::Book { page } => *page = num("Page"),
-                Work::Disc { since, length } => (*since, *length) = (own_int("since"), own_int("length")),
+                Work::Disc { since, length, slot } => {
+                    (*since, *length) = (own_int("since"), own_int("length"));
+                    *slot = c.int("playlist_position").map(|n| n as i32);
+                }
             }
         }
         Data::Sign(s) => {
@@ -390,7 +452,12 @@ pub(crate) fn load_block_entity(s: vs_data::State, c: &Compound) -> Data {
         Data::Geyser(n) => *n = c.int("countdown").unwrap_or(-1) as i32,
         Data::Listener(l) => l.load(&own),
         Data::Spreader(s) => s.load(&own),
-        Data::Spawner(s) => s.load(&own),
+        Data::Spawner(s) => {
+            s.load(&own);
+            // By name, as numbers change with the version.
+            let named = c.compound("SpawnData").and_then(|d| d.compound("entity")?.str("id"));
+            s.kind = named.and_then(|n| data().entity_id(n.trim_start_matches("minecraft:")));
+        }
         Data::Trial(t) => t.load(c),
         Data::Vault(v) => v.load(c),
         Data::Brushed(b) => {
@@ -398,6 +465,10 @@ pub(crate) fn load_block_entity(s: vs_data::State, c: &Compound) -> Data {
             b.loot = c.str("LootTable").map(|t| (t.trim_start_matches("minecraft:").to_owned(), c.int("LootTableSeed").unwrap_or(0)));
         }
         Data::Moving(_) | Data::Daylight | Data::Lid(_) | Data::Plain => {}
+    }
+    // Written by hand or by Mojang's game.
+    if c.get(OWN).is_none() {
+        crate::blocks::words::told(&mut d, c);
     }
     d
 }

@@ -169,7 +169,7 @@ impl Game {
             });
         }
         // Both at once. If only one of them were saved before a crash, the things would be there twice or not at all.
-        [t.0, t.1].into_iter().for_each(|id| self.save_player(id));
+        self.save_together(&[t.0, t.1]);
     }
 }
 

@@ -37,6 +37,17 @@ pub struct More {
     pub kept: super::habits::Kept,
 }
 
+impl More {
+    /// Ticks until a bee looks for its hive again, since it last had nectar, and since it stung.
+    pub fn bee(&self) -> (i32, i32, i32) {
+        (self.hive_cool, self.tired, self.since_sting)
+    }
+
+    pub fn set_bee(&mut self, which: usize, n: i32) {
+        *[&mut self.hive_cool, &mut self.tired, &mut self.since_sting][which] = n;
+    }
+}
+
 crate::saved!(More { cool, hive_cool, tired, since_sting, grown, kept });
 
 #[derive(Clone, Copy, Debug)]
@@ -128,7 +139,7 @@ pub(super) fn translate(kind: u16, name: &str, speed: f64) -> Option<(u8, Act)> 
     })
 }
 
-const HOST: [(u16, u16); 7] = [
+pub(super) const HOST: [(u16, u16); 7] = [
     (block::STONE, block::INFESTED_STONE),
     (block::COBBLESTONE, block::INFESTED_COBBLESTONE),
     (block::STONE_BRICKS, block::INFESTED_STONE_BRICKS),
@@ -274,7 +285,7 @@ impl Turn<'_> {
                     let mut z = if x < r && x > -r { r } else { 0 };
                     while z <= r {
                         let p = at.add(x, y - 1, z);
-                        if good(self.w, p) {
+                        if within_bound(self.e, p) && good(self.w, p) {
                             return Some(p);
                         }
                         z = if z > 0 { -z } else { 1 - z };
@@ -412,6 +423,9 @@ impl Turn<'_> {
             if p.player().is_some_and(|p| p.mode.invulnerable()) || self.w.env.difficulty == 0 {
                 continue;
             }
+            if self.w.allied(self.e, p) {
+                continue;
+            }
             any = true;
             if active && p.gear(Gear::Head).is(item::CARVED_PUMPKIN) || !self.looks_at_me(p) {
                 continue;
@@ -468,10 +482,10 @@ impl Turn<'_> {
             }
             Act::FindHive => self.e.m().home.is_none() && self.more().hive_cool == 0 && self.homesick(),
             Act::ToHive => {
-                let Some(h) = self.hive() else { return false };
+                let Some(h) = self.hive().filter(|_| bound(self.e).is_none()) else { return false };
                 self.homesick() && !self.by(h, 2.0) && !self.c.nav.path.as_ref().is_some_and(|p| self.c.nav.target == Some(h) && p.reached && p.done())
             }
-            Act::ToFlower => self.more().tired > 600 && self.e.m().flower.is_some_and(|f| !self.by(f, 2.0)),
+            Act::ToFlower => bound(self.e).is_none() && self.more().tired > 600 && self.e.m().flower.is_some_and(|f| !self.by(f, 2.0)),
             Act::Grow => self.more().grown < 10 && self.e.rng.next_float() >= 0.3 && self.e.has_bit(bit::NECTAR) && self.hive().is_some(),
             Act::Flower => {
                 if self.w.env.sky_darken() >= 4 || self.e.rng.next_int_bounded(8000) != 0 {
@@ -574,8 +588,8 @@ impl Turn<'_> {
                 if !self.chance(half(10)) {
                     return false;
                 }
-                let v = self.e.vel;
-                let d = if v[0].abs() > v[2].abs() { [v[0].signum() as i32, 0] } else { [0, v[2].signum() as i32] };
+                let (x, _, z) = Dir::from_yaw(self.e.yaw).offset();
+                let d = [x, z];
                 let at = self.e.block();
                 let clear = [0, 1, 4, 5, 6, 7].iter().all(|i| {
                     let p = at.add(d[0] * i, 0, d[1] * i);
@@ -762,7 +776,7 @@ impl Turn<'_> {
             Act::EnterHive => {
                 if let Some(h) = self.hive() {
                     let (e, w) = (&mut *self.e, &mut *self.w);
-                    mob::drop_leash(e, w, true);
+                    super::super::lead::release(e, w, true);
                     hive::enter(e, w, h);
                 }
             }
@@ -840,7 +854,8 @@ impl Turn<'_> {
                 self.c.halt();
                 m.a = 0;
                 let all = self.w.structures.clone();
-                match all.and_then(|all| all.locate(&all.named("#dolphin_located"), self.e.block(), 50, false)) {
+                let from = self.e.block();
+                match all.and_then(|all| self.w.seek(Some(&mut *self.e), rare::Search { kinds: all.named("#dolphin_located"), all: &all, from, reach: 50, fresh: false })) {
                     Some((p, _)) => {
                         m.at = p.center();
                         self.e.event(self.w, 38);
@@ -884,7 +899,7 @@ impl Turn<'_> {
 
     fn grace(&mut self, m: &Memo) {
         if let Some(p) = m.who {
-            self.w.with_entity(p, |w, p| p.add_effect(w, effect::DOLPHINS_GRACE, 100, 0));
+            self.w.with_entity(p, |w, p| crate::rare::because("dolphin", || p.add_effect(w, effect::DOLPHINS_GRACE, 100, 0)));
         }
     }
 
@@ -1053,7 +1068,7 @@ impl Turn<'_> {
                     let p = self.e.block();
                     let below = self.w.get(p.rel(Dir::Down));
                     if below.tag(T::Sand) {
-                        self.w.level_event(None, 2001, p, below.0 as i32);
+                        self.e.shatter(self.w, p, below);
                         self.w.notice_at(game_event::ENTITY_ACTION, self.e.pos, self.e, None);
                     }
                 }
@@ -1063,7 +1078,9 @@ impl Turn<'_> {
                 } else if n > 200 {
                     let p = block_at(m.at).rel(Dir::Up);
                     let pitch = 0.9 + self.w.rng.next_float() * 0.2;
-                    self.w.sound(None, self.e.block(), sound::ENTITY_TURTLE_LAY_EGG, 0.3, pitch);
+                    if !self.e.flags.silent {
+                        self.w.sound(None, self.e.block(), sound::ENTITY_TURTLE_LAY_EGG, 0.3, pitch);
+                    }
                     let eggs = self.e.rng.next_int_bounded(4) as u8 + 1;
                     self.w.set_all(p, default_state(block::TURTLE_EGG).with(Prop::Eggs, eggs));
                     self.w.notice(game_event::BLOCK_PLACE, p);
@@ -1075,7 +1092,7 @@ impl Turn<'_> {
                     self.more().count += 1;
                     if n % 5 == 0 {
                         let under = self.w.get(block_at(m.at));
-                        self.w.level_event(None, 2001, block_at(m.at).rel(Dir::Up), under.0 as i32);
+                        self.e.shatter(self.w, block_at(m.at).rel(Dir::Up), under);
                     }
                 }
             }
@@ -1126,7 +1143,7 @@ impl Turn<'_> {
                         } else {
                             self.w.set(p, s.with(Prop::Age, age - 1), crate::update::flag::CLIENTS);
                             self.w.notice(game_event::BLOCK_CHANGE, p);
-                            self.w.level_event(None, 2001, p, s.0 as i32);
+                            self.e.shatter(self.w, p, s);
                         }
                         self.more().cool = 40;
                     }
@@ -1192,9 +1209,12 @@ impl Turn<'_> {
             }
             Act::Breathe => {
                 let at = self.e.block();
-                let up = (0..=8).map(|y| at.add(0, y, 0)).find(|p| !self.w.get(*p).has_fluid() && !self.w.get(*p).solid()).unwrap_or(at.add(0, 8, 0));
-                self.set_out(up, 1, 1.0);
-                self.e.vel[1] += 0.02;
+                let airy = |s: vs_data::State| (!s.has_fluid() || s.is(block::BUBBLE_COLUMN)) && !s.solid();
+                let up = (0..=8).map(|y| at.add(0, y, 0)).find(|p| airy(self.w.get(*p))).unwrap_or(at.add(0, 8, 0));
+                self.set_out(up.rel(Dir::Up), 1, 1.0);
+                let input = self.e.living.as_ref().map_or([0.0; 3], |l| l.input);
+                self.e.vel = add(self.e.vel, crate::entity::physics::input_vector(input, 0.02, self.e.yaw));
+                self.e.travel(self.w, crate::entity::physics::Mover::Own, self.e.vel);
             }
             Act::Toy | Act::Items => {
                 if let Some(t) = self.toy(8.0) {
@@ -1396,7 +1416,7 @@ impl Turn<'_> {
                 }
             }
             DOLPHIN => {
-                if !self.e.water.eyes || self.e.ticks <= 1 && self.e.air == 300 {
+                if !self.e.water.eyes {
                     self.e.air = 4800;
                 }
                 if self.e.in_water() || self.e.in_rain(self.w) {
@@ -1497,12 +1517,12 @@ impl Turn<'_> {
             return;
         }
         let id = self.e.id;
-        for t in self.w.entities.find(&grow(self.e.aabb(), 0.3), |t| t.id != id && scary(t)) {
+        for t in self.w.entities.find(&grow(self.e.aabb(), 0.3), |t| t.id != id && scary(t) && !self.w.spares(self.e, t)) {
             let by = Harm::from(damage::MOB_ATTACK, self.e);
             let hit = self.w.with_entity(t, |w, t| {
-                let hit = t.hurt(w, by, 1.0 + new as f32);
+                let hit = w.lending(self.e, |w| t.hurt(w, by, 1.0 + new as f32));
                 if hit {
-                    t.add_effect(w, effect::POISON, 60 * new, 0);
+                    crate::rare::because("attack", || t.add_effect(w, effect::POISON, 60 * new, 0));
                 }
                 hit
             });
@@ -1531,7 +1551,7 @@ impl Turn<'_> {
             if self.w.random(100) < 20 {
                 let p = self.e.block();
                 let s = self.w.get(p);
-                self.w.level_event(None, 2001, p, s.0 as i32);
+                self.e.shatter(self.w, p, s);
             }
             if n > 40 {
                 self.more().flags &= !fox::FACEPLANTED;
@@ -1587,6 +1607,16 @@ impl Turn<'_> {
                 self.c.halt();
                 self.e.vel = [0.0, self.e.vel[1].min(0.0), 0.0];
             }
+        }
+        // Whoever hides or may not be attacked any more is left alone.
+        if active
+            && (self.e.ticks + self.e.id) % 20 == 0
+            && let Some(t) = self.target()
+            && !self.w.entities.get(t).is_some_and(|p| {
+                p.player().is_some() && dist2(p.pos, self.e.pos) < 1024.0 && may_attack(self.w, self.e, p) && self.c.sees(self.w, self.e, t)
+            })
+        {
+            self.e.m().target = None;
         }
         if active && self.target().is_none() {
             let e = &*self.e;

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "voxspire",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "name": "Voxspire Suite",
   "description": "Minimap, world map, claims, parties, sorting and login for Voxspire servers. Every part can be switched off.",
   "authors": ["FliP0x"],
@@ -11,6 +11,6 @@
   "environment": "client",
   "entrypoints": { "client": ["voxspire.Suite"] },
   "mixins": ["voxspire.mixins.json"],
-  "depends": { "fabricloader": ">=0.19", "fabric-api": "*", "minecraft": "~26.3", "java": ">=25" },
+  "depends": { "fabricloader": ">=0.20", "fabric-api": "*", "minecraft": "~26.4.1", "java": ">=25" },
   "breaks": { "vanillasuite": "*", "vanillacore-map": "*", "vanillacore-sort": "*", "vanillacore-login": "*" }
 }

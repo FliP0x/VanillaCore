@@ -52,7 +52,7 @@ pub fn placed(w: &mut World, s: State, p: BlockPos, old: State) {
 }
 
 fn pushable(w: &World, s: State, p: BlockPos, d: Dir, breakable: bool, from: Dir) -> bool {
-    if !w.inside(p.y) {
+    if !w.inside(p.y) || !w.env.border().has(p) {
         return false;
     }
     if s.is_air() {
@@ -204,6 +204,9 @@ fn moving_state(piston: u16, d: Dir) -> State {
 }
 
 fn move_blocks(w: &mut World, piston: u16, p: BlockPos, d: Dir, extending: bool) -> bool {
+    if !crate::plugins::allow_here(w, vs_plugin::kit::On::Piston, p) {
+        return false;
+    }
     let arm = p.rel(d);
     if !extending && w.get(arm).is(block::PISTON_HEAD) {
         w.set(arm, AIR, flag::NO_SHAPES | flag::KEEP_CONTENTS | 4);

@@ -1,6 +1,6 @@
 """Shows what Mojang's server did to one cell of a recorded live scene: live_dump.py <theme> <scene> <cell> [ticks]"""
 import json, pathlib, struct, sys
-ref = pathlib.Path(__file__).resolve().parent.parent / 'reference/26.3'
+ref = pathlib.Path(__file__).resolve().parent.parent / 'reference/26.4.1'
 names = {}
 for n, b in json.load(open(ref / 'datagen/generated/reports/blocks.json')).items():
     for s in b['states']:

@@ -1,7 +1,9 @@
 //! Random ticks and bone meal: everything that grows, melts, rusts or spreads by itself.
 
+use crate::rare::{self, Rare};
+use crate::update::FluidBlock;
 use super::connect::{self, side_prop};
-use super::{dripstone, fluid, plants};
+use super::{dripstone, fluid, ice, plants};
 use crate::feature::{self, cube, with_world_random};
 use crate::pos::{BlockPos, Dir, PosExt};
 use crate::update::flag;
@@ -97,8 +99,10 @@ pub fn random_tick(w: &mut World, s: State, p: BlockPos) {
         LeavesBlock | TintedParticleLeavesBlock | UntintedParticleLeavesBlock | MangroveLeavesBlock
             if s.val(Prop::Distance) == 7 && !s.on(Prop::Persistent) =>
         {
-            w.drop_block(s, p);
-            w.remove(p, false);
+            if w.wary == crate::plugins::Wary::No || w.agrees(p, s.fluid_block()) {
+                w.drop_block(s, p);
+                w.remove(p, false);
+            }
         }
         SaplingBlock if w.raw_brightness(up(p), w.env.sky_darken()) >= 9 && w.random(7) == 0 => sapling(w, s, p),
         MangrovePropaguleBlock => {
@@ -153,7 +157,7 @@ pub fn random_tick(w: &mut World, s: State, p: BlockPos) {
         MushroomBlock => mushroom(w, s, p),
         ChorusFlowerBlock => chorus(w, s, p),
         FarmlandBlock => farmland(w, s, p),
-        IceBlock | FrostedIceBlock if w.block_light(p) > 11 - s.info().dampening as i32 => melt(w, p),
+        IceBlock | FrostedIceBlock | BrittleIceBlock if w.block_light(p) > 11 - s.info().dampening as i32 => ice::melt(w, s, p),
         SnowLayerBlock if w.block_light(p) > 11 => {
             w.drop_block(s, p);
             w.remove(p, false);
@@ -167,6 +171,7 @@ pub fn random_tick(w: &mut World, s: State, p: BlockPos) {
             spike(w, s, p, 7);
         }
         SulfurSpikeBlock => spike(w, s, p, 2),
+        IcicleBlock => icicle(w, s, p),
         TurtleEggBlock => turtle_egg(w, s, p),
         EyeblossomBlock => eyeblossom(w, s, p, true),
         FlowerPotBlock => {
@@ -282,11 +287,13 @@ fn farmland(w: &mut World, s: State, p: BlockPos) {
     let wet = s.val(Prop::Moisture);
     let water = (0..=1).any(|y| (-4..=4).any(|x| (-4..=4).any(|z| w.get(p.add(x, y, z)).is_water())));
     if water || w.rains_at(up(p)) {
-        if wet < 7 {
+        if wet < 7 && w.rare_ok(None, Rare::Moisture, |w, _| rare::becomes(w, p, s.with(Prop::Moisture, 7))) {
             w.set(p, s.with(Prop::Moisture, 7), CLIENTS);
         }
     } else if wet > 0 {
-        w.set(p, s.with(Prop::Moisture, wet - 1), CLIENTS);
+        if w.rare_ok(None, Rare::Moisture, |w, _| rare::becomes(w, p, s.with(Prop::Moisture, wet - 1))) {
+            w.set(p, s.with(Prop::Moisture, wet - 1), CLIENTS);
+        }
     } else if !w.get(up(p)).tag(T::MaintainsFarmland) {
         w.to_dirt(s, p);
     }
@@ -344,7 +351,9 @@ fn mushroom(w: &mut World, s: State, mut p: BlockPos) {
         let y = w.random(2) - w.random(2);
         p.add(x, y, w.random(3) - 1)
     };
-    let fits = |w: &World, q: BlockPos| air(w, q) && w.can_survive(s, q);
+    let fits = |w: &World, q: BlockPos| {
+        air(w, q) && (w.get(q.rel(Dir::Down)).tag(T::OverridesMushroomLightRequirement) || w.raw_brightness(q, 0) < 13 && w.can_survive(s, q))
+    };
     let mut q = next(w, p);
     for _ in 0..4 {
         if fits(w, q) {
@@ -581,16 +590,6 @@ fn rust(w: &mut World, s: State, p: BlockPos) {
     }
 }
 
-pub(super) fn melt(w: &mut World, p: BlockPos) {
-    if w.env.is_hot() {
-        w.remove(p, false);
-        return;
-    }
-    w.set_all(p, default_state(block::WATER));
-    w.update_one(p, block::WATER);
-    w.notice(vs_data::ids::game_event::BLOCK_DESTROY, p);
-}
-
 fn amethyst(w: &mut World, p: BlockPos) {
     if w.random(5) != 0 {
         return;
@@ -646,9 +645,9 @@ fn spike(w: &mut World, s: State, p: BlockPos, longest: i32) {
         return;
     }
     let b = s.block();
-    let dripstone = b == block::POINTED_DRIPSTONE;
+    let (dripstone, icicle) = (b == block::POINTED_DRIPSTONE, b == block::ICICLE);
     let grows_on = if dripstone { block::DRIPSTONE_BLOCK } else { s.block_info().other("blockToGrowOn").unwrap_or(0) };
-    if !w.get(up(p)).is(grows_on) || dripstone && !w.get(p.rel_n(Dir::Up, 2)).is_water_source() {
+    if !w.get(up(p)).is(grows_on) || dripstone && !w.get(p.rel_n(Dir::Up, 2)).is_water_source() || icicle && thaws(w, p) {
         return;
     }
     let Some(end) = spike_tip(w, s, p, longest) else { return };
@@ -656,7 +655,8 @@ fn spike(w: &mut World, s: State, p: BlockPos, longest: i32) {
     if !tip(t, Dir::Down, b) || t.on(Prop::Waterlogged) || !tip_grows(w, t, end) {
         return;
     }
-    if w.rng.next_bool() {
+    // Icicles only grow downwards, though Mojang draws a number for the direction anyway.
+    if w.random(if icicle { 1 } else { 2 }) == 1 || icicle {
         extend(w, b, end, Dir::Down);
         return;
     }
@@ -679,6 +679,23 @@ fn spike(w: &mut World, s: State, p: BlockPos, longest: i32) {
     }
 }
 
+/// Whether it is too warm for an icicle.
+fn thaws(w: &World, p: BlockPos) -> bool {
+    w.env.is_hot() || w.block_light(p) > 4 || (1..3).any(|n| w.get(p.rel_n(Dir::Down, n)).tag(T::MeltsIcicleAbove))
+}
+
+fn icicle(w: &mut World, s: State, p: BlockPos) {
+    if dripstone::starts(w, s, p) || !thaws(w, p) {
+        return spike(w, s, p, 4);
+    }
+    let ends = matches!(s.val(Prop::Thickness), val::TIP | val::TIP_MERGE);
+    if dripstone::tip(s) == Dir::Down && (!ends || air(w, down(p))) {
+        dripstone::fall(w, p);
+    } else {
+        w.destroy(p, true);
+    }
+}
+
 fn tip_grows(w: &World, t: State, p: BlockPos) -> bool {
     let d = dripstone::tip(t);
     let n = w.get(p.rel(d));
@@ -692,7 +709,7 @@ fn extend(w: &mut World, b: u16, from: BlockPos, d: Dir) {
         let wet = w.get(q).is_water_source();
         w.set_all(q, default_state(b).with(Prop::VerticalDirection, d.id()).with(Prop::Thickness, thick).with_bool(Prop::Waterlogged, wet));
     };
-    if tip(n, d.opposite(), b) {
+    if b != block::ICICLE && tip(n, d.opposite(), b) {
         let (hanging, standing) = if dripstone::tip(n) == Dir::Up { (up(q), q) } else { (q, down(q)) };
         put(w, hanging, Dir::Down, val::TIP_MERGE);
         put(w, standing, Dir::Up, val::TIP_MERGE);
@@ -870,6 +887,7 @@ fn young(w: &mut World, kind: u16, at: crate::geo::V3, yaw: f32) -> i32 {
     e.m().age = -24000;
     e.head = yaw;
     e.resize();
+    e.why = if kind == entity::HAPPY_GHAST { "rehydration" } else { "egg" };
     w.add_entity(e)
 }
 
@@ -886,6 +904,7 @@ pub fn spawn_hatches(w: &mut World, s: State, p: BlockPos) {
         let yaw = 1.0 + w.random(360) as f32;
         let mut e = crate::entity::mob::make(w, entity::TADPOLE, at, yaw);
         e.m().mark(crate::entity::mob::bit::STAYS, true);
+        e.why = "egg";
         w.add_entity(e);
     }
 }
@@ -962,7 +981,8 @@ fn helps(w: &mut World, s: State, p: BlockPos) -> bool {
             let (age, most) = crop_age(s);
             age < most
         }
-        FlowerBedBlock | ShortDryGrassBlock | SmallDripleafBlock | TallFlowerBlock => true,
+        FlowerBedBlock | ShortDryGrassBlock | TallFlowerBlock => true,
+        SmallDripleafBlock => plants::other_half(w, s, p),
         GlowLichenBlock => Dir::ALL.iter().any(|f| Dir::ALL.iter().any(|d| LICHEN.target(w, s, p, *f, *d).is_some())),
         KelpBlock | TwistingVinesBlock | WeepingVinesBlock | KelpPlantBlock | TwistingVinesPlantBlock | WeepingVinesPlantBlock => {
             let v = plants::vine_of(s.block());
@@ -1031,7 +1051,7 @@ fn fertilize(w: &mut World, s: State, p: BlockPos) {
                 raise_leaf(w, h, Dir::from_id(s.val(Prop::Facing)));
             }
         }
-        SmallDripleafBlock => {
+        SmallDripleafBlock if plants::other_half(w, s, p) => {
             let low = if s.val(Prop::Half) == val::LOWER { p } else { down(p) };
             let d = w.get(low).val(Prop::Facing);
             let top = crate::update::FluidBlock::fluid_block(w.get(up(low)));

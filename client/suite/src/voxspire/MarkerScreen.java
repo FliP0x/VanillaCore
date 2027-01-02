@@ -91,8 +91,8 @@ final class MarkerScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float part) {
-        super.extractRenderState(g, mx, my, part);
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        super.extractRenderState(g);
         int l = width / 2 - 100, t = height / 2 - 60;
         Canvas.sprite(g, Canvas.flag(), l + 6, t + 4, 12, 0, colour);
         g.text(font, title, l + 16, t, Canvas.TEXT);

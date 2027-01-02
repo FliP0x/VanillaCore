@@ -148,7 +148,7 @@ pub fn harvest(e: &mut Entity, w: &mut World, p: BlockPos) -> bool {
     w.level_event(None, 2001, p, s.0 as i32);
     w.set_all(p, young);
     loot.into_iter().filter(|l| !l.is_empty()).for_each(|l: Stack| w.pop_item(p, l));
-    e.p().exhaust(0.005);
+    e.tire(w, 0.005, "BLOCK_MINED");
     e.p().tally.mined += 1;
     // The client goes on with what is in either hand, which was not meant.
     e.p().calm = w.env.game_time + 4;

@@ -186,7 +186,7 @@ fn stashes(trail: &[Entry], who: &[String]) -> Vec<(Dimension, BlockPos, Vec<Sta
         }
     }
     let mut l: Vec<_> = by.into_iter().map(|((d, p), [new, old])| (d, p, repay::more(&new, &old))).filter(|s| !s.2.is_empty()).collect();
-    l.sort_unstable_by_key(|s| (s.0 as u8, s.1.x, s.1.y, s.1.z));
+    l.sort_unstable_by_key(|s| (s.0, s.1.x, s.1.y, s.1.z));
     l
 }
 
@@ -647,7 +647,7 @@ mod tests {
 
     #[test]
     fn others_keep_what_they_built_since() {
-        crate::load(std::path::Path::new("../../reference/26.3")).unwrap();
+        crate::load(std::path::Path::new("../../reference/26.4.1")).unwrap();
         let b = |old, new| What::Block { old: State(old), new: State(new), data: None };
         let s = Search { world: Dimension::Overworld, low: BlockPos::new(0, 0, 0), high: BlockPos::new(9, 9, 9), since: 0 };
         let mut all = vec![entry(1, "A", b(1, 0)), entry(2, "A", b(0, 9)), entry(3, "B", b(9, 0))];

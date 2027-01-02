@@ -70,8 +70,13 @@ pub fn shake(e: &mut Entity, w: &mut World, off: bool) {
     if l.is_empty() {
         return;
     }
+    if !crate::plugins::may_drop(e, w, &l[0]) {
+        return;
+    }
     let s = l.remove(0);
     fill(e.p().inv.hand_mut(off), l);
+    let bundle = e.p().inv.hand(off).item;
+    e.count(crate::stats::Stat::used(bundle), 1);
     let mut pitch = || 0.8 + w.rng.next_float() * 0.4;
     let (a, b) = (pitch(), pitch());
     e.sound(w, sound::ITEM_BUNDLE_REMOVE_ONE, 0.8, a);
@@ -85,7 +90,7 @@ mod tests {
 
     #[test]
     fn bundles_hold_one_stack() {
-        crate::load(std::path::Path::new("../../reference/26.3")).unwrap();
+        crate::load(std::path::Path::new("../../reference/26.4.1")).unwrap();
         let named = |n: &str, c: i32| Stack::new(vs_data::data().item_id(n).unwrap(), c);
         let mut l = Vec::new();
         assert_eq!(insert(&mut l, &mut named("stone", 40)), 40);

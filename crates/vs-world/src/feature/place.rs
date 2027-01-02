@@ -21,7 +21,7 @@ pub enum Map {
 }
 
 impl Map {
-    fn read(j: &Json) -> Map {
+    pub fn read(j: &Json) -> Map {
         match j.as_str().unwrap_or_default() {
             "OCEAN_FLOOR_WG" => Map::Bare(true),
             "WORLD_SURFACE_WG" => Map::Bare(false),
@@ -32,7 +32,7 @@ impl Map {
         }
     }
 
-    fn at(self, w: &World, p: BlockPos) -> i32 {
+    pub fn at(self, w: &World, p: BlockPos) -> i32 {
         match self {
             Map::Now(h) => w.height(h, p),
             Map::Bare(floor) => w.bare_height(floor, p),
@@ -191,10 +191,10 @@ impl Placed {
             Rule::Cuboid { wide, high, edges, inside } => {
                 let (h, a, b) = (high.pick(r), wide.pick(r), wide.pick(r));
                 let mut any = false;
-                for x in 0..=a {
-                    for y in 0..=h {
-                        for z in 0..=b {
-                            let borders = [x == 0 || x == a, y == 0 || y == h, z == 0 || z == b].iter().filter(|e| **e).count();
+                for x in 0..a {
+                    for y in 0..h {
+                        for z in 0..b {
+                            let borders = [x == 0 || x == a - 1, y == 0 || y == h - 1, z == 0 || z == b - 1].iter().filter(|e| **e).count();
                             if (*edges || borders < 2) && (*inside || borders > 0) {
                                 any |= self.step(w, r, p.add(x, y, z), next);
                             }

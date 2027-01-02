@@ -1,6 +1,6 @@
 # Voxspire Suite
 
-One Fabric mod for Minecraft 26.3 with everything players want on a Voxspire server: minimap, world map, claims, parties, sorting, and joining with an invite. It needs Fabric API. It works on Windows, Linux and macOS.
+One Fabric mod for Minecraft 26.4.1 with everything players want on a Voxspire server: minimap, world map, claims, parties, sorting, and joining with an invite. It needs Fabric API. It works on Windows, Linux and macOS.
 
 It replaces VanillaSuite, as this mod was called before. Remove `vanillasuite.jar` first; the game does not start with both. Maps, markers, settings and logins are taken over.
 
@@ -80,7 +80,7 @@ Each server decides which of these it offers.
 
 ## Joining with an invite
 
-1. Install Fabric Loader (0.19 or newer) for Minecraft 26.3.
+1. Install Fabric Loader (0.20 or newer) for Minecraft 26.4.1.
 2. Put Fabric API and `voxspire-suite.jar` into the `mods` folder.
 3. Copy the invite you were sent. In the game, open Multiplayer and press **Use an invite**.
 4. Paste the invite, choose a password of your own for this server, and join. The server is now in your list.
@@ -94,7 +94,7 @@ After that you join from the server list. The game asks for the password once ea
 
 ### For the server owner
 
-Start the server with `start-for-friends.bat`, then type in its window:
+Start the server, then type in its window:
 
 | Command | Effect |
 |---|---|
@@ -106,7 +106,7 @@ Start the server with `start-for-friends.bat`, then type in its window:
 | `accounts op <name>`, `accounts deop <name>` | Changes who is an operator |
 | `accounts remove <name>` | Kicks a player and forgets the account |
 
-Send each invite privately. Players outside your network also need the port opened in the firewall and forwarded in the router. With a tunnel program, players seem to come from this computer, which is why `start-for-friends.bat` always asks for accounts.
+Send each invite privately. Players outside your network also need the port opened in the firewall and forwarded in the router. With a tunnel program, players seem to come from this computer, which is why the server always asks for accounts.
 
 Keep a private copy of `accounts.json` and `accounts.key`. Without the key file, everybody needs a new invite. Somebody who has it can pretend to be your server.
 

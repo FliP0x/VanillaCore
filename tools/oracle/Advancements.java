@@ -21,7 +21,7 @@ public class Advancements {
         out.writeBoolean(d.announceToChat());
         out.writeBoolean(d.hidden());
         for (int what = 0; what < 2; what++) {
-            RegistryFriendlyByteBuf b = new RegistryFriendlyByteBuf(Unpooled.buffer(), out.registryAccess());
+            RegistryFriendlyByteBuf b = new RegistryFriendlyByteBuf(Unpooled.buffer(), out.registries(), out.ids());
             if (what == 0) PositionedAdvancement.STREAM_CODEC.encode(b, PositionedAdvancement.fromNode(n));
             else ComponentSerialization.TRUSTED_STREAM_CODEC.encode(b, Advancement.name(h));
             out.writeVarInt(b.readableBytes());

@@ -21,7 +21,7 @@ impl Reader<'_> {
 
 #[test]
 fn places_to_start() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../reference/26.3");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../reference/26.4.1");
     if !root.join("oracle").exists() {
         return;
     }
@@ -72,7 +72,7 @@ fn compare_in(file: &str, dimension: Dimension) {
     // The recordings hold as many sections as the world has.
     let (low, count) = (dimension.min_y(), (dimension.max_y() - dimension.min_y()) as usize / 16);
     let skip = (low + 64) as usize / 16;
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../reference/26.3");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../reference/26.4.1");
     let Ok(raw) = std::fs::read(root.join("oracle").join(file)) else {
         eprintln!("no recording; skipped");
         return;
@@ -112,13 +112,13 @@ fn compare_in(file: &str, dimension: Dimension) {
                     kinds.entry((name(want), name(have))).or_insert((0, at)).0 += 1;
                 }
             }
-            for i in 0..64 {
+            for i in 0..4096usize {
                 let want = r.take::<1>()[0];
-                let have = t.biomes[s * 64 + i];
+                let have = t.biomes[s].at(i);
                 if want != have && !spoilt {
                     biomes += 1;
                     let name = |b: u8| data().entries("worldgen/biome")[b as usize].clone();
-                    let at = [cx * 16 + (i as i32 & 3) * 4, (s * 16 + (i >> 4) * 4) as i32 - 64, cz * 16 + (i as i32 >> 2 & 3) * 4];
+                    let at = [cx * 16 + (i as i32 & 15), (s * 16 + (i >> 8)) as i32 - 64, cz * 16 + (i as i32 >> 4 & 15)];
                     kinds.entry((name(want), name(have))).or_insert((0, at)).0 += 1;
                 }
             }
@@ -131,6 +131,9 @@ fn compare_in(file: &str, dimension: Dimension) {
             want.sort();
             have.sort();
             marks += (want != have) as usize;
+        }
+        if before != (blocks, biomes, marks) {
+            println!("chunk {cx} {cz} differs by {} blocks, {} biomes", blocks - before.0, biomes - before.1);
         }
         if before != (blocks, biomes, marks) && g.undecided(cx, cz) {
             println!("chunk {cx} {cz} was left to chance");
@@ -151,7 +154,7 @@ fn compare_in(file: &str, dimension: Dimension) {
 /// Single columns agree with whole chunks, wherever no cave or surface rule changed the top.
 #[test]
 fn columns() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../reference/26.3");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../reference/26.4.1");
     if !root.exists() {
         return;
     }
@@ -171,10 +174,14 @@ fn columns() {
             all += 1;
             same += (h == top) as i32;
         }
-        let own = g.biomes_in([cx * 4, -16, cz * 4], [4, 96, 4]);
-        for i in 0..own.len() {
-            let (y, x, z) = (i % 96, i / 96 % 4, i / 384);
-            assert_eq!(own[i], t.biomes[y << 4 | z << 2 | x]);
+        // Cells and blocks tell of the same biomes.
+        let cells = g.biomes_in([cx * 4 - 1, -17, cz * 4 - 1], [6, 98, 6]);
+        let cell = |[x, y, z]: [i32; 3]| cells[((z - cz * 4 + 1) * 6 + x - cx * 4 + 1) as usize * 98 + (y.clamp(-16, 79) + 17) as usize];
+        for i in (0..98304).step_by(37) {
+            let [x, y, z] = [i & 15, i >> 8, i >> 4 & 15];
+            let zoomed = vs_gen::terrain::zoomed(vs_gen::terrain::zoom_seed(1234), cx * 16 + x, y - 64, cz * 16 + z, cell);
+            let here = t.biomes[y as usize >> 4].at(i as usize & 4095);
+            assert!(zoomed == here || g.undecided(cx, cz), "{zoomed} is not {here}");
         }
     }
     println!("{same} of {all} heights alike, {:?} each", time / all as u32);

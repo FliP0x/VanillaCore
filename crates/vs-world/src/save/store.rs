@@ -24,6 +24,9 @@ pub enum Kind {
 /// Region files kept open.
 const OPEN: usize = 64;
 
+/// Files that belong together, until each of them is in its place.
+const TOGETHER_FILE: &str = "vs_together.dat";
+
 /// Single files written at the same time.
 const TOGETHER: usize = 32;
 
@@ -59,7 +62,7 @@ fn index(c: ChunkPos) -> u16 {
 
 /// Where region files are.
 pub fn folder(root: &Path, d: Dimension, kind: Kind) -> PathBuf {
-    root.join("dimensions/minecraft").join(d.name()).join(match kind {
+    root.join("dimensions").join(d.path()).join(match kind {
         Kind::Blocks => "region",
         Kind::Entities => "entities",
     })
@@ -101,7 +104,9 @@ pub fn pack(n: Compound) -> io::Result<Vec<u8>> {
 impl Store {
     pub fn new(root: &Path) -> io::Result<Store> {
         std::fs::create_dir_all(root.join("players/data"))?;
-        Ok(Store { root: root.to_owned(), files: Mutex::default(), touched: Mutex::default(), held: Mutex::default(), _lock: lock(root)? })
+        let s = Store { root: root.to_owned(), files: Mutex::default(), touched: Mutex::default(), held: Mutex::default(), _lock: lock(root)? };
+        s.finish_together()?;
+        Ok(s)
     }
 
     fn with<R>(&self, d: Dimension, kind: Kind, c: ChunkPos, create: bool, f: impl FnOnce(&mut Region) -> io::Result<R>) -> io::Result<Option<R>> {
@@ -167,7 +172,7 @@ impl Store {
         let mut keys: Vec<Key> = std::mem::take(&mut *lock_up(&self.touched)).into_iter().collect();
         if all {
             keys.clear();
-            for d in Dimension::ALL {
+            for d in Dimension::all() {
                 for kind in [Kind::Blocks, Kind::Entities] {
                     let Ok(list) = std::fs::read_dir(folder(&self.root, d, kind)) else { continue };
                     for f in list {
@@ -180,7 +185,7 @@ impl Store {
                 }
             }
         }
-        keys.sort_unstable_by_key(|k| (k.0 as u8, k.1 as u8, k.2, k.3));
+        keys.sort_unstable_by_key(|k| (k.0, k.1 as u8, k.2, k.3));
         let mut out = Vec::new();
         for k in keys {
             match region::cells(&folder(&self.root, k.0, k.1).join(format!("r.{}.{}.mca", k.2, k.3))) {
@@ -236,6 +241,11 @@ impl Store {
         }
     }
 
+    /// Closes the files of a world.
+    pub fn let_go(&self, d: Dimension) {
+        self.files.lock().unwrap_or_else(|e| e.into_inner()).0.retain(|k, _| k.0 != d);
+    }
+
     // ---- single files ----
 
     /// Reads `name`, or the copy from before the last write if that fails.
@@ -252,7 +262,47 @@ impl Store {
 
     /// Writes single files of different names. Each takes the place of its old one only once it is safe on the disk.
     pub fn write_files(&self, files: Vec<(String, Compound)>) -> io::Result<()> {
+        // Something older that could not be finished must not come after this.
+        self.finish_together()?;
+        self.put_files(files)
+    }
+
+    /// Writes files so that after a crash either all of them are new or none.
+    pub fn write_together(&self, files: Vec<(String, Compound)>) -> io::Result<()> {
+        self.finish_together()?;
+        if files.len() < 2 {
+            return self.put_files(files);
+        }
+        let mut c = Compound::new();
+        files.into_iter().for_each(|(n, f)| c.set(&n, f));
+        let mut raw = Writer::new();
+        Nbt::from(c).write_file(&mut raw);
+        let new = self.root.join(format!("{TOGETHER_FILE}_new"));
+        let mut z = GzEncoder::new(File::create(&new)?, Compression::fast());
+        z.write_all(&raw.0)?;
+        z.finish()?.sync_all()?;
+        // From here on they count.
+        std::fs::rename(new, self.root.join(TOGETHER_FILE))?;
+        self.finish_together()
+    }
+
+    /// Puts files that belong together in their places, also those that a crash has left.
+    fn finish_together(&self) -> io::Result<()> {
+        let from = self.root.join(TOGETHER_FILE);
+        if !from.exists() {
+            return Ok(());
+        }
+        let files = read_packed(&from)?.0.into_iter().filter_map(|(n, f)| if let Nbt::Compound(c) = f { Some((n, c)) } else { None });
+        self.put_files(files.collect())?;
+        std::fs::remove_file(from)
+    }
+
+    fn put_files(&self, files: Vec<(String, Compound)>) -> io::Result<()> {
         let part = files.len().div_ceil(TOGETHER).max(1);
+        // Worlds of plugins keep theirs in folders of their own.
+        for p in files.iter().filter(|f| f.0.starts_with("dimensions/")).filter_map(|f| self.root.join(&f.0).parent().map(Path::to_owned)) {
+            std::fs::create_dir_all(p)?;
+        }
         let mut files = files.into_iter();
         std::thread::scope(|s| {
             let mut all = Vec::new();
@@ -285,8 +335,12 @@ impl Store {
 
 /// Reads one packed file of data.
 pub fn read_packed(p: &Path) -> io::Result<Compound> {
+    unpacked(File::open(p)?)
+}
+
+pub fn unpacked(from: impl io::Read) -> io::Result<Compound> {
     let mut raw = Vec::new();
-    GzDecoder::new(File::open(p)?).read_to_end(&mut raw)?;
+    GzDecoder::new(from).read_to_end(&mut raw)?;
     parse(&raw)
 }
 
@@ -301,6 +355,30 @@ mod tests {
         assert_eq!(Store::new(&d).err().map(|e| e.kind()), Some(io::ErrorKind::ResourceBusy));
         drop(first);
         assert!(Store::new(&d).is_ok());
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    /// A crash after some of the files are written, and one before they count.
+    #[test]
+    fn all_or_none() {
+        let d = std::env::temp_dir().join(format!("vs-together-{}", std::process::id()));
+        let n = |i: i32| Compound::new().with("n", i);
+        let all = |s: &Store| ["a.dat", "b.dat"].map(|f| s.read_file(f).and_then(|c| c.int("n")));
+        let s = Store::new(&d).unwrap();
+        s.write_together(vec![("a.dat".into(), n(1)), ("b.dat".into(), n(1))]).unwrap();
+        assert_eq!(all(&s), [Some(1); 2]);
+        assert!(!d.join(TOGETHER_FILE).exists());
+        let both = Compound::new().with("a.dat", n(2)).with("b.dat", n(2));
+        s.write_file(TOGETHER_FILE, both).unwrap();
+        s.write_file("a.dat", n(2)).unwrap();
+        assert_eq!(all(&s), [Some(2), Some(1)]);
+        drop(s);
+        let s = Store::new(&d).unwrap();
+        assert_eq!(all(&s), [Some(2); 2]);
+        assert!(!d.join(TOGETHER_FILE).exists());
+        std::fs::write(d.join(format!("{TOGETHER_FILE}_new")), "half").unwrap();
+        drop(s);
+        assert_eq!(all(&Store::new(&d).unwrap()), [Some(2); 2]);
         std::fs::remove_dir_all(d).unwrap();
     }
 }

@@ -79,7 +79,7 @@ impl Game {
             return;
         }
         // Running ahead on purpose is no sign of trouble.
-        if self.sprint > 0 || self.times.len() < 100 {
+        if self.pace.sprints() || self.times.len() < 100 {
             return;
         }
         let mean = self.times.iter().sum::<f32>() / self.times.len() as f32;

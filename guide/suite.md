@@ -2,9 +2,9 @@
 
 [← Guide](README.md)
 
-One Fabric mod for Minecraft 26.3 with everything players want on a Voxspire server: minimap, world map, claims, parties, sorting, and joining with an invite. It needs Fabric API. It works on Windows, Linux and macOS.
+One Fabric mod for Minecraft 26.4.1 with everything players want on a Voxspire server: minimap, world map, claims, parties, sorting, and joining with an invite. It needs Fabric API. It works on Windows, Linux and macOS.
 
-**Install it:** put `voxspire-suite.jar` and [Fabric API](https://modrinth.com/mod/fabric-api) into the `mods` folder of [Fabric](https://fabricmc.net/use/) for Minecraft 26.3.
+**Install it:** put `voxspire-suite.jar` and [Fabric API](https://modrinth.com/mod/fabric-api) into the `mods` folder of [Fabric](https://fabricmc.net/use/) for Minecraft 26.4.1.
 
 Every part has its own switch: **Options → Voxspire Suite**, also from the title screen, or **Settings** on the world map.
 
@@ -98,7 +98,7 @@ Each server decides which of these it offers.
 
 ## Joining with an invite
 
-How it works is explained in [Play with friends](friends.md).
+How it works is explained in [Play with friends](friends.md). The rest of this part is only about servers that use passwords (`--login invite`), which show it when you use the invite.
 
 - Your key lies outside the game folder, so a new profile or mod pack keeps it: `%APPDATA%\Voxspire` on Windows, `~/.local/share/voxspire` on Linux, and `Voxspire` in Application Support on macOS. Nobody needs it but you.
 - A new computer or a forgotten password needs a new invite.

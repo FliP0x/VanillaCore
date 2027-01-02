@@ -5,7 +5,7 @@ import net.minecraft.client.multiplayer.ClientHandshakePacketListenerImpl;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.login.ClientboundHelloPacket;
+import net.minecraft.network.protocol.login.ClientboundKeyPacket;
 import net.minecraft.network.protocol.login.ClientboundLoginFinishedPacket;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -29,15 +29,11 @@ abstract class HandshakeMixin implements Handshake {
     @Unique private volatile Vault.Entry voxspire$trusted;
     @Unique private volatile boolean voxspire$left;
 
-    @Inject(method = "handleHello", at = @At("HEAD"))
-    private void voxspire$keep(ClientboundHelloPacket packet, CallbackInfo ci) {
-        try {
-            // Exactly the key that the game uses, whatever else the packet may hold.
-            voxspire$lock = packet.getPublicKey().getEncoded();
-            voxspire$challenge = packet.getChallenge();
-        } catch (net.minecraft.util.CryptException e) {
-            Login.LOG.warn("The server sent a broken key", e);
-        }
+    @Inject(method = "handleKey", at = @At("HEAD"))
+    private void voxspire$keep(ClientboundKeyPacket packet, CallbackInfo ci) {
+        // Exactly the key that the game uses, whatever else the packet may hold.
+        voxspire$lock = packet.serverKey().getEncoded();
+        voxspire$challenge = java.nio.ByteBuffer.allocate(8).putLong(packet.salt()).array();
     }
 
     @Inject(method = "handleLoginFinished", at = @At("HEAD"), cancellable = true)
@@ -49,7 +45,7 @@ abstract class HandshakeMixin implements Handshake {
             Login.LOG.error("Could not read the keys", e);
         }
         ci.cancel();
-        voxspire$leave(Component.literal("This server did not prove that it is the one you were invited to.\nTell whoever runs the server."));
+        voxspire$leave(Component.literal("This server did not prove that it is the one you were invited to.\nIf it checks Microsoft accounts now, ask for a new invite."));
     }
 
     @Override public byte[] voxspire$lock() { return voxspire$lock; }

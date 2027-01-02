@@ -10,7 +10,7 @@ import net.minecraft.client.multiplayer.ServerList;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 
-/** Takes an invite and a new password, and joins. */
+/** Takes an invite, and a new password if the server wants one, and joins. */
 public final class InviteScreen extends Screen {
     private final JoinMultiplayerScreen last;
     private EditBox line, first, second;
@@ -49,6 +49,9 @@ public final class InviteScreen extends Screen {
         invite = null;
         String problem = problem();
         join.active = problem == null;
+        boolean asks = invite == null || !invite.mojang();
+        first.setVisible(asks);
+        second.setVisible(asks);
         hint = problem != null ? Component.literal(problem) : Component.literal("Leads to " + invite.address());
     }
 
@@ -62,6 +65,7 @@ public final class InviteScreen extends Screen {
         }
         String me = minecraft.getUser().getName();
         if (!invite.name().equalsIgnoreCase(me)) return "This invite is for " + invite.name() + ", but you are playing as " + me;
+        if (invite.mojang()) return null;
         if (first.getValue().length() < Vault.SHORTEST_PASSWORD) return "Choose a password with at least " + Vault.SHORTEST_PASSWORD + " characters";
         return first.getValue().equals(second.getValue()) ? null : "The two passwords differ";
     }
@@ -69,8 +73,12 @@ public final class InviteScreen extends Screen {
     private void join() {
         ServerData server;
         try {
-            Vault.Entry e = Login.VAULT.accept(invite);
-            Login.type(e, first.getValue());
+            if (invite.mojang()) {
+                Login.VAULT.retire(invite.address(), invite.name());
+            } else {
+                Vault.Entry e = Login.VAULT.accept(invite);
+                Login.type(e, first.getValue());
+            }
             ServerList all = new ServerList(minecraft);
             all.load();
             server = all.get(invite.address());
@@ -80,8 +88,8 @@ public final class InviteScreen extends Screen {
                 all.save();
             }
         } catch (Exception e) {
-            Login.LOG.error("Could not store the key", e);
-            hint = Component.literal("Could not store the key: " + e.getMessage());
+            Login.LOG.error("Could not use the invite", e);
+            hint = Component.literal("Could not use the invite: " + e.getMessage());
             return;
         }
         minecraft.gui.setScreen(last);
@@ -94,13 +102,15 @@ public final class InviteScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int x, int y, float a) {
-        super.extractRenderState(g, x, y, a);
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        super.extractRenderState(g);
         int left = width / 2 - 100, top = height / 2 - 70;
         g.centeredText(font, title, width / 2, top - 34, -1);
         g.text(font, Component.literal("Invite"), left, top - 11, 0xFFA0A0A0);
-        g.text(font, Component.literal("New password for this server"), left, top + 27, 0xFFA0A0A0);
-        g.text(font, Component.literal("Password again"), left, top + 65, 0xFFA0A0A0);
+        if (first.isVisible()) {
+            g.text(font, Component.literal("New password for this server"), left, top + 27, 0xFFA0A0A0);
+            g.text(font, Component.literal("Password again"), left, top + 65, 0xFFA0A0A0);
+        }
         g.centeredText(font, hint, width / 2, top + 104, join.active ? 0xFF80FF80 : 0xFFFFC060);
     }
 }

@@ -24,24 +24,9 @@ impl Mask {
         self.any = true;
     }
 
-    /// The runs of a column from the bottom up: lowest and highest block.
-    pub fn runs(&self, x: usize, z: usize, mut f: impl FnMut(i32, i32)) {
-        let column = &self.bits[x << 4 | z];
-        if *column == [0; 6] {
-            return;
-        }
-        let mut start = None;
-        for i in 0..=HEIGHT {
-            let set = i < HEIGHT && column[i >> 6] >> (i & 63) & 1 != 0;
-            match (set, start) {
-                (true, None) => start = Some(i),
-                (false, Some(s)) => {
-                    f(MIN_Y + s as i32, MIN_Y + i as i32 - 1);
-                    start = None;
-                }
-                _ => {}
-            }
-        }
+    /// A bit for each height of a column, bottom first.
+    pub fn column(&self, x: usize, z: usize) -> &[u64; 6] {
+        &self.bits[x << 4 | z]
     }
 }
 

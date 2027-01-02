@@ -1,5 +1,8 @@
 //! Everything that is shot or thrown.
 
+use crate::charms::{self, Around, What};
+use crate::rare::{self, Rare};
+use vs_plugin::kit::{Event, On};
 use super::living::{ENCHANTS, Effect, Gear};
 use super::physics::{Aim, Hit, Mover, Mover3};
 use super::track::Val;
@@ -14,11 +17,12 @@ use crate::loot::Case;
 use crate::advance::{Feat, Snap};
 use crate::pos::{BlockPos, Dir, PosExt, block_at};
 use crate::update::{Source, flag};
+use crate::stats::Stat;
 use crate::world::World;
-use vs_data::ids::{BlockTag, EntityTag, ItemTag, Kind, Prop, block, component, damage, entity, item, particle, play_out, sound};
+use vs_data::ids::{BlockTag, EntityTag, ItemTag, Kind, Prop, block, component, custom_stat, damage, entity, item, particle, play_out, sound};
 use vs_data::State;
 use vs_math::mth;
-use vs_math::random::RandomSource;
+use vs_math::random::{LegacyRandom, RandomSource};
 use vs_net::{Reader, Writer};
 
 /// Who may pick up an arrow.
@@ -69,6 +73,15 @@ pub struct Shot {
     pub hook: Option<Box<Hook>>,
     /// Ender pearls keep the chunk they are in awake until some time.
     pub(crate) awake: Option<(crate::pos::ChunkPos, i64)>,
+    /// What plugins want different from others: the sound when it hits, how long it lets glow, and whether it shines.
+    odd: Option<Box<Odd>>,
+}
+
+#[derive(Debug, Default)]
+pub struct Odd {
+    sound: Option<u16>,
+    glow: Option<i32>,
+    shines: Option<bool>,
 }
 
 /// Whom a shulker's bullet follows, and how.
@@ -94,6 +107,8 @@ pub struct Hook {
     dry: i32,
     luck: i32,
     lure: i32,
+    /// Clients roll the same numbers.
+    dips: Option<LegacyRandom>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -105,6 +120,15 @@ enum Float {
 }
 
 impl Shot {
+    /// Whether it sticks in a block.
+    pub fn is_stuck(&self) -> bool {
+        self.stuck_in.is_some()
+    }
+
+    fn shines(&self) -> bool {
+        self.odd.as_ref().and_then(|o| o.shines).unwrap_or_else(|| !self.item.enchantments().is_empty())
+    }
+
     pub fn is_arrow(&self) -> bool {
         self.item.tag(ItemTag::Arrows) && self.weapon.is_some() || self.damage > 0.0
     }
@@ -121,7 +145,7 @@ impl Shot {
             out.push((10, Val::Bool(self.stuck_in.is_some())));
             if self.item.is(item::TRIDENT) {
                 out.push((11, Val::Byte(self.loyalty as u8)));
-                out.push((12, Val::Bool(!self.item.enchantments().is_empty())));
+                out.push((12, Val::Bool(self.shines())));
             } else if !self.item.is(item::SPECTRAL_ARROW) {
                 let c = colour(&contents(&self.item));
                 out.push((11, Val::Int(if self.item.potion().is_some() { c } else { -1 })));
@@ -201,6 +225,7 @@ fn aim_like(e: &mut Entity, by: &Entity, yaw: f32, up: f32, power: f32, spread: 
 fn kind_of(it: &Stack) -> u16 {
     match it.item {
         item::SNOWBALL => entity::SNOWBALL,
+        item::ICE_BALL => entity::ICE_BALL,
         item::ENDER_PEARL => entity::ENDER_PEARL,
         item::EXPERIENCE_BOTTLE => entity::EXPERIENCE_BOTTLE,
         item::SPLASH_POTION => entity::SPLASH_POTION,
@@ -228,6 +253,199 @@ pub fn throw(e: &mut Entity, w: &mut World, it: &Stack, up: f32, power: f32, spr
     w.add_entity(s)
 }
 
+/// Whether plugins let somebody shoot or throw something.
+pub fn allowed(e: &mut Entity, w: &mut World, it: &Stack) -> bool {
+    if e.player().is_none() || !w.heeds(On::Shoot) {
+        return true;
+    }
+    let ev = Event { item: crate::plugins::an_item(it), ..crate::plugins::event(On::Shoot) };
+    crate::plugins::allow(e, w, ev)
+}
+
+/// A ball that nobody has thrown.
+pub fn bare(w: &mut World, kind: u16, at: V3) -> Entity {
+    let push = if kind == entity::WIND_CHARGE || kind == entity::SHULKER_BULLET { 0.0 } else { 0.1 };
+    let mut s = Shot { push, power: 1.0, ..Shot::default() };
+    if kind == entity::SHULKER_BULLET {
+        s.prey = Some(Box::default());
+    }
+    Entity::new(w, kind, at, Body::Shot(Box::new(s)))
+}
+
+/// A cloud that does nothing yet.
+pub fn still(w: &mut World, at: V3) -> Entity {
+    let c = Cloud::default();
+    let mut e = Entity::new(w, entity::AREA_EFFECT_CLOUD, at, Body::Cloud(Box::new(c)));
+    (e.width, e.height) = (6.0, 0.5);
+    e
+}
+
+/// What Mojang calls the item that a shot holds.
+pub fn item_key(kind: u16) -> &'static str {
+    match kind {
+        entity::FIREWORK_ROCKET => "FireworksItem",
+        entity::ARROW | entity::SPECTRAL_ARROW | entity::TRIDENT => "item",
+        _ => "Item",
+    }
+}
+
+impl Shot {
+    /// What Mojang's files only say about arrows and tridents.
+    pub fn as_arrow(&self, kind: u16, c: &mut vs_net::nbt::Compound) {
+        if item_key(kind) != "item" {
+            return;
+        }
+        c.set("life", self.life as i16);
+        c.set("shake", self.shake as i8);
+        c.set("inGround", self.is_stuck());
+        c.set("pickup", self.pickup as i8);
+        c.set("damage", self.damage);
+        c.set("crit", self.crit);
+        c.set("PierceLevel", self.pierce as i8);
+        if let Some(w) = self.weapon.as_ref().filter(|w| !w.is_empty()) {
+            c.set("weapon", crate::told::nbt(w));
+        }
+    }
+}
+
+/// What is known of a shot or a cloud, in the words of Mojang's files.
+pub fn describe(e: &Entity, c: &mut vs_net::nbt::Compound) {
+    match &e.body {
+        Body::Shot(s) => {
+            c.set("damage", s.damage);
+            c.set("crit", s.crit);
+            c.set("PierceLevel", s.pierce as i32);
+            c.set("pickup", s.pickup as i32);
+            c.set("inGround", s.is_stuck());
+            c.set("shake", s.shake);
+            c.set("acceleration_power", s.push);
+            c.set("ExplosionPower", s.power);
+            c.set("dangerous", s.fierce);
+            c.set("LifeTime", s.lifetime);
+            c.set("Life", s.life);
+            c.set("ShotAtAngle", s.aimed);
+            c.set("left_owner", s.left_owner);
+            match e.kind {
+                entity::TRIDENT => {
+                    c.set("DealtDamage", s.dealt);
+                    c.set("loyalty", s.loyalty);
+                    c.set("shines", s.shines());
+                }
+                entity::SPECTRAL_ARROW => c.set("Duration", s.odd.as_ref().and_then(|o| o.glow).unwrap_or(200)),
+                _ => {}
+            }
+            if let Some(n) = s.odd.as_ref().and_then(|o| o.sound) {
+                c.set("hit_sound", vs_data::ids::SOUND_NAMES[n as usize]);
+            }
+            if let Some(p) = &s.prey {
+                p.who.into_iter().for_each(|u| c.set("target", crate::save::Save::save(&u)));
+                p.way.into_iter().for_each(|d| c.set("way", d as i32));
+                c.set("Steps", p.steps);
+                c.set("delta", p.to.map(vs_net::nbt::Nbt::Double).to_vec());
+            }
+            if !s.item.is_empty() {
+                let i = crate::told::nbt(&s.item);
+                if e.kind == entity::ARROW
+                    && let Some(p) = i.compound("components").and_then(|c| c.get("minecraft:potion_contents"))
+                {
+                    c.set("potion_contents", p.clone());
+                }
+                c.set(item_key(e.kind), i);
+            }
+        }
+        Body::Cloud(b) => {
+            c.set("Radius", b.radius);
+            c.set("Duration", b.left);
+            c.set("RadiusPerTick", b.grows);
+            c.set("WaitTime", b.wait);
+            c.set("ReapplicationDelay", b.again);
+            c.set("RadiusOnUse", b.use_radius);
+            c.set("DurationOnUse", b.use_time);
+            if let Some(p) = crate::told::nbt(&b.potion).compound("components").and_then(|c| c.get("minecraft:potion_contents")) {
+                c.set("potion_contents", p.clone());
+            }
+            if !b.look.is_empty() {
+                c.set("custom_particle", vs_net::nbt::Compound::new().with("type", b.look.as_str()));
+            }
+        }
+        _ => {}
+    }
+}
+
+/// A bottle or an arrow with something in it, from what Mojang's files say about that.
+fn filled(id: &str, p: &vs_net::nbt::Compound) -> Stack {
+    use vs_net::nbt::Compound;
+    Stack::read_nbt(&Compound::new().with("id", id).with("count", 1).with("components", Compound::new().with("minecraft:potion_contents", p.clone())))
+}
+
+/// Takes over what a command or a plugin says about a shot or a cloud.
+pub fn told(e: &mut Entity, c: &vs_net::nbt::Compound) {
+    let num = |k: &str| c.float(k).filter(|n| n.is_finite());
+    let int = |k: &str| c.int(k).map(|n| n as i32);
+    match &mut e.body {
+        Body::Shot(s) => {
+            num("damage").into_iter().for_each(|v| s.damage = v);
+            int("crit").into_iter().for_each(|v| s.crit = v != 0);
+            int("PierceLevel").into_iter().for_each(|v| s.pierce = v.clamp(0, 127) as u8);
+            int("pickup").into_iter().for_each(|v| s.pickup = [Pickup::Nobody, Pickup::Anyone, Pickup::Creative][v.clamp(0, 2) as usize]);
+            num("acceleration_power").into_iter().for_each(|v| s.push = v);
+            num("ExplosionPower").into_iter().for_each(|v| s.power = v as f32);
+            int("dangerous").into_iter().for_each(|v| s.fierce = v != 0);
+            int("LifeTime").into_iter().for_each(|v| s.lifetime = v);
+            int("ShotAtAngle").into_iter().for_each(|v| s.aimed = v != 0);
+            int("Life").or(int("life")).into_iter().for_each(|v| s.life = v);
+            int("left_owner").into_iter().for_each(|v| s.left_owner = v != 0);
+            int("DealtDamage").into_iter().for_each(|v| s.dealt = v != 0);
+            int("loyalty").into_iter().for_each(|v| s.loyalty = v.clamp(0, 127));
+            if let Some(n) = c.str("hit_sound") {
+                s.odd.get_or_insert_default().sound = vs_data::sound_id(n);
+            }
+            if let Some(n) = int("Duration").filter(|_| e.kind == entity::SPECTRAL_ARROW) {
+                s.odd.get_or_insert_default().glow = Some(n);
+            }
+            if let Some(n) = int("shines") {
+                s.odd.get_or_insert_default().shines = Some(n != 0);
+            }
+            if let Some(p) = &mut s.prey {
+                if let Some(n) = c.get("target") {
+                    p.who = crate::claims::read_uuid(n);
+                }
+                int("way").into_iter().for_each(|v| p.way = u8::try_from(v).ok().filter(|d| *d < 6));
+                int("Steps").into_iter().for_each(|v| p.steps = v);
+                if let [x, y, z] = c.list("delta") {
+                    p.to = [x, y, z].map(|v| v.as_float().unwrap_or(0.0));
+                }
+            }
+            if let Some(i) = c.compound(item_key(e.kind)).or(c.compound("Item")).map(Stack::read_nbt).filter(|i| !i.is_empty()) {
+                s.item = i;
+            }
+            if let Some(p) = c.compound("potion_contents").filter(|_| e.kind == entity::ARROW) {
+                s.item = filled("minecraft:tipped_arrow", p);
+            }
+        }
+        Body::Cloud(b) => {
+            num("Radius").into_iter().for_each(|v| b.radius = (v as f32).clamp(0.0, 32.0));
+            int("Duration").into_iter().for_each(|v| b.left = v);
+            num("RadiusPerTick").into_iter().for_each(|v| b.grows = v as f32);
+            int("WaitTime").into_iter().for_each(|v| b.wait = v);
+            int("ReapplicationDelay").into_iter().for_each(|v| b.again = v);
+            num("RadiusOnUse").into_iter().for_each(|v| b.use_radius = v as f32);
+            int("DurationOnUse").into_iter().for_each(|v| b.use_time = v);
+            if let Some(p) = c.compound("potion_contents") {
+                b.potion = filled("minecraft:potion", p);
+                b.effects = crate::interact::contents(&b.potion);
+                b.tint = p.int("custom_color").map(|n| n as i32);
+            }
+            if let Some(vs_net::nbt::Nbt::ByteArray(raw)) = c.compound("custom_particle").and_then(|p| p.get("raw")) {
+                b.drawn = raw.iter().map(|n| *n as i8).collect();
+                b.look = c.compound("custom_particle").and_then(|p| p.str("type")).unwrap_or("").to_owned();
+            }
+            (e.width, e.height) = (b.radius * 2.0, 0.5);
+        }
+        _ => {}
+    }
+}
+
 pub fn wind_charge(e: &mut Entity, w: &mut World) {
     let shot = Shot { owner: Some(e.id), push: 0.0, ..Shot::default() };
     let mut s = Entity::new(w, entity::WIND_CHARGE, e.eyes(), Body::Shot(Box::new(shot)));
@@ -243,6 +461,13 @@ pub fn breeze_charge(w: &mut World, at: V3, d: V3, owner: i32, power: f32, sprea
 }
 
 /// Breezes send everything but wind back where it came from.
+/// `ProjectileDeflection.REVERSE`.
+fn turn_back(e: &mut Entity, by: f64) {
+    e.vel = scale(e.vel, -by);
+    e.yaw += 170.0 + e.rng.next_float() * 20.0;
+    e.needs_sync = true;
+}
+
 fn deflected(e: &mut Entity, w: &mut World, s: &mut Shot, id: i32) -> bool {
     let breeze = w.entities.get(id).is_some_and(|o| o.kind == entity::BREEZE);
     if !breeze || matches!(e.kind, entity::WIND_CHARGE | entity::BREEZE_WIND_CHARGE) {
@@ -251,9 +476,7 @@ fn deflected(e: &mut Entity, w: &mut World, s: &mut Shot, id: i32) -> bool {
     if s.turned_by != Some(id) {
         s.turned_by = Some(id);
         w.with_entity(id, |w, o| o.sound(w, sound::ENTITY_BREEZE_DEFLECT, 1.0, 1.0));
-        e.vel = scale(e.vel, -0.5);
-        e.yaw += 170.0 + e.rng.next_float() * 20.0;
-        e.needs_sync = true;
+        turn_back(e, 0.5);
         e.sync_vel = true;
     }
     true
@@ -363,14 +586,15 @@ fn tick_seeker(e: &mut Entity, w: &mut World, s: &mut Shot) {
     if let Some(h) = hit
         && !e.removed
         && !matches!(&h, Target::Entity(id, _) if deflected(e, w, s, *id))
+        && strikes(e, w, &h)
     {
         match h {
             Target::Entity(id, at) => {
                 landed(e, w, s, at, None);
                 let by = Harm { kind: damage::MOB_PROJECTILE, direct: Some(e.id), by: s.owner, at: Some(e.pos), dir: Some([e.vel[0], e.vel[2]]), foe: None };
                 w.with_entity(id, |w, o| {
-                    if o.hurt(w, by, 4.0) && o.living.is_some() {
-                        o.add_effect(w, vs_data::ids::effect::LEVITATION, 200, 0);
+                    if w.lending(e, |w| o.hurt(w, by, 4.0)) && o.living.is_some() {
+                        crate::rare::because("attack", || o.add_effect(w, vs_data::ids::effect::LEVITATION, 200, 0));
                     }
                 });
             }
@@ -436,23 +660,44 @@ pub fn skull(w: &mut World, at: V3, d: V3, owner: i32, fierce: bool) {
 pub fn ammo(e: &mut Entity, rockets: bool) -> Option<(Option<usize>, Stack)> {
     let creative = e.creative();
     let inv = &e.p().inv;
-    let hands = [crate::inventory::OFF_HAND, inv.selected];
-    let good = |s: &Stack, held: bool| s.tag(ItemTag::Arrows) || held && rockets && s.is(item::FIREWORK_ROCKET);
-    let found = hands.into_iter().find(|i| good(&inv.slots[*i], true)).or_else(|| (0..inv.slots.len()).find(|i| good(&inv.slots[*i], false)));
-    match found {
+    match rounds(inv, rockets).next() {
         Some(i) => Some((Some(i), inv.slots[i].clone())),
         None => creative.then(|| (None, Stack::new(item::ARROW, 1))),
     }
 }
 
+/// The slots that hold something to shoot with, the best first.
+fn rounds(inv: &crate::inventory::Inventory, rockets: bool) -> impl Iterator<Item = usize> {
+    let hands = [crate::inventory::OFF_HAND, inv.selected];
+    let good = move |s: &Stack, held: bool| s.tag(ItemTag::Arrows) || held && rockets && s.is(item::FIREWORK_ROCKET);
+    hands.into_iter().filter(move |i| good(&inv.slots[*i], true)).chain((0..inv.slots.len()).filter(move |i| good(&inv.slots[*i], false)))
+}
+
+/// The same with what plugins say about each of them.
+pub fn ready(e: &mut Entity, w: &mut World, weapon: &Stack, rockets: bool) -> Option<(Option<usize>, Stack)> {
+    if !rare::on(Rare::Ready) || e.player().is_none() {
+        return ammo(e, rockets);
+    }
+    let all: Vec<usize> = rounds(&e.p().inv, rockets).collect();
+    for (_, i) in all.iter().enumerate().filter(|(n, i)| !all[..*n].contains(i)) {
+        let it = e.p().inv.slots[*i].clone();
+        let ev = Event { data: rare::pack(std::slice::from_ref(&it)), ..rare::with_item(rare::some(), weapon) };
+        if w.rare(Some(&mut *e), Rare::Ready, ev).is_some() {
+            return Some((Some(*i), it));
+        }
+    }
+    e.creative().then(|| (None, Stack::new(item::ARROW, 1)))
+}
+
 /// `ProjectileWeaponItem.draw`: takes ammunition, tripled by multishot. The flag marks arrows that are free.
-fn draw(e: &mut Entity, weapon: &Stack, rockets: bool) -> Vec<(Stack, bool)> {
-    let Some((slot, it)) = ammo(e, rockets) else { return Vec::new() };
-    let free = e.creative() || it.is(item::ARROW) && weapon.enchantment(Some(ENCHANTS.infinity)) > 0;
+fn draw(e: &mut Entity, w: &mut World, weapon: &Stack, rockets: bool, keep: bool) -> Vec<(Stack, bool)> {
+    let Some((slot, it)) = ready(e, w, weapon, rockets) else { return Vec::new() };
+    let free = keep || e.creative() || it.is(item::ARROW) && weapon.enchantment(Some(ENCHANTS.infinity)) > 0 || charms::any() && charms::change(w, What::Ammo, weapon, 1.0, Around::default()) < 1.0;
     if let (Some(i), false) = (slot, free) {
         e.p().inv.slots[i].shrink(1);
     }
     let n = if weapon.enchantment(Some(ENCHANTS.multishot)) > 0 { 3 } else { 1 };
+    let n = charms::change(w, What::Shots, weapon, n as f32, Around::of(e)).max(0.0) as i32;
     (0..n).map(|i| (it.with_count(1), free || i > 0)).collect()
 }
 
@@ -466,8 +711,12 @@ pub fn release_bow(e: &mut Entity, w: &mut World, off: bool, held: i32) {
         return;
     }
     let bow = e.p().inv.hand(off).clone();
-    let shots = draw(e, &bow, false);
+    if !allowed(e, w, &bow) {
+        return;
+    }
+    let shots = draw(e, w, &bow, false, false);
     volley_of(e, w, off, shots, pow * 3.0, pow == 1.0, false);
+    e.count(Stat::used(bow.item), 1);
     let pitch = 1.0 / (w.rng.next_float() * 0.4 + 1.2) + pow * 0.5;
     w.sound_at(None, e.pos, sound::ENTITY_ARROW_SHOOT, Source::Players, 1.0, pitch);
 }
@@ -483,7 +732,7 @@ pub fn loaded(it: &Stack) -> Vec<Stack> {
 pub fn load_crossbow(e: &mut Entity, w: &mut World, off: bool, held: i32) {
     let bow = e.gear(if off { Gear::OffHand } else { Gear::Hand }).clone();
     let quick = bow.enchantment(Some(ENCHANTS.quick_charge));
-    let full = ((1.25 - 0.25 * quick as f32) * 20.0).floor().max(1.0) as i32;
+    let full = (charms::change(w, What::Loading, &bow, 1.25 - 0.25 * quick as f32, Around::default()) * 20.0).floor().max(1.0) as i32;
     let sounds = match quick {
         1 => [sound::ITEM_CROSSBOW_QUICK_CHARGE_1; 2],
         2 => [sound::ITEM_CROSSBOW_QUICK_CHARGE_2; 2],
@@ -500,7 +749,15 @@ pub fn load_crossbow(e: &mut Entity, w: &mut World, off: bool, held: i32) {
     if held < full || !loaded(&bow).is_empty() {
         return;
     }
-    let shots = if e.player().is_some() { draw(e, &bow, true) } else { vec![(Stack::new(item::ARROW, 1), true)] };
+    let mut keep = false;
+    if rare::on(Rare::Load) {
+        let ev = Event { number: 1.0, screen: crate::plugins::hand(off), ..rare::with_item(rare::about(e), &bow) };
+        match w.rare(Some(&mut *e), Rare::Load, ev) {
+            Some(ev) => keep = ev.number == 0.0,
+            None => return,
+        }
+    }
+    let shots = if e.player().is_some() { draw(e, w, &bow, true, keep) } else { vec![(Stack::new(item::ARROW, 1), true)] };
     if shots.is_empty() {
         return;
     }
@@ -533,7 +790,8 @@ fn volley_of(e: &mut Entity, w: &mut World, off: bool, shots: Vec<(Stack, bool)>
     let g = if off { Gear::OffHand } else { Gear::Hand };
     let weapon = e.gear(g).clone();
     let n = shots.len();
-    let step = if n <= 1 { 0.0 } else { 20.0 / (n - 1) as f32 };
+    let wide = if charms::any() { charms::change(w, What::Spread, &weapon, if weapon.enchantment(Some(ENCHANTS.multishot)) > 0 { 10.0 } else { 0.0 }, Around::of(e)).max(0.0) } else { 10.0 };
+    let step = if n <= 1 { 0.0 } else { 2.0 * wide / (n - 1) as f32 };
     let start = (n + 1) as f32 % 2.0 * step / 2.0;
     let mut side = 1.0;
     for (i, (it, free)) in shots.into_iter().enumerate() {
@@ -568,8 +826,10 @@ fn arrow(e: &mut Entity, w: &mut World, it: &Stack, free: bool, weapon: &Stack, 
     if let Body::Shot(s) = &mut a.body {
         s.crit = crit;
         s.from_crossbow = crossbow;
+        s.pierce = charms::change(w, What::Pierce, weapon, s.pierce as f32, Around::default()).clamp(0.0, 127.0) as u8;
     }
     aim_like(&mut a, e, e.yaw + angle, 0.0, power, spread);
+    charms::flies(w, &a, Some(e.id), weapon, None);
     w.add_entity(a);
 }
 
@@ -595,6 +855,10 @@ pub fn release_trident(e: &mut Entity, w: &mut World, off: bool, held: i32) {
     if spin > 0 && (!(e.in_water() || e.in_rain(w)) || e.vehicle.is_some()) || it.damage() >= it.max_damage() - 1 {
         return;
     }
+    if spin == 0 && !allowed(e, w, &it) {
+        return;
+    }
+    e.count(Stat::used(it.item), 1);
     e.wear_down(w, g, 1);
     if spin == 0 {
         let it = e.gear(g).clone();
@@ -602,11 +866,12 @@ pub fn release_trident(e: &mut Entity, w: &mut World, off: bool, held: i32) {
         let creative = e.creative();
         if let Body::Shot(s) = &mut t.body {
             s.damage = 8.0;
-            s.loyalty = it.enchantment(Some(ENCHANTS.loyalty));
+            s.loyalty = charms::change(w, What::Loyalty, &it, it.enchantment(Some(ENCHANTS.loyalty)) as f32, Around::of(e)).clamp(0.0, 127.0) as i32;
             s.pickup = if creative { Pickup::Creative } else { Pickup::Anyone };
             s.weapon = Some(it);
         }
         aim_like(&mut t, e, e.yaw, 0.0, 2.5, 1.0);
+        charms::flies(w, &t, Some(e.id), e.gear(g), None);
         w.sound_at(None, t.pos, sound::ITEM_TRIDENT_THROW, Source::Players, 1.0, 1.0);
         w.add_entity(t);
         if !creative && let Some(s) = e.gear_mut(g) {
@@ -616,6 +881,9 @@ pub fn release_trident(e: &mut Entity, w: &mut World, off: bool, held: i32) {
     }
     // The client moves by itself; the server only has to expect it.
     let by = scale(e.look(), 1.5 + 0.75 * spin as f64);
+    if !w.rare_ok(Some(&mut *e), Rare::Riptide, |_, _| rare::with_item(Event { to: Some(rare::vector(by)), ..rare::some() }, &it)) {
+        return;
+    }
     e.vel = add(e.vel, by);
     let snd = [sound::ITEM_TRIDENT_RIPTIDE_1, sound::ITEM_TRIDENT_RIPTIDE_2, sound::ITEM_TRIDENT_RIPTIDE_3][(spin - 1).clamp(0, 2) as usize];
     w.sound_at(None, e.pos, snd, Source::Players, 1.0, 1.0);
@@ -709,6 +977,10 @@ fn tick_firework(e: &mut Entity, w: &mut World, s: &mut Shot) {
 }
 
 fn burst(e: &mut Entity, w: &mut World, s: &Shot, n: i32) {
+    if !w.rare_ok(Some(&mut *e), Rare::Firework, |_, e| e.map_or_else(rare::some, rare::about)) {
+        e.removed = true;
+        return;
+    }
     e.event(w, 17);
     w.notice_from(vs_data::ids::game_event::EXPLODE, e.pos, s.owner);
     e.removed = true;
@@ -718,7 +990,7 @@ fn burst(e: &mut Entity, w: &mut World, s: &Shot, n: i32) {
     let most = 5.0 + n as f32 * 2.0;
     let by = Harm { kind: damage::FIREWORKS, direct: Some(e.id), by: s.owner, at: Some(e.pos), dir: None, foe: None };
     if let Some(id) = s.pulls {
-        w.with_entity(id, |w, o| o.hurt(w, by, most));
+        w.with_entity(id, |w, o| w.lending(e, |w| o.hurt(w, by, most)));
     }
     let at = e.pos;
     for id in w.entities.find(&grow(e.aabb(), 5.0), |o| o.living.is_some()) {
@@ -730,7 +1002,7 @@ fn burst(e: &mut Entity, w: &mut World, s: &Shot, n: i32) {
         });
         if Some(id) != s.pulls && far <= 25.0 && seen {
             let n = most * ((5.0 - far.sqrt()) / 5.0).sqrt() as f32;
-            w.with_entity(id, |w, o| o.hurt(w, by, n));
+            w.with_entity(id, |w, o| w.lending(e, |w| o.hurt(w, by, n)));
         }
     }
 }
@@ -745,7 +1017,7 @@ enum Target {
 
 fn hittable(o: &Entity) -> bool {
     let solid = o.living.is_some() && !o.is_dead() || matches!(o.body, Body::Vehicle(_)) || o.tag(EntityTag::RedirectableProjectile);
-    solid && !o.removed && !o.is_spectator()
+    solid && !o.removed && !o.is_spectator() && !o.is_marker()
 }
 
 fn may_hit(e: &Entity, w: &World, s: &Shot, o: &Entity) -> bool {
@@ -753,8 +1025,8 @@ fn may_hit(e: &Entity, w: &World, s: &Shot, o: &Entity) -> bool {
         return false;
     }
     match s.owner.and_then(|i| w.entities.get(i)) {
-        Some(by) if !s.left_owner => o.id != by.id && (by.vehicle.is_none() || by.vehicle != Some(o.id) && by.vehicle != o.vehicle),
-        Some(by) if by.player().is_some() && o.player().is_some() => w.env.rules.pvp || o.id == by.id,
+        Some(by) if !s.left_owner => o.id != by.id && w.bottom(by) != w.bottom(o),
+        Some(by) if by.player().is_some() && o.player().is_some() => w.env.rules.pvp && !w.spares(by, o) || o.id == by.id,
         _ => true,
     }
 }
@@ -774,8 +1046,7 @@ fn in_way(e: &Entity, w: &World, s: &Shot, a: V3, z: V3) -> Vec<(i32, V3)> {
         true
     });
     for o in w.entities.dragons.iter().filter_map(|d| w.entities.get(*d)) {
-        let own = e.kind == entity::DRAGON_FIREBALL && s.owner == Some(o.id);
-        if !own && may_hit(e, w, s, o) && let Some(p) = dragon::met(o, margin, a, z) {
+        if may_hit(e, w, s, o) && let Some(p) = dragon::met(o, margin, a, z) {
             out.push((o.id, p));
         }
     }
@@ -786,7 +1057,7 @@ fn in_way(e: &Entity, w: &World, s: &Shot, a: V3, z: V3) -> Vec<(i32, V3)> {
 fn find_hit(e: &Entity, w: &World, s: &Shot) -> Option<Target> {
     let a = e.pos;
     let mut z = add(a, e.vel);
-    let wall = w.trace(a, z, Aim::Solid, Mover3::of(e));
+    let wall = w.trace_within(a, z, Aim::Solid, Mover3::of(e));
     if let Some(h) = &wall {
         z = h.at;
     }
@@ -809,7 +1080,41 @@ fn leave_owner(e: &Entity, w: &World, s: &mut Shot) {
     if !s.left_owner {
         let area = grow(expand(e.aabb(), e.vel), 1.0);
         let near = |o: &Entity| crate::geo::overlap(&area, &o.aabb());
-        s.left_owner = !s.owner.and_then(|o| w.entities.get(o)).is_some_and(|o| near(o) || o.vehicle.and_then(|v| w.entities.get(v)).is_some_and(near));
+        s.left_owner = !s.owner.and_then(|o| w.entities.get(o)).is_some_and(|o| {
+            if o.vehicle.is_none() && o.riders.is_empty() {
+                return near(o);
+            }
+            let mut all = vec![w.bottom(o)];
+            while let Some(i) = all.pop() {
+                let Some(x) = (if i == o.id { Some(o) } else { w.entities.get(i) }) else { continue };
+                if near(x) {
+                    return true;
+                }
+                all.extend(&x.riders);
+            }
+            false
+        });
+    }
+}
+
+/// Lets it hit somebody at once, wherever that is, because a plugin wants it.
+pub fn hit_now(e: &mut Entity, w: &mut World, id: i32) {
+    let at = e.pos;
+    let Body::Shot(b) = &mut e.body else { return };
+    let mut s = std::mem::take(b);
+    match e.kind {
+        entity::ARROW | entity::SPECTRAL_ARROW | entity::TRIDENT => {
+            if !deflected(e, w, &mut s, id) && strikes(e, w, &Target::Entity(id, at)) {
+                landed(e, w, &s, at, None);
+                if e.kind == entity::TRIDENT { trident_hits(e, w, &mut s, id) } else { arrow_hits(e, w, &mut s, id) }
+            }
+        }
+        entity::FISHING_BOBBER | entity::SHULKER_BULLET | entity::FIREWORK_ROCKET => {}
+        _ if s.push > 0.0 || e.kind == entity::WIND_CHARGE => fireball_hits(e, w, &mut s, Target::Entity(id, at)),
+        _ => thrown_hit(e, w, &mut s, Target::Entity(id, at), at),
+    }
+    if let Body::Shot(b) = &mut e.body {
+        *b = s;
     }
 }
 
@@ -875,6 +1180,9 @@ fn thrown_hit(e: &mut Entity, w: &mut World, s: &mut Shot, h: Target, old: V3) {
     if matches!(&h, Target::Entity(id, _) if deflected(e, w, s, *id)) {
         return;
     }
+    if !strikes(e, w, &h) {
+        return;
+    }
     let by = Harm { kind: damage::THROWN, direct: Some(e.id), by: s.owner, at: Some(e.pos), dir: Some([e.vel[0], e.vel[2]]), foe: None };
     match &h {
         Target::Entity(id, at) => {
@@ -882,18 +1190,56 @@ fn thrown_hit(e: &mut Entity, w: &mut World, s: &mut Shot, h: Target, old: V3) {
             bat(e, w, s, *id);
             if matches!(e.kind, entity::SNOWBALL | entity::EGG | entity::ENDER_PEARL) {
                 let snow = e.kind == entity::SNOWBALL;
-                w.with_entity(*id, |w, o| o.hurt(w, by, if snow && o.kind == entity::BLAZE { 3.0 } else { 0.0 }));
+                w.pelts = snow;
+                w.with_entity(*id, |w, o| w.lending(e, |w| o.hurt(w, by, if snow && o.kind == entity::BLAZE { 3.0 } else { 0.0 })));
+                w.pelts = false;
             }
         }
         Target::Block(b) => hit_block(e, w, s, b),
     }
+    if e.kind == entity::ICE_BALL {
+        if let Target::Entity(id, _) = &h {
+            let n = (len(e.vel) as f32 * 1.3).ceil().max(0.0);
+            w.with_entity(*id, |w, o| {
+                if w.lending(e, |w| o.hurt(w, by, n)) && n > 0.0 && o.living.is_some() {
+                    crate::combat::thorns_afar(w, o, s.owner, &by, e, None);
+                }
+            });
+        }
+        e.event(w, 3);
+        if !e.flags.silent {
+            let pitch = 0.4 / (w.rng.next_float() * 0.4 + 0.8);
+            let p = match &h {
+                Target::Entity(_, p) => *p,
+                Target::Block(b) => b.at,
+            };
+            w.sound_at(None, p, sound::ENTITY_ICE_BALL_BREAK, crate::update::Source::Neutral, 0.5, pitch);
+        }
+    }
     let at = block_at(e.pos);
     match e.kind {
         entity::EGG => {
-            if e.rng.next_int_bounded(8) == 0 {
-                let n = if e.rng.next_int_bounded(32) == 0 { 4 } else { 1 };
+            let mut n = if e.rng.next_int_bounded(8) != 0 {
+                0
+            } else if e.rng.next_int_bounded(32) == 0 {
+                4
+            } else {
+                1
+            };
+            let mut kind = entity::CHICKEN;
+            if rare::on(Rare::Egg) {
+                let ev = Event { by: rare::who(w, s.owner), number: n as f64, list: vec!["chicken".into()], ..rare::about(e) };
+                match w.rare(Some(e), Rare::Egg, ev) {
+                    Some(ev) => {
+                        n = (ev.number as i32).clamp(0, 127);
+                        kind = ev.list.first().and_then(|k| vs_data::data().entity_id(k)).unwrap_or(kind);
+                    }
+                    None => n = 0,
+                }
+            }
+            if n > 0 {
                 for _ in 0..n {
-                    super::mob::hatch(w, entity::CHICKEN, e.pos, e.yaw, &s.item);
+                    super::mob::hatch(w, kind, e.pos, e.yaw, &s.item);
                 }
             }
             e.event(w, 3);
@@ -902,7 +1248,11 @@ fn thrown_hit(e: &mut Entity, w: &mut World, s: &mut Shot, h: Target, old: V3) {
         entity::EXPERIENCE_BOTTLE => {
             w.level_event(None, 2002, at, -13083194);
             w.level_event(None, 1053, at, 0);
-            let n = 3 + e.rng.next_int_bounded(5) + e.rng.next_int_bounded(5);
+            let mut n = 3 + e.rng.next_int_bounded(5) + e.rng.next_int_bounded(5);
+            if rare::on(Rare::Bottle) {
+                let ev = Event { number: n as f64, ..rare::about(e) };
+                n = w.rare(Some(e), Rare::Bottle, ev).map_or(0, |ev| ev.number as i32);
+            }
             w.spawn_experience(e.pos, n);
         }
         entity::ENDER_PEARL => {
@@ -944,6 +1294,7 @@ pub(crate) fn pearl(o: &mut Entity, w: &mut World, to: V3, cool: bool) {
     if !can_follow(o) {
         return;
     }
+    let Some(to) = crate::plugins::way(o, w, to, "pearl") else { return };
     stowaway(w, o.pos, o.yaw);
     if cool {
         o.portal_wait = o.portal_delay(w);
@@ -982,7 +1333,7 @@ fn splash(e: &mut Entity, w: &mut World, s: &Shot, face: Option<(BlockPos, Dir)>
                     if o.kind == entity::ENDERMAN {
                         super::ai::grudge::splashed(o, w, by, true);
                     } else if matches!(o.kind, entity::BLAZE | entity::STRIDER | entity::SNOW_GOLEM) {
-                        o.hurt(w, by, 1.0);
+                        w.lending(e, |w| o.hurt(w, by, 1.0));
                     }
                     o.clear_fire();
                 });
@@ -1007,7 +1358,7 @@ fn splash(e: &mut Entity, w: &mut World, s: &Shot, face: Option<(BlockPos, Dir)>
                     if o.kind == entity::ENDERMAN && x.kind == vs_data::ids::effect::INSTANT_DAMAGE {
                         super::ai::grudge::splashed(o, w, by, false);
                     } else if x.time == 1 || time > 20 {
-                        apply(o, w, Effect { time, ..*x }, part, Some(by));
+                        crate::rare::because("potion_splash", || apply(o, w, Effect { time, ..*x }, part, Some(by)));
                     }
                 }
             });
@@ -1034,6 +1385,31 @@ fn douse(w: &mut World, p: BlockPos) {
     }
 }
 
+/// Whether plugins let it hit that. If not, it flies on.
+fn strikes(e: &mut Entity, w: &mut World, h: &Target) -> bool {
+    if !w.heeds(On::Hit) {
+        return true;
+    }
+    match h {
+        Target::Entity(id, _) => struck(e, w, Some(*id), None),
+        Target::Block(b) => struck(e, w, None, Some((b.block, b.face))),
+    }
+}
+
+fn struck(e: &mut Entity, w: &mut World, who: Option<i32>, at: Option<(BlockPos, Dir)>) -> bool {
+    let by = who.and_then(|i| w.entities.get(i)).map(crate::plugins::being);
+    let block = at.and_then(|(p, _)| crate::plugins::block(w, p, w.get(p)));
+    let ev = Event { target: Some(crate::plugins::being(e)), by, block, text: at.map_or(String::new(), |a| a.1.name().into()), ..crate::plugins::event(On::Hit) };
+    match crate::plugins::ask(Some(&mut *e), w, ev) {
+        Ok(_) => true,
+        Err(why) => {
+            // A potion that does nothing is gone all the same.
+            e.removed |= why == "spent";
+            false
+        }
+    }
+}
+
 /// Something thrown or shot hits something.
 fn landed(e: &Entity, w: &mut World, s: &Shot, at: V3, on: Option<State>) {
     let c = crate::sculk::Cause::shot(e, s.owner, w);
@@ -1041,12 +1417,21 @@ fn landed(e: &Entity, w: &mut World, s: &Shot, at: V3, on: Option<State>) {
 }
 
 /// `Projectile.onHitBlock`: how blocks react to being hit.
-fn hit_block(e: &Entity, w: &mut World, s: &Shot, h: &Hit) {
+fn hit_block(e: &mut Entity, w: &mut World, s: &Shot, h: &Hit) {
     let p = h.block;
     let b = w.get(p);
     landed(e, w, s, p.center(), Some(b));
+    if charms::any() {
+        let from = if e.kind == entity::TRIDENT { Some(&s.item) } else { s.weapon.as_ref() };
+        from.into_iter().for_each(|f| charms::flies(w, e, s.owner, f, Some((h.at, b))));
+    }
     let hot = e.fire > 0;
-    let breaks = w.env.rules.shots_break && e.tag(EntityTag::ImpactProjectiles);
+    let breaks = w.env.rules.shots_break
+        && e.tag(EntityTag::ImpactProjectiles)
+        && s.owner.and_then(|o| w.entities.get(o)).is_none_or(|o| match o.player() {
+            Some(p) => p.mode != crate::player::Mode::Adventure,
+            None => w.env.rules.mob_griefing,
+        });
     match b.kind() {
         Kind::CandleBlock | Kind::CandleCakeBlock | Kind::CampfireBlock if hot && crate::interact::light(b) => {
             w.set(p, b.with_bool(Prop::Lit, true), flag::ALL | 8);
@@ -1062,10 +1447,11 @@ fn hit_block(e: &Entity, w: &mut World, s: &Shot, h: &Hit) {
             w.set(p, b.with_bool(Prop::Cracked, true), flag::KEEP_CONTENTS | 4);
             w.destroy(p, true);
         }
-        Kind::PointedDripstoneBlock if breaks && e.kind == entity::TRIDENT && len(e.vel) > 0.6 => _ = w.destroy(p, true),
+        Kind::PointedDripstoneBlock | Kind::SulfurSpikeBlock | Kind::IcicleBlock if breaks && e.kind == entity::TRIDENT && len(e.vel) > 0.6 => _ = w.destroy(p, true),
         Kind::TargetBlock => {
-            let power = crate::blocks::redstone::target_hit(w, b, p, h.at, h.face, s.is_arrow());
+            let power = crate::blocks::redstone::target_hit(e, w, b, p, h.at, h.face, s.is_arrow());
             if let Some(o) = s.owner {
+                w.count(o, Stat::general(custom_stat::TARGET_HIT), 1);
                 w.feat(o, Feat::Target(Snap::thing(e.kind, e.pos), power as i32));
             }
         }
@@ -1078,11 +1464,30 @@ fn hit_block(e: &Entity, w: &mut World, s: &Shot, h: &Hit) {
     }
 }
 
+/// The explosion of fireballs, skulls and wind charges.
+fn bursts(e: &mut Entity, w: &mut World, s: &Shot, at: V3) {
+    let blast = Blast { at, source: Some(e.id), side: Some(e.uuid), cause: Some(e.kind), owner: s.owner, breaks: w.griefing(e.block()), decay: w.env.rules.mob_decay, ..Blast::default() };
+    let blast = match e.kind {
+        entity::FIREBALL => Blast { power: s.power, fire: w.griefing(e.block()) && e.sets_fire(true), ..blast },
+        entity::WITHER_SKULL => Blast { power: if s.power > 0.0 { s.power } else { 1.0 }, fierce: s.fierce, fire: e.sets_fire(false), ..blast },
+        entity::WIND_CHARGE => Blast { power: 1.2, wind: Some(1.22), breaks: true, ..blast },
+        entity::BREEZE_WIND_CHARGE => Blast { power: 3.0, wind: Some(1.0), breaks: w.env.rules.mob_griefing, ..blast },
+        _ => return,
+    };
+    w.lending(e, |w| w.explode(&blast));
+}
+
 fn tick_fireball(e: &mut Entity, w: &mut World, s: &mut Shot) {
     let wind = matches!(e.kind, entity::WIND_CHARGE | entity::BREEZE_WIND_CHARGE);
     let drag = if wind { 1.0 } else if s.fierce { 0.73f32 as f64 } else if e.in_water() { 0.8f32 as f64 } else { 0.95f32 as f64 };
     e.vel = scale(add(e.vel, scale(unit(e.vel), if wind { 0.0 } else { s.push })), drag);
     if !w.loaded(e.block()) {
+        e.removed = true;
+        return;
+    }
+    if e.block().y > w.high() - 1 + 30 {
+        // Too high up. What explodes does so there.
+        bursts(e, w, s, e.pos);
         e.removed = true;
         return;
     }
@@ -1100,8 +1505,13 @@ fn tick_fireball(e: &mut Entity, w: &mut World, s: &mut Shot) {
     if !matches!(e.kind, entity::WITHER_SKULL | entity::DRAGON_FIREBALL) && !wind {
         e.ignite(20);
     }
-    let Some(hit) = hit else { return };
-    if e.removed || matches!(&hit, Target::Entity(id, _) if deflected(e, w, s, *id)) {
+    if let Some(hit) = hit {
+        fireball_hits(e, w, s, hit);
+    }
+}
+
+fn fireball_hits(e: &mut Entity, w: &mut World, s: &mut Shot, hit: Target) {
+    if e.removed || matches!(&hit, Target::Entity(id, _) if deflected(e, w, s, *id)) || !strikes(e, w, &hit) {
         return;
     }
     match &hit {
@@ -1109,19 +1519,18 @@ fn tick_fireball(e: &mut Entity, w: &mut World, s: &mut Shot) {
         Target::Entity(_, at) => landed(e, w, s, *at, None),
     }
     let by = Harm { kind: damage::FIREBALL, direct: Some(e.id), by: s.owner, at: Some(e.pos), dir: Some([e.vel[0], e.vel[2]]), foe: None };
-    let blast = Blast { at: e.pos, source: Some(e.id), cause: Some(e.kind), owner: s.owner, breaks: w.griefing(e.block()), decay: w.env.rules.mob_decay, ..Blast::default() };
     match (e.kind, hit) {
         (entity::FIREBALL, h) => {
             if let Target::Entity(id, _) = h {
-                w.with_entity(id, |w, o| o.hurt(w, by, 6.0));
+                w.with_entity(id, |w, o| w.lending(e, |w| o.hurt(w, by, 6.0)));
             }
-            w.explode(&Blast { power: s.power, fire: w.griefing(e.block()), ..blast });
+            bursts(e, w, s, e.pos);
         }
         (entity::SMALL_FIREBALL, Target::Entity(id, _)) => {
             w.with_entity(id, |w, o| {
                 let before = o.fire;
-                o.ignite(100);
-                if !o.hurt(w, by, 5.0) {
+                o.kindle(w, 100, "attack", Some(crate::plugins::being(e)));
+                if !w.lending(e, |w| o.hurt(w, by, 5.0)) {
                     o.fire = before;
                 }
             });
@@ -1129,7 +1538,7 @@ fn tick_fireball(e: &mut Entity, w: &mut World, s: &mut Shot) {
         (entity::SMALL_FIREBALL, Target::Block(h)) => {
             let p = h.block.rel(h.face);
             let from_mob = s.owner.and_then(|o| w.entities.get(o)).is_some_and(|o| o.player().is_none());
-            if w.get(p).is_air() && !w.fire_proof(p) && (!from_mob || w.env.rules.mob_griefing) {
+            if e.sets_fire(true) && w.get(p).is_air() && !w.fire_proof(p) && (!from_mob || w.env.rules.mob_griefing) {
                 let f = crate::blocks::fire::fire_for(w, p);
                 w.set_all(p, f);
             }
@@ -1141,8 +1550,8 @@ fn tick_fireball(e: &mut Entity, w: &mut World, s: &mut Shot) {
                 let was = w.entities.get(id).is_some_and(|o| !o.is_dead());
                 let time = [0, 0, 200, 800][w.env.difficulty.clamp(0, 3) as usize];
                 w.with_entity(id, |w, o| {
-                    if o.hurt(w, by, n) && time > 0 {
-                        o.add_effect(w, vs_data::ids::effect::WITHER, time, 1);
+                    if w.lending(e, |w| o.hurt(w, by, n)) && time > 0 {
+                        crate::rare::because("attack", || o.add_effect(w, vs_data::ids::effect::WITHER, time, 1));
                     }
                 });
                 if owned && was && w.entities.get(id).is_none_or(Entity::is_dead) {
@@ -1150,7 +1559,7 @@ fn tick_fireball(e: &mut Entity, w: &mut World, s: &mut Shot) {
                     s.owner.and_then(|o| w.with_entity(o, |_, o| o.heal(5.0)));
                 }
             }
-            w.explode(&Blast { power: 1.0, fierce: s.fierce, ..blast });
+            bursts(e, w, s, e.pos);
         }
         (entity::DRAGON_FIREBALL, _) => {
             let mut at = e.pos;
@@ -1164,12 +1573,10 @@ fn tick_fireball(e: &mut Entity, w: &mut World, s: &mut Shot) {
         (entity::WIND_CHARGE | entity::BREEZE_WIND_CHARGE, h) => {
             if let Target::Entity(id, _) = h {
                 let by = Harm { kind: damage::WIND_CHARGE, ..by };
-                w.with_entity(id, |w, o| o.hurt(w, by, 1.0));
+                w.with_entity(id, |w, o| w.lending(e, |w| o.hurt(w, by, 1.0)));
             }
             let at = sub(e.pos, scale(unit(e.vel), 0.25));
-            let mine = e.kind == entity::WIND_CHARGE;
-            let (power, wind) = if mine { (1.2, 1.22) } else { (3.0, 1.0) };
-            w.explode(&Blast { at, power, wind: Some(wind), breaks: mine || w.env.rules.mob_griefing, ..blast });
+            bursts(e, w, s, at);
         }
         _ => {}
     }
@@ -1252,7 +1659,7 @@ fn tick_arrow(e: &mut Entity, w: &mut World, s: &mut Shot) {
 /// `stepMoveAndHit`.
 fn fly(e: &mut Entity, w: &mut World, s: &mut Shot, v: V3) {
     let goal = add(e.pos, v);
-    let wall = w.trace(e.pos, goal, Aim::Solid, Mover3::of(e));
+    let wall = w.trace_within(e.pos, goal, Aim::Solid, Mover3::of(e));
     let end = wall.as_ref().map_or(goal, |h| h.at);
     while !e.removed {
         let from = e.pos;
@@ -1266,7 +1673,9 @@ fn fly(e: &mut Entity, w: &mut World, s: &mut Shot, v: V3) {
             return;
         }
         if hits.is_empty() {
-            if let Some(h) = &wall {
+            if wall.as_ref().is_some_and(|h| h.edge) {
+                turn_back(e, 0.1);
+            } else if let Some(h) = &wall {
                 stick(e, w, s, h);
                 e.needs_sync = true;
             }
@@ -1276,6 +1685,9 @@ fn fly(e: &mut Entity, w: &mut World, s: &mut Shot, v: V3) {
         for (id, at) in hits {
             if deflected(e, w, s, id) {
                 return;
+            }
+            if !strikes(e, w, &Target::Entity(id, at)) {
+                continue;
             }
             landed(e, w, s, at, None);
             if e.kind == entity::TRIDENT { trident_hits(e, w, s, id) } else { arrow_hits(e, w, s, id) }
@@ -1290,22 +1702,28 @@ fn fly(e: &mut Entity, w: &mut World, s: &mut Shot, v: V3) {
 }
 
 fn stick(e: &mut Entity, w: &mut World, s: &mut Shot, h: &Hit) {
+    if w.heeds(On::Hit) && !struck(e, w, None, Some((h.block, h.face))) {
+        return;
+    }
     s.stuck_in = Some(w.get(h.block));
     hit_block(e, w, s, h);
     let v = e.vel;
     e.pos = std::array::from_fn(|i| e.pos[i] - v[i].partial_cmp(&0.0).map_or(0.0, |o| o as i8 as f64) * 0.05f32 as f64);
     e.vel = [0.0; 3];
     let pitch = 1.2 / (e.rng.next_float() * 0.2 + 0.9);
-    let snd = match (e.kind, s.from_crossbow) {
-        (entity::TRIDENT, _) => sound::ITEM_TRIDENT_HIT_GROUND,
-        (_, true) => sound::ITEM_CROSSBOW_HIT,
-        _ => sound::ENTITY_ARROW_HIT,
-    };
-    e.sound(w, snd, 1.0, pitch);
+    e.sound(w, hit_sound(e.kind, s), 1.0, pitch);
     s.shake = 7;
     s.crit = false;
     s.pierce = 0;
     s.pierced.clear();
+}
+
+fn hit_sound(kind: u16, s: &Shot) -> u16 {
+    s.odd.as_ref().and_then(|o| o.sound).unwrap_or(match (kind, s.from_crossbow) {
+        (entity::TRIDENT, _) => sound::ITEM_TRIDENT_HIT_GROUND,
+        (_, true) => sound::ITEM_CROSSBOW_HIT,
+        _ => sound::ENTITY_ARROW_HIT,
+    })
 }
 
 fn bounce(e: &mut Entity, by: V3) {
@@ -1339,13 +1757,15 @@ fn arrow_hits(e: &mut Entity, w: &mut World, s: &mut Shot, id: i32) {
     let punch = weapon.enchantment(Some(ENCHANTS.punch));
     let sticks = s.pierce == 0;
     let glow = e.kind == entity::SPECTRAL_ARROW;
+    let glows = s.odd.as_ref().and_then(|o| o.glow).unwrap_or(200);
     let mut slain = None;
     let worked = w.with_entity(id, |w, o| {
         let before = o.fire;
         if hot {
-            o.ignite(100);
+            o.kindle(w, 100, "attack", Some(crate::plugins::being(e)));
         }
-        if !o.hurt(w, by, n as f32) {
+        let n = charms::change(w, What::Damage, &weapon, n as f32, Around::blow(w, o, Some(e), &by));
+        if !w.lending(e, |w| o.hurt(w, by, n)) {
             o.fire = before;
             return (false, false);
         }
@@ -1353,19 +1773,21 @@ fn arrow_hits(e: &mut Entity, w: &mut World, s: &mut Shot, id: i32) {
             if sticks && let Some(l) = &mut o.living {
                 l.arrows += 1;
             }
-            if punch > 0 {
+            let punch = charms::change(w, What::Knockback, &weapon, punch as f32, Around::blow(w, o, Some(e), &by));
+            if punch > 0.0 {
                 shove(o, v, punch as f64);
             }
             for x in contents(&item) {
                 let time = if x.time > 1 { (x.time / 8).max(1) } else { x.time };
-                apply(o, w, Effect { time, ..x }, 1.0, Some(by));
+                crate::rare::because("arrow", || apply(o, w, Effect { time, ..x }, 1.0, Some(by)));
             }
             for x in &tip {
-                apply(o, w, x.clone(), 1.0, Some(by));
+                crate::rare::because("arrow", || apply(o, w, x.clone(), 1.0, Some(by)));
             }
             if glow {
-                o.add_effect(w, vs_data::ids::effect::GLOWING, 200, 0);
+                crate::rare::because("arrow", || o.add_effect(w, vs_data::ids::effect::GLOWING, glows, 0));
             }
+            crate::combat::thorns_afar(w, o, s.owner, &by, e, Some(&weapon));
             slain = o.is_dead().then(|| Snap::of(o));
         }
         (true, o.player().is_some())
@@ -1387,13 +1809,16 @@ fn arrow_hits(e: &mut Entity, w: &mut World, s: &mut Shot, id: i32) {
             w.feat(o, Feat::ShotDown { victims: s.killed.clone(), weapon: weapon.item });
         }
         let pitch = 1.2 / (e.rng.next_float() * 0.2 + 0.9);
-        e.sound(w, if s.from_crossbow { sound::ITEM_CROSSBOW_HIT } else { sound::ENTITY_ARROW_HIT }, 1.0, pitch);
+        e.sound(w, hit_sound(e.kind, s), 1.0, pitch);
         e.removed |= sticks;
     } else if w.entities.get(id).is_none_or(|o| o.kind != entity::ENDERMAN) {
         bounce(e, [0.2; 3]);
         if len2(e.vel) < 1.0e-7 {
             if s.pickup == Pickup::Anyone {
-                w.spawn_item(add(e.pos, [0.0, 0.1, 0.0]), s.item.clone());
+                {
+                    let it = s.item.clone();
+                    w.let_fall(e, add(e.pos, [0.0, 0.1, 0.0]), it);
+                }
             }
             e.removed = true;
         }
@@ -1417,12 +1842,16 @@ fn trident_hits(e: &mut Entity, w: &mut World, s: &mut Shot, id: i32) {
     let mut strike = None;
     w.with_entity(id, |w, o| {
         let extra = if o.tag(EntityTag::SensitiveToImpaling) { sharp } else { 0.0 };
-        if o.hurt(w, by, 8.0 + extra) && storm && w.raw_brightness(o.block(), 0) == 15 {
-            strike = Some(o.pos);
+        let n = charms::change(w, What::Damage, &s.item, 8.0 + extra, Around::blow(w, o, Some(e), &by));
+        if w.lending(e, |w| o.hurt(w, by, n)) {
+            charms::hit(w, o, Some(e), Some(&s.item), &by);
+            if storm && w.raw_brightness(o.block(), 0) == 15 {
+                strike = Some(o.pos);
+            }
         }
     });
     if let Some(at) = strike {
-        let bolt = super::bolt::lightning(w, at, false);
+        let bolt = crate::rare::because("trident", || super::bolt::lightning(w, at, false));
         super::bolt::blame(w, bolt, s.owner);
         e.sound(w, sound::ITEM_TRIDENT_THUNDER, 5.0, 1.0);
     }
@@ -1440,7 +1869,10 @@ fn come_back(e: &mut Entity, w: &mut World, s: &mut Shot) -> bool {
     };
     if o.is_dead() || o.is_spectator() {
         if s.pickup == Pickup::Anyone {
-            w.spawn_item(add(e.pos, [0.0, 0.1, 0.0]), s.item.clone());
+            {
+                    let it = s.item.clone();
+                    w.let_fall(e, add(e.pos, [0.0, 0.1, 0.0]), it);
+                }
         }
         e.removed = true;
         return false;
@@ -1472,7 +1904,15 @@ pub fn picked_up(e: &mut Entity, w: &mut World, id: i32) {
         return;
     }
     let mut it = s.item.clone();
-    let took = match s.pickup {
+    let how = s.pickup;
+    if rare::on(Rare::PickArrow) && (how == Pickup::Anyone || how == Pickup::Creative && creative) {
+        let ev = rare::with_item(rare::about(a), &it);
+        if w.rare(Some(&mut *e), Rare::PickArrow, ev).is_none() {
+            return;
+        }
+    }
+    let Some(a) = w.entities.get(id) else { return };
+    let took = match how {
         Pickup::Anyone => e.p().inv.add(&mut it, creative),
         Pickup::Creative => creative,
         Pickup::Nobody => false,
@@ -1490,29 +1930,69 @@ pub fn picked_up(e: &mut Entity, w: &mut World, id: i32) {
 // ---- lingering clouds ----
 
 /// The cloud a lingering potion leaves.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Cloud {
     pub radius: f32,
     left: i32,
     effects: Vec<Effect>,
     pub owner: Option<i32>,
-    /// From a dragon. It grows by this much a tick.
+    /// From a dragon.
     breath: bool,
+    /// By this much a tick.
     grows: f32,
     waits: bool,
+    /// Ticks until it works, and until it does so again for the same creature.
+    wait: i32,
+    again: i32,
+    /// What each use costs.
+    use_radius: f32,
+    use_time: i32,
+    /// A potion with what is in it, if somebody has said so.
+    potion: Stack,
+    tint: Option<i32>,
+    /// Particles somebody else has chosen: their name, and as clients read them.
+    look: String,
+    drawn: Vec<i8>,
     /// Who was affected, and until when they are spared.
     spared: Vec<(i32, i32)>,
+}
+
+impl Default for Cloud {
+    fn default() -> Self {
+        Self {
+            radius: 3.0,
+            left: -1,
+            effects: Vec::new(),
+            owner: None,
+            breath: false,
+            grows: 0.0,
+            waits: false,
+            wait: 20,
+            again: 20,
+            use_radius: 0.0,
+            use_time: 0,
+            potion: Stack::EMPTY,
+            tint: None,
+            look: String::new(),
+            drawn: Vec::new(),
+            spared: Vec::new(),
+        }
+    }
 }
 
 impl Cloud {
     pub fn values(&self, out: &mut Vec<(u8, Val)>) {
         out.push((8, Val::Float(self.radius)));
         out.push((9, Val::Bool(self.waits)));
+        if !self.drawn.is_empty() {
+            out.push((10, Val::Raw(16, self.drawn.iter().map(|b| *b as u8).collect())));
+            return;
+        }
         let mut w = Writer::new();
         if self.breath {
             w.varint(particle::DRAGON_BREATH as i32).f32(1.0);
         } else {
-            w.varint(particle::ENTITY_EFFECT as i32).i32(colour(&self.effects));
+            w.varint(particle::ENTITY_EFFECT as i32).i32(self.tint.map_or_else(|| colour(&self.effects), |t| t | 0xFFu32.wrapping_shl(24) as i32));
         }
         out.push((10, Val::Raw(16, w.0)));
     }
@@ -1525,9 +2005,22 @@ fn cloud(w: &mut World, at: V3, it: &Stack, owner: Option<i32>) {
             x.time = (x.time / 4).max(1);
         }
     }
-    let c = Cloud { radius: 3.0, left: 600, effects, owner, ..Cloud::default() };
+    let c = Cloud { radius: 3.0, left: 600, effects, owner, grows: -3.0 / 600.0, wait: 10, use_radius: -0.5, potion: it.with_count(1), ..Cloud::default() };
     let mut e = Entity::new(w, entity::AREA_EFFECT_CLOUD, at, Body::Cloud(Box::new(c)));
     (e.width, e.height) = (6.0, 0.5);
+    w.add_entity(e);
+}
+
+/// `Creeper.spawnLingeringCloud`: what a creeper drank stays behind.
+pub fn creeper_cloud(w: &mut World, at: V3, mut effects: Vec<Effect>) {
+    for x in &mut effects {
+        if x.time > 1 {
+            x.time = ((x.time as f32 * 0.25) as i32).max(1);
+        }
+    }
+    let c = Cloud { radius: 2.5, left: 300, effects, grows: -2.5 / 300.0, wait: 10, use_radius: -0.5, ..Cloud::default() };
+    let mut e = Entity::new(w, entity::AREA_EFFECT_CLOUD, at, Body::Cloud(Box::new(c)));
+    (e.width, e.height) = (5.0, 0.5);
     w.add_entity(e);
 }
 
@@ -1555,13 +2048,14 @@ pub fn tick_cloud(e: &mut Entity, w: &mut World) {
     e.base_tick(w);
     let (at, ticks, me) = (e.pos, e.ticks, e.id);
     let Body::Cloud(c) = &mut e.body else { return };
-    let wait = if c.breath { 20 } else { 10 };
-    c.waits = ticks < wait;
+    let mut ends = false;
+    c.waits = ticks < c.wait;
     if !c.waits {
-        c.left -= 1;
-        c.radius += if c.breath { c.grows } else { -3.0 / 600.0 };
+        ends = c.left == 0;
+        c.left -= (c.left > 0) as i32;
+        c.radius += c.grows;
     }
-    if c.left < 0 || c.radius < 0.5 {
+    if ends || c.radius < 0.5 {
         e.removed = true;
         return;
     }
@@ -1572,20 +2066,34 @@ pub fn tick_cloud(e: &mut Entity, w: &mut World) {
     c.spared.retain(|s| s.1 > ticks);
     let r = c.radius as f64;
     let area = [at[0] - r, at[1], at[2] - r, at[0] + r, at[1] + 0.5, at[2] + r];
-    for id in w.entities.find(&area, |o| o.living.is_some() && !o.is_dead()) {
+    let mut all = w.entities.find(&area, |o| o.living.is_some() && !o.is_dead());
+    if rare::on(Rare::Cloud) {
+        let reach = (c.radius * c.radius) as f64;
+        all.retain(|i| w.entities.get(*i).is_some_and(|o| flat2(sub(o.pos, at)) <= reach) && !c.spared.iter().any(|s| s.0 == *i));
+        let list = all.iter().filter_map(|i| w.entities.get(*i)).map(crate::plugins::being).map(|b| format!("{:032x} {} {}", b.id, b.kind, b.name)).collect();
+        if !all.is_empty() {
+            let ev = Event { list, ..rare::about(e) };
+            let left = w.rare(Some(&mut *e), Rare::Cloud, ev).map_or(Vec::new(), |ev| ev.list);
+            let left: Vec<u128> = left.iter().filter_map(|l| u128::from_str_radix(l.get(..32)?, 16).ok()).collect();
+            all.retain(|i| w.entities.get(*i).is_some_and(|o| left.contains(&o.uuid)));
+        }
+    }
+    let Body::Cloud(c) = &mut e.body else { return };
+    for id in all {
         let near = w.entities.get(id).is_some_and(|o| flat2(sub(o.pos, at)) <= (c.radius * c.radius) as f64);
         if !near || c.spared.iter().any(|s| s.0 == id) {
             continue;
         }
-        c.spared.push((id, ticks + 20));
+        c.spared.push((id, ticks + c.again));
         let by = Harm { kind: damage::INDIRECT_MAGIC, direct: Some(me), by: c.owner, at: None, dir: None, foe: None };
         for x in c.effects.clone() {
-            w.with_entity(id, |w, o| apply(o, w, x, 0.5, Some(by)));
+            w.with_entity(id, |w, o| crate::rare::because("area_effect_cloud", || apply(o, w, x, 0.5, Some(by))));
         }
-        if !c.breath {
-            c.radius -= 0.5;
+        c.radius += c.use_radius;
+        if c.left > 0 && c.use_time != 0 {
+            c.left = (c.left + c.use_time).max(0);
         }
-        if c.radius < 0.5 {
+        if c.radius < 0.5 || c.left == 0 {
             e.removed = true;
             return;
         }
@@ -1614,8 +2122,8 @@ pub fn fish(e: &mut Entity, w: &mut World, off: bool, rod: &Stack) {
     let (cx, sx) = (-mth::cos((-e.pitch * RAD) as f64), mth::sin((-e.pitch * RAD) as f64));
     let at = [e.pos[0] - sy as f64 * 0.3, e.pos[1] + e.eye as f64, e.pos[2] - cy as f64 * 0.3];
     let hook = Hook {
-        luck: rod.enchantment(Some(ENCHANTS.sea_luck)),
-        lure: rod.enchantment(Some(ENCHANTS.lure)) * 100,
+        luck: charms::change(w, What::FishingLuck, &rod, rod.enchantment(Some(ENCHANTS.sea_luck)) as f32, Around::of(e)).max(0.0) as i32,
+        lure: (charms::change(w, What::FishingTime, &rod, rod.enchantment(Some(ENCHANTS.lure)) as f32 * 5.0, Around::of(e)).max(0.0) * 20.0) as i32,
         ..Hook::default()
     };
     let shot = Shot { owner: Some(e.id), hook: Some(Box::new(hook)), ..Shot::default() };
@@ -1624,11 +2132,30 @@ pub fn fish(e: &mut Entity, w: &mut World, off: bool, rod: &Stack) {
     let l = len(d);
     h.vel = std::array::from_fn(|i| d[i] * (0.6 / l + triangle(&mut h, 0.5, 0.0103365)));
     (h.yaw, h.pitch) = angles(h.vel);
+    if !fishes(e, w, &h, "cast", None, None) {
+        return;
+    }
     e.p().fishing = Some(w.add_entity(h));
+}
+
+/// Whether plugins let somebody do this with a fishing rod.
+fn fishes(e: &mut Entity, w: &mut World, hook: &Entity, what: &str, target: Option<vs_plugin::kit::Being>, item: Option<&Stack>) -> bool {
+    !w.heeds(On::Fish) || {
+        let ev = Event { target, by: Some(crate::plugins::being(hook)), item: item.and_then(crate::plugins::an_item), text: what.into(), ..crate::plugins::event(On::Fish) };
+        crate::plugins::allow(e, w, ev)
+    }
 }
 
 fn reel_in(h: &mut Entity, w: &mut World, by: &mut Entity, rod: &Stack) -> i32 {
     let (at, ground) = (h.pos, h.on_ground);
+    if w.heeds(On::Fish) && let Body::Shot(s) = &h.body && let Some(k) = &s.hook {
+        let target = k.hooked.and_then(|i| w.entities.get(i)).map(crate::plugins::being);
+        let what = if target.is_some() { "entity" } else if k.nibble > 0 { "fish" } else if ground { "ground" } else { "nothing" };
+        if what != "fish" && !fishes(by, w, h, what, target, None) {
+            h.removed = true;
+            return 0;
+        }
+    }
     h.removed = true;
     let mut worn = 0;
     let Body::Shot(s) = &mut h.body else { return 0 };
@@ -1650,6 +2177,16 @@ fn reel_in(h: &mut Entity, w: &mut World, by: &mut Entity, rod: &Stack) -> i32 {
         let all = w.loot("gameplay/fishing", &case);
         w.feat(by.id, Feat::Fished(all.iter().map(|s| s.item).collect()));
         for it in all {
+            if w.heeds(On::Fish) {
+                // The hook is out of the world, and only its name counts here.
+                let ev = Event { by: Some(vs_plugin::kit::Being { id: 0, kind: "fishing_bobber".into(), name: String::new() }), item: crate::plugins::an_item(&it), text: "fish".into(), ..crate::plugins::event(On::Fish) };
+                if !crate::plugins::allow(by, w, ev) {
+                    continue;
+                }
+            }
+            if it.tag(vs_data::ids::ItemTag::Fishes) {
+                by.tick_off(custom_stat::FISH_CAUGHT);
+            }
             let d = sub(by.pos, at);
             let v = [d[0] * 0.1, d[1] * 0.1 + len(d).sqrt() * 0.08, d[2] * 0.1];
             w.drop_item(at, v, it, 0);
@@ -1715,6 +2252,7 @@ fn float(e: &mut Entity, w: &mut World, s: &Shot, h: &mut Hook, p: BlockPos, hig
             }
             match find_hit(e, w, s) {
                 Some(Target::Entity(id, _)) => h.hooked = Some(id),
+                Some(Target::Block(b)) if b.edge => turn_back(e, 0.1),
                 Some(Target::Block(b)) => {
                     hit_block(e, w, s, &b);
                     e.vel = scale(unit(e.vel), dist2(b.at, e.pos).sqrt());
@@ -1743,7 +2281,9 @@ fn float(e: &mut Entity, w: &mut World, s: &Shot, h: &mut Hook, p: BlockPos, hig
             if high > 0.0 {
                 h.dry = (h.dry - 1).max(0);
                 if h.biting {
-                    e.vel[1] -= 0.1 * (e.rng.next_float() * e.rng.next_float()) as f64;
+                    let mut r = e.shared_random(w);
+                    e.vel[1] += -0.1 * r.next_float() as f64 * r.next_float() as f64;
+                    h.dips = Some(r);
                 }
                 nibble(e, w, h, p);
             } else {
@@ -1755,6 +2295,12 @@ fn float(e: &mut Entity, w: &mut World, s: &Shot, h: &mut Hook, p: BlockPos, hig
 }
 
 /// `calculateOpenWater`: treasure needs a pool of five by five by four.
+/// Whether a hook has enough water around it, if this is one.
+pub fn in_open_water(e: &Entity) -> Option<bool> {
+    let Body::Shot(s) = &e.body else { return None };
+    s.hook.as_ref().map(|h| h.open)
+}
+
 fn open_water(w: &World, p: BlockPos) -> bool {
     let layer = |y: i32| {
         let mut all = None;
@@ -1798,7 +2344,7 @@ fn nibble(e: &mut Entity, w: &mut World, h: &mut Hook, p: BlockPos) {
         speed -= 1;
     }
     let y = e.pos[1].floor() + 1.0;
-    let splash = |w: &World, x: f64, z: f64| w.get(block_at([x, y - 1.0, z])).is(block::WATER);
+    let splash = |w: &World, x: f64, z: f64| w.get(block_at([x, y - 1.0, z])).is_water();
     if h.nibble > 0 {
         h.nibble -= 1;
         if h.nibble <= 0 {
@@ -1829,6 +2375,8 @@ fn nibble(e: &mut Entity, w: &mut World, h: &mut Hook, p: BlockPos) {
             }
             h.nibble = e.rng.next_int_between_inclusive(20, 40);
             h.biting = true;
+            let r = h.dips.get_or_insert_with(|| LegacyRandom::new(0));
+            e.vel[1] = (-0.4f32 * (0.6 + r.next_float() * (1.0 - 0.6))) as f64;
         }
     } else if h.until_lured > 0 {
         h.until_lured -= speed;
@@ -1869,7 +2417,7 @@ crate::saved!(Shot {
     from_crossbow, prey, fierce,
 });
 crate::saved!(Prey { who, way, steps, to });
-crate::saved!(Cloud { radius, left, effects, breath, grows });
+crate::saved!(Cloud { radius, left, effects, breath, grows, wait, again, use_radius, use_time, potion, tint, look, drawn });
 
 impl crate::save::Save for Pickup {
     fn save(&self) -> vs_net::nbt::Nbt {

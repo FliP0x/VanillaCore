@@ -119,6 +119,8 @@ impl Count {
 
 /// A condition on a place.
 pub enum Test {
+    /// Nobody stands in the way.
+    Free((i32, i32, i32)),
     Always,
     Never,
     Not(Box<Test>),
@@ -126,7 +128,10 @@ pub enum Test {
     Any(Vec<Test>),
     /// Blocks, by number, at an offset.
     Blocks((i32, i32, i32), Vec<bool>),
-    Fluids((i32, i32, i32), bool, bool, bool),
+    /// No fluid, water, lava; and whether only sources count.
+    Fluids((i32, i32, i32), [bool; 3], bool),
+    /// Lower than one of the height maps.
+    Below(super::place::Map),
     Solid((i32, i32, i32)),
     Replaceable((i32, i32, i32)),
     Sturdy((i32, i32, i32), Dir),
@@ -208,13 +213,15 @@ impl Test {
             "matching_block_tag" => Test::Blocks(at, block_set(&Json::from(format!("#{}", j["tag"].as_str().unwrap_or_default())))),
             "matching_fluids" => {
                 let has = |n: &str| list(&j["fluids"]).any(|f| name(f).trim_start_matches("flowing_") == n || name(f) == format!("#{n}"));
-                Test::Fluids(at, has("empty"), has("water"), has("lava"))
+                Test::Fluids(at, ["empty", "water", "lava"].map(has), j["state"]["source"] == "true")
             }
             "solid" => Test::Solid(at),
+            "unobstructed" => Test::Free(at),
             "replaceable" => Test::Replaceable(at),
             "has_sturdy_face" => Test::Sturdy(at, direction(&j["direction"])),
             "would_survive" => Test::Survives(at, state(&j["state"])),
             "inside_world_bounds" => Test::InWorld(at),
+            "below_heightmap" => Test::Below(super::place::Map::read(&j["heightmap"])),
             "height_range" => Test::Heights(["min_inclusive", "max_inclusive"].map(|k| Level::read(&j[k]))),
             _ => Test::Never,
         }
@@ -229,9 +236,15 @@ impl Test {
             Test::All(l) => l.iter().all(|t| t.holds(w, p)),
             Test::Any(l) => l.iter().any(|t| t.holds(w, p)),
             Test::Blocks(o, set) => set[w.get(at(o)).block() as usize],
-            Test::Fluids(o, none, water, lava) => {
+            Test::Fluids(o, [none, water, lava], source) => {
                 let s = w.get(at(o));
-                if s.is_water() { *water } else if s.is_lava() { *lava } else { *none }
+                let kind = if s.is_water() { *water } else if s.is_lava() { *lava } else { *none };
+                kind && (!source || s.is_source())
+            }
+            Test::Below(m) => p.y < m.at(w, p),
+            Test::Free(o) => {
+                let c = at(o).corner();
+                !w.entities.any(&[c[0], c[1], c[2], c[0] + 1.0, c[1] + 1.0, c[2] + 1.0], crate::entity::Entity::blocks_building)
             }
             Test::Solid(o) => w.get(at(o)).solid(),
             Test::Replaceable(o) => w.get(at(o)).replaceable(),
@@ -289,7 +302,7 @@ impl Files {
         // A plain name is either a block or a file of its own.
         if let Some(n) = j.as_str() {
             let file = self.dir.join("block_state_provider").join(format!("{}.json", n.trim_start_matches("minecraft:")));
-            return if file.exists() { self.provider(&vs_data::read_json(&file)?) } else { Ok(Provider::One(state(j))) };
+            return if vs_data::files::exists(&file) { self.provider(&vs_data::read_json(&file)?) } else { Ok(Provider::One(state(j))) };
         }
         let states = |k: &str| list(&j[k]).map(state).collect::<Vec<_>>();
         let noise = |k: &str| Noise::legacy(&j[k], j["seed"].as_i64().unwrap_or(0));

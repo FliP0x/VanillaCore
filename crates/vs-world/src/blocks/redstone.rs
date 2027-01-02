@@ -1,5 +1,7 @@
 //! Repeaters, comparators, torches, levers and other components.
 
+use crate::rare::{self, Rare};
+use vs_plugin::kit::Event;
 use super::signal::{self, is_diode};
 use super::survive::attached_to;
 use crate::block_entity::Data;
@@ -322,7 +324,7 @@ fn instrument(s: State) -> &'static vs_data::Instrument {
 }
 
 pub fn play_note(w: &mut World, s: State, p: BlockPos) {
-    if instrument(s).above || w.get(p.rel(Dir::Up)).is_air() {
+    if (instrument(s).above || w.get(p.rel(Dir::Up)).is_air()) && w.rare_ok(None, Rare::Note, |w, _| rare::at(w, p)) {
         w.event(p, s.block(), 0, 0);
         w.notice(game_event::NOTE_BLOCK_PLAY, p);
     }
@@ -528,11 +530,18 @@ pub fn wire_source(w: &mut World, p: BlockPos, s: State) {
 // ---- targets, daylight and wind ----
 
 /// Something hit a target block.
-pub fn target_hit(w: &mut World, s: State, p: BlockPos, at: [f64; 3], face: Dir, arrow: bool) -> u8 {
+pub fn target_hit(e: &mut Entity, w: &mut World, s: State, p: BlockPos, at: [f64; 3], face: Dir, arrow: bool) -> u8 {
     let off = at.map(|c| (c - c.floor() - 0.5).abs());
     let axis = face.axis() as usize;
     let far = (0..3).filter(|a| *a != axis).map(|a| off[a]).fold(0.0, f64::max);
-    let power = ((15.0 * ((0.5 - far) / 0.5).clamp(0.0, 1.0)).ceil() as u8).max(1);
+    let mut power = ((15.0 * ((0.5 - far) / 0.5).clamp(0.0, 1.0)).ceil() as u8).max(1);
+    if rare::on(Rare::Target) {
+        let ev = Event { number: power as f64, screen: face.name().into(), block: rare::at(w, p).block, ..rare::about(e) };
+        match w.rare(Some(e), Rare::Target, ev) {
+            Some(ev) => power = ev.number.clamp(0.0, 15.0) as u8,
+            None => return power,
+        }
+    }
     if !w.is_scheduled(p, s.block()) {
         w.set_all(p, s.with(Prop::Power, power));
         w.schedule(p, s.block(), if arrow { 20 } else { 8 });
@@ -574,7 +583,7 @@ pub fn daylight(w: &mut World, s: State, p: BlockPos) {
     if s.on(Prop::Inverted) {
         n = 15 - n;
     } else if n > 0 {
-        let time = if w.env.dimension == vs_data::Dimension::Overworld { w.env.day_time } else { 6000 };
+        let time = if w.env.dimension.kind() == vs_data::Dimension::Overworld { w.env.day_time } else { 6000 };
         let mut a = sun_angle(time) * (PI / 180.0);
         a += (if a < PI { 0.0 } else { PI * 2.0 } - a) * 0.2;
         n = (n as f32 * vs_math::mth::cos(a as f64) + 0.5).floor() as i32;
@@ -619,6 +628,9 @@ pub fn blown(w: &mut World, s: State, p: BlockPos) {
 }
 
 pub fn ring(w: &mut World, s: State, p: BlockPos, from: Dir) {
+    if !w.rare_ok(None, Rare::Bell, |w, _| Event { screen: from.name().into(), ..rare::at(w, p) }) {
+        return;
+    }
     w.event(p, s.block(), 1, from.id());
     w.sound(None, p, sound::BLOCK_BELL_USE, 2.0, 1.0);
     w.notice(game_event::BLOCK_CHANGE, p);

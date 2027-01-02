@@ -1,11 +1,12 @@
 //! What the ground is made of: grass, sand, terracotta bands, ore veins, deepslate and bedrock.
 
+use crate::aquifer::{Aquifer, Fluid};
 use crate::climate::Last;
 use crate::density::{Graph, Id, Sampler};
 use crate::noise::Volume;
 use crate::provider::{anchor_in, kind};
 use crate::temperature::{self, SEA_LEVEL};
-use crate::terrain::{Biomes, Column};
+use crate::terrain::{Bare, Biomes, Column, bare};
 use crate::{HEIGHT, MIN_Y};
 use serde_json::Value as Json;
 use std::collections::HashMap;
@@ -28,6 +29,8 @@ pub fn biome_set(all: impl Iterator<Item = u8>) -> BiomeSet {
 
 /// Used for depths and heights without water above.
 const DRY: i32 = i32::MIN;
+/// Where rock ends that goes down to the bottom of the world.
+const FAR_BELOW: i32 = -2032 << 4;
 
 #[derive(Clone, Debug)]
 enum When {
@@ -89,6 +92,8 @@ pub struct Surface {
     bands: [State; 192],
     shapes: Shapes,
     level: Id,
+    /// By block: what no cave cuts through.
+    hard: Vec<bool>,
     /// Temperature, and whether it has warm patches, by biome.
     climates: Vec<(f32, bool)>,
 }
@@ -256,8 +261,11 @@ impl Surface {
             let j = read("biome", n);
             (j["temperature"].as_f64().unwrap_or(0.0) as f32, j["temperature_modifier"] == "frozen")
         });
+        let mut hard = vec![false; data().blocks.len()];
+        data().tagged("block", "uncarvable").iter().for_each(|b| hard[*b as usize] = true);
         Self {
             rule,
+            hard,
             noises,
             seeds,
             veins,
@@ -344,7 +352,7 @@ struct Context<'c, 'a> {
     below: i32,
 }
 
-/// The surface of one chunk, kept for the carvers that uncover more of it.
+/// Decides what the terrain of one chunk is made of.
 pub struct Painter<'c, 'a> {
     c: Context<'c, 'a>,
     rule: Option<Rule>,
@@ -386,7 +394,7 @@ impl Context<'_, '_> {
         if let Some(b) = self.biome {
             return b;
         }
-        let b = self.biomes.zoomed(self.x, self.y, self.z);
+        let b = self.biomes.at(self.x, self.y, self.z);
         self.biome = Some(b);
         b
     }
@@ -449,9 +457,13 @@ impl Context<'_, '_> {
             let volumes = [v.density, v.richness].map(|id| self.sampler.volume(id, &self.volume));
             self.veins[v.slot] = Some(volumes);
         }
-        let i = self.volume.index_of(at)?;
-        let [density, richness] = self.veins[v.slot].as_ref()?;
-        let (density, richness) = (density[i], richness[i]);
+        let (density, richness) = match self.volume.index_of(at) {
+            Some(i) => {
+                let [density, richness] = self.veins[v.slot].as_ref()?;
+                (density[i], richness[i])
+            }
+            None => (self.sampler.at(v.density, at), self.sampler.at(v.richness, at)),
+        };
         if density <= 0.0 {
             return None;
         }
@@ -487,13 +499,13 @@ impl Context<'_, '_> {
 }
 
 impl<'c, 'a> Painter<'c, 'a> {
-    pub fn new(surface: &'c Surface, sampler: &'c mut Sampler<'a>, biomes: &'c mut Biomes, cx: i32, cz: i32, height: usize) -> Self {
+    pub fn new(surface: &'c Surface, sampler: &'c mut Sampler<'a>, biomes: &'c mut Biomes, cx: i32, cz: i32, (low, height): (i32, usize)) -> Self {
         let rule = simplify(&surface.rule, &biomes.all());
         let c = Context {
             surface,
             sampler,
             biomes,
-            volume: Volume::new([16, height, 16], [cx * 16, MIN_Y, cz * 16]),
+            volume: Volume::new([16, height, 16], [cx * 16, low, cz * 16]),
             veins: vec![None; surface.veins],
             levels: Vec::new(),
             x: 0,
@@ -513,96 +525,119 @@ impl<'c, 'a> Painter<'c, 'a> {
         Self { c, rule }
     }
 
-    /// Lets the carvers ask for single densities in between.
-    pub fn sampler(&mut self) -> &mut Sampler<'a> {
-        self.c.sampler
+    fn apply(&mut self) -> Option<State> {
+        self.c.apply(self.rule.as_ref()?)
     }
 
-    /// Covers one column. Runs x first, then z.
-    pub fn paint(&mut self, chunk: &mut Column, x: usize, z: usize) {
+    /// Makes one column of the bare terrain into blocks. Runs x first, then z.
+    ///
+    /// `dug` has a bit for each height that a cave goes through. Depths below the surface count as if there were no
+    /// caves; only the ground of a cave that is open at the top is covered anew.
+    pub fn paint(&mut self, chunk: &mut Column, bare: &Bare, dug: &[u64; 6], fluids: &mut Aquifer, x: usize, z: usize) {
+        const FLUIDS: [u16; 3] = [0, block::WATER, block::LAVA];
+        let bit = |bits: &[u64; 6], y: i32| {
+            let i = (y - MIN_Y) as usize;
+            bits[i >> 6] >> (i & 63) & 1 != 0
+        };
         let (bx, bz) = (self.c.volume.min[0] + x as i32, self.c.volume.min[2] + z as i32);
-        let start = chunk.height(x, z);
-        let on_top = self.c.biomes.zoomed(bx, start, bz);
-        if on_top == biome::ERODED_BADLANDS {
-            self.pillars(chunk, (x, z), bx, bz, start);
+        let start = bare.top(x, z);
+        let on_top = self.c.biomes.at(bx, start, bz);
+        let mut raised;
+        let (mut kinds, mut top) = (bare.column(x, z), start);
+        if on_top == biome::ERODED_BADLANDS
+            && let Some(to) = self.pillar(kinds, bx, bz, start)
+        {
+            raised = *kinds;
+            raised[..(to - MIN_Y) as usize].iter_mut().rev().take_while(|k| **k == bare::AIR).for_each(|k| *k = bare::ROCK);
+            (kinds, top) = (&raised, to);
         }
-        self.c.column(bx, bz, chunk.slope(x, z));
-        let height = chunk.height(x, z);
+        let kind = |y: i32| kinds[(y - MIN_Y) as usize];
+        let flows = bare.flows(x, z);
+        let low = self.c.volume.min[1];
+        self.c.column(bx, bz, bare.slope(x, z));
         let (mut above, mut water, mut ceiling) = (0, DRY, i32::MAX);
-        for y in (MIN_Y..height).rev() {
-            let old = chunk.get(x, y, z);
-            if old.is_air() {
-                (above, water) = (0, DRY);
-            } else if old.has_fluid() {
-                if water == DRY {
-                    water = y + 1;
+        // Whether a cave took the uppermost block above here.
+        let mut open = false;
+        for y in (low..top).rev() {
+            let carved = bit(dug, y);
+            match kind(y) {
+                bare::AIR => {
+                    (above, water) = (0, DRY);
+                    open &= carved;
                 }
-            } else {
-                if ceiling >= y {
-                    ceiling = MIN_Y;
-                    for look in (MIN_Y..y).rev() {
-                        let s = chunk.get(x, look, z);
-                        if s.is_air() || s.has_fluid() {
-                            ceiling = look + 1;
-                            break;
+                bare::ROCK => {
+                    if ceiling >= y {
+                        // Without an end, it counts as far away.
+                        ceiling = (low..y).rev().find(|y| kind(*y) != bare::ROCK).map_or(FAR_BELOW, |y| y + 1);
+                    }
+                    above += 1;
+                    let below = y - ceiling + 1;
+                    self.c.at_height(y, above, below, water);
+                    let mut block = self.apply();
+                    if carved && !block.is_some_and(|b| self.c.surface.hard[b.block() as usize]) {
+                        if let Some(fluid) = fluids.fill(self.c.sampler, [bx, y, bz], 0.0) {
+                            open |= above == 1;
+                            if fluid != Fluid::None {
+                                chunk.set(x, y, z, default_state(FLUIDS[fluid as usize]));
+                                if fluids.flows {
+                                    chunk.mark(x, y, z);
+                                }
+                            }
+                            continue;
+                        }
+                    }
+                    if open {
+                        if block.is_some_and(|b| b.is(block::DIRT)) {
+                            self.c.at_height(y, 1, below, water);
+                            block = self.apply();
+                        }
+                        open = false;
+                    }
+                    if let Some(s) = block {
+                        chunk.set(x, y, z, s);
+                        if s.has_fluid() {
+                            chunk.mark(x, y, z);
                         }
                     }
                 }
-                above += 1;
-                self.c.at_height(y, above, y - ceiling + 1, water);
-                if let Some(s) = self.rule.as_ref().and_then(|r| self.c.apply(r)) {
-                    chunk.set(x, y, z, s);
-                    if s.has_fluid() {
+                fluid => {
+                    if water == DRY {
+                        water = y + 1;
+                    }
+                    chunk.set(x, y, z, default_state(FLUIDS[fluid as usize]));
+                    if bit(flows, y) {
                         chunk.mark(x, y, z);
                     }
+                    open &= carved;
                 }
             }
         }
         if on_top == biome::FROZEN_OCEAN || on_top == biome::DEEP_FROZEN_OCEAN {
-            self.icebergs(chunk, (x, z), bx, bz, start, on_top);
+            self.icebergs(chunk, |y| bit(dug, y), (x, z), bx, bz, start, on_top);
         }
     }
 
-    /// What newly uncovered dirt turns into.
-    pub fn uncovered(&mut self, chunk: &Column, x: usize, y: i32, z: usize, under_fluid: bool) -> Option<State> {
-        let (bx, bz) = (self.c.volume.min[0] + x as i32, self.c.volume.min[2] + z as i32);
-        self.c.column(bx, bz, chunk.slope(x, z));
-        self.c.at_height(y, 1, 1, if under_fluid { y + 1 } else { DRY });
-        self.c.apply(self.rule.as_ref()?)
-    }
-
-    fn pillars(&mut self, chunk: &mut Column, (x, z): (usize, usize), bx: i32, bz: i32, height: i32) {
+    /// The height up to which a pillar of the badlands reaches, if there is one.
+    fn pillar(&self, kinds: &[u8; HEIGHT], bx: i32, bz: i32, height: i32) -> Option<i32> {
         let n = &self.c.surface.shapes;
         let (fx, fz) = (bx as f64, bz as f64);
         let wide = (self.c.noise(n.pillar_surface, fx, fz) * 8.25).abs();
         let size = wide.min((self.c.noise(n.pillar, fx * 0.2, fz * 0.2) as f32 * 15.0) as f64);
         if size <= 0.0 {
-            return;
+            return None;
         }
         let floor = (self.c.noise(n.pillar_roof, fx * 0.75, fz * 0.75) * 1.5).abs();
         let top = 64.0 + (size * size * 2.5).min((floor * 50.0).ceil() + 24.0);
-        let top = top.floor() as i32;
-        if height > top {
-            return;
+        let top = (top.floor() as i32 + 1).min(MIN_Y + HEIGHT as i32);
+        if height >= top {
+            return None;
         }
-        for y in (MIN_Y..=top).rev() {
-            let s = chunk.get(x, y, z);
-            if s.is(block::STONE) {
-                break;
-            }
-            if s.is(block::WATER) {
-                return;
-            }
-        }
-        for y in (MIN_Y..=top).rev() {
-            if !chunk.get(x, y, z).is_air() {
-                break;
-            }
-            chunk.set(x, y, z, default_state(block::STONE));
-        }
+        // Not out of water.
+        let ground = kinds[..(top - MIN_Y) as usize].iter().rev().find(|k| matches!(**k, bare::ROCK | bare::WATER));
+        (ground != Some(&bare::WATER)).then_some(top)
     }
 
-    fn icebergs(&mut self, chunk: &mut Column, (x, z): (usize, usize), bx: i32, bz: i32, height: i32, biome: u8) {
+    fn icebergs(&mut self, chunk: &mut Column, dug: impl Fn(i32) -> bool, (x, z): (usize, usize), bx: i32, bz: i32, height: i32, biome: u8) {
         let n = &self.c.surface.shapes;
         let (fx, fz) = (bx as f64, bz as f64);
         let wide = (self.c.noise(n.ice_surface, fx, fz) * 8.25).abs();
@@ -632,6 +667,9 @@ impl<'c, 'a> Painter<'c, 'a> {
             if fills {
                 let snowy = snow <= most_snow && y > snow_from;
                 snow += snowy as i32;
+                if dug(y) {
+                    continue;
+                }
                 chunk.set(x, y, z, default_state(if snowy { block::SNOW_BLOCK } else { block::PACKED_ICE }));
             }
         }

@@ -39,7 +39,7 @@ pub fn grows_on(w: &World, plant: State, ground: State, p: BlockPos) -> bool {
             fluid && !w.get(p.rel(Dir::Up)).has_fluid()
         }
         MangrovePropaguleBlock => ground.tag(T::SupportsMangrovePropagule),
-        MushroomBlock => ground.solid_render(),
+        MushroomBlock => holds_center(w, p, Dir::Up),
         NetherFungusBlock => ground.tag(if b == block::CRIMSON_FUNGUS { T::SupportsCrimsonFungus } else { T::SupportsWarpedFungus }),
         NetherRootsBlock => ground.tag(if b == block::CRIMSON_ROOTS { T::SupportsCrimsonRoots } else { T::SupportsWarpedRoots }),
         NetherSproutsBlock => ground.tag(T::SupportsNetherSprouts),
@@ -65,7 +65,7 @@ pub fn can_survive(w: &World, s: State, p: BlockPos) -> bool {
         w.firm_at(p.rel(d.opposite()), d, support)
     };
     match s.kind() {
-        AmethystClusterBlock | BaseCoralWallFanBlock | CoralWallFanBlock | LadderBlock | ShelfMushroomBlock | WallTorchBlock
+        AmethystClusterBlock | IceCrystalBlock | BaseCoralWallFanBlock | CoralWallFanBlock | LadderBlock | ShelfMushroomBlock | WallTorchBlock
         | RedstoneWallTorchBlock | TripWireHookBlock => behind(Support::Full),
         WallBannerBlock | WallSignBlock => w.get(p.rel(Dir::from_id(s.val(Prop::Facing)).opposite())).solid(),
         BambooSaplingBlock | BambooStalkBlock => ground.tag(T::SupportsBamboo),
@@ -175,9 +175,7 @@ pub fn can_survive(w: &World, s: State, p: BlockPos) -> bool {
             }
             any
         }
-        MushroomBlock => {
-            ground.tag(T::OverridesMushroomLightRequirement) || w.raw_brightness(p, 0) < 13 && ground.solid_render()
-        }
+        MushroomBlock => holds_center(w, below, Dir::Up),
         RedstoneWireBlock => wire::stands_on(w, ground, below),
         ScaffoldingBlock => plants::scaffold_distance(w, p) < 7,
         SnowLayerBlock => {
@@ -187,7 +185,7 @@ pub fn can_survive(w: &World, s: State, p: BlockPos) -> bool {
                     || ground.is(s.block()) && ground.val(Prop::Layers) == 8)
         }
         PistonHeadBlock => piston::head_can_stay(w, s, p),
-        PointedDripstoneBlock | SulfurSpikeBlock => dripstone::fits(w, p, s.block(), dripstone::tip(s)),
+        PointedDripstoneBlock | SulfurSpikeBlock | IcicleBlock => dripstone::fits(w, p, s.block(), dripstone::tip(s)),
         SporeBlossomBlock => holds_center(w, above, Dir::Down) && !w.get(p).is_water(),
         SugarCaneBlock => {
             ground.is(s.block())

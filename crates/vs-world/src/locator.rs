@@ -29,6 +29,8 @@ struct Who {
     chunk: ChunkPos,
     spectator: bool,
     dead: bool,
+    /// The colour of the team.
+    dot: Option<i32>,
     /// How far others can see this player, and how far this player sees.
     shown: f64,
     sees: f64,
@@ -45,13 +47,14 @@ pub struct Locator {
 const FAR: f32 = 332.0;
 
 impl Who {
-    fn of(e: &Entity, world: Dimension) -> Option<Self> {
+    fn of(e: &Entity, w: &crate::world::World) -> Option<Self> {
         let p = e.player()?;
         let shown = if e.pose == Pose::Crouching { 0.0 } else { e.attr(attr::WAYPOINT_TRANSMIT_RANGE) };
         Some(Self {
             id: e.id,
             uuid: e.uuid,
-            world,
+            world: w.env.dimension,
+            dot: w.env.board.team(e.uuid).and_then(|t| t.dot()),
             pos: e.pos,
             block: e.block(),
             chunk: e.chunk(),
@@ -114,9 +117,10 @@ impl Who {
 }
 
 /// `ClientboundTrackedWaypointPacket`: 0 adds, 1 removes, 2 updates.
-fn packet(what: i32, uuid: u128, link: Option<Link>) -> Writer {
+fn packet(what: i32, uuid: u128, dot: Option<i32>, link: Option<Link>) -> Writer {
     let mut w = Writer::packet(play_out::WAYPOINT);
-    w.varint(what).bool(true).uuid(uuid).str("minecraft:default").bool(false);
+    w.varint(what).bool(true).uuid(uuid).str("minecraft:default").bool(dot.is_some());
+    dot.iter().for_each(|c| _ = w.u8((c >> 16) as u8).u8((c >> 8) as u8).u8(*c as u8));
     match link {
         None => w.varint(0),
         Some(Link::Block(p)) => w.varint(1).varint(p.x).varint(p.y).varint(p.z),
@@ -131,7 +135,7 @@ impl Game {
     pub(crate) fn locate(&mut self) {
         let mut now: Vec<Who> = Vec::new();
         if self.world.env.rules.locator_bar {
-            now.extend(self.islands().flat_map(|w| w.entities.players.iter().filter_map(|p| Who::of(w.entities.get(*p)?, w.env.dimension))));
+            now.extend(self.islands().flat_map(|w| w.entities.players.iter().filter_map(|p| Who::of(w.entities.get(*p)?, w))));
             now.sort_unstable_by_key(|w| w.id);
         }
         if now.is_empty() && self.locator.links.is_empty() {
@@ -145,7 +149,7 @@ impl Game {
             links.retain(|(to, of), _| {
                 let stays = find(&now, *of).is_some();
                 if let (false, Some(i)) = (stays, find(before, *of)) {
-                    news.push((*to, packet(1, before[i].uuid, None)));
+                    news.push((*to, packet(1, before[i].uuid, None, None)));
                 }
                 stays && find(&now, *to).is_some()
             });
@@ -160,19 +164,20 @@ impl Game {
                 match links.get_mut(&key) {
                     None => {
                         if let Some(l) = of.link(to) {
-                            news.push((to.id, packet(0, of.uuid, Some(l))));
+                            news.push((to.id, packet(0, of.uuid, of.dot, Some(l))));
                             links.insert(key, l);
                         }
                     }
                     Some(old) => match of.follow(to, *old) {
                         Some((l, new)) => {
+                            let new = new || find(before, of.id).is_some_and(|i| before[i].dot != of.dot);
                             if new || l != *old {
-                                news.push((to.id, packet(if new { 0 } else { 2 }, of.uuid, Some(l))));
+                                news.push((to.id, packet(if new { 0 } else { 2 }, of.uuid, of.dot, Some(l))));
                             }
                             *old = l;
                         }
                         None => {
-                            news.push((to.id, packet(1, of.uuid, None)));
+                            news.push((to.id, packet(1, of.uuid, None, None)));
                             links.remove(&key);
                         }
                     },
@@ -194,7 +199,7 @@ mod tests {
 
     fn at(id: i32, x: f64) -> Who {
         let chunk = ChunkPos::new((x.floor() as i32) >> 4, 0);
-        Who { id, uuid: id as u128, world: Dimension::Overworld, pos: [x, 64.0, 0.0], block: BlockPos::new(x.floor() as i32, 64, 0), chunk, spectator: false, dead: false, shown: 6e7, sees: 6e7, view: Some((chunk, 10)) }
+        Who { id, uuid: id as u128, world: Dimension::Overworld, pos: [x, 64.0, 0.0], block: BlockPos::new(x.floor() as i32, 64, 0), chunk, spectator: false, dead: false, dot: None, shown: 6e7, sees: 6e7, view: Some((chunk, 10)) }
     }
 
     #[test]

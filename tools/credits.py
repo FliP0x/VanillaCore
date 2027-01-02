@@ -18,6 +18,13 @@ for p in libs:
         add(f.read_text('utf8', 'replace'), f"{p['name']} {p['version']}")
     if not files:
         missing.append(p['name'])
+# Parts of one project often leave the text to its main part.
+for p in [p for p in libs if p['name'] in missing]:
+    kin = [f"{q['name']} {q['version']}" for q in libs if q['license'] == p['license'] and ('LLVM-exception' in p['license'] or q['repository'] and q['repository'] == p['repository']) and q['name'] not in missing]
+    for t in [t for t in texts.values() if kin and kin[0] in t[1]]:
+        t[1].append(f"{p['name']} {p['version']}")
+        if p['name'] in missing:
+            missing.remove(p['name'])
 apache = next(v for k, v in texts.items() if 'Apache License' in k and 'TERMS AND CONDITIONS' in k)
 apache[1].append('Rust standard library (MIT or Apache-2.0, The Rust Project contributors)')
 bar = '=' * 78

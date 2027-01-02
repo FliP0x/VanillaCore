@@ -505,7 +505,7 @@ impl Files {
         }
         let path = self.structures.join(format!("{id}.nbt"));
         // Some names in Mojang's own lists have no file. They stand for nothing.
-        let c = if path.exists() { save::store::read_packed(&path) } else { Ok(Compound::new()) }.map_err(|e| DataError::Invalid(format!("{}: {e}", path.display())))?;
+        let c = if vs_data::files::exists(&path) { vs_data::files::read(&path).and_then(|b| save::store::unpacked(&*b)) } else { Ok(Compound::new()) }.map_err(|e| DataError::Invalid(format!("{}: {e}", path.display())))?;
         let t = Arc::new(Template::read(&c));
         all.insert(id.to_owned(), t.clone());
         Ok(t)

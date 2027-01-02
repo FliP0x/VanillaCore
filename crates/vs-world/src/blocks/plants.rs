@@ -105,6 +105,13 @@ pub fn log_distance(n: State) -> u8 {
     }
 }
 
+/// Whether both blocks of a tall plant are there.
+pub fn other_half(w: &World, s: State, p: BlockPos) -> bool {
+    let half = s.val(Prop::Half);
+    let o = w.get(p.rel(if half == val::LOWER { Dir::Up } else { Dir::Down }));
+    o.is(s.block()) && o.val(Prop::Half) != half
+}
+
 pub fn leaf_distance(w: &World, s: State, p: BlockPos) -> State {
     let near = Dir::ALL.iter().map(|d| log_distance(w.get(p.rel(*d))) + 1).min().unwrap_or(7);
     s.with(Prop::Distance, near.min(7))

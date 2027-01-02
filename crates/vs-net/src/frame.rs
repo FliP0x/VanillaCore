@@ -29,6 +29,14 @@ impl Outgoing {
         if packet.len() < threshold { Self::Framed(encode(&packet, Some(threshold))) } else { Self::Plain(packet) }
     }
 
+    /// The packet itself.
+    pub fn packet(&self) -> Result<Bytes> {
+        match self {
+            Self::Framed(b) => decode(&mut BytesMut::from(&b[..]), true)?.ok_or(DecodeError("half a packet")),
+            Self::Plain(p) => Ok(Bytes::from(p.clone())),
+        }
+    }
+
     pub fn write(&self, out: &mut Vec<u8>, threshold: usize) {
         match self {
             Self::Framed(b) => out.extend_from_slice(b),

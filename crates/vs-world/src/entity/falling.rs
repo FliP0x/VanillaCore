@@ -44,6 +44,17 @@ impl World {
     }
 }
 
+/// A block that falls because a command or a plugin says so.
+pub fn loose(w: &mut World, at: crate::geo::V3, state: State, c: &vs_net::nbt::Compound) -> Entity {
+    let on = |k: &str, or: bool| c.int(k).map_or(or, |n| n != 0);
+    let hurts = on("HurtEntities", state.tag(T::Anvil)).then(|| (c.float("FallHurtAmount").unwrap_or(2.0) as f32, c.int("FallHurtMax").unwrap_or(40) as i32));
+    let start = BlockPos::new(at[0].floor() as i32, at[1].floor() as i32, at[2].floor() as i32);
+    let body = Body::Falling(Falling { state, time: c.int("Time").unwrap_or(1) as i32, drops: on("DropItem", true), breaks: on("CancelDrop", false), hurts, data: None, start });
+    let mut e = Entity::new(w, entity::FALLING_BLOCK, at, body);
+    super::born::number(&mut e, w, c);
+    e
+}
+
 fn is_powder(s: State) -> bool {
     s.kind() == Kind::ConcretePowderBlock
 }
@@ -94,7 +105,7 @@ fn drop_as_item(e: &mut Entity, w: &mut World) {
     let Body::Falling(f) = &e.body else { return };
     if f.drops && w.env.rules.entity_drops {
         let item = Stack::new(f.state.block_info().item, 1);
-        w.spawn_item(e.pos, item);
+        w.let_fall(e, e.pos, item);
     }
 }
 
@@ -113,8 +124,8 @@ fn land(e: &mut Entity, w: &mut World, p: BlockPos, here: State, soaked: bool) {
         if s.get(Prop::Waterlogged).is_some() && here.is_water_source() {
             s = s.with_bool(Prop::Waterlogged, true);
         }
-        let data = f.data.clone();
-        if w.set_all(p, s) {
+        let (data, drops) = (f.data.clone(), f.drops);
+        if w.may_change(e, p, s) && w.set_all(p, s) {
             let mut show = Writer::packet(play_out::BLOCK_UPDATE);
             show.pos(p.x, p.y, p.z).varint(w.get(p).0 as i32);
             e.tell(w, show);
@@ -132,12 +143,12 @@ fn land(e: &mut Entity, w: &mut World, p: BlockPos, here: State, soaked: bool) {
             return;
         }
         // Someone else changed the block meanwhile.
-        if !(f.drops && w.env.rules.entity_drops) {
+        if !(drops && w.env.rules.entity_drops) {
             e.removed = false;
             return;
         }
     }
-    if f.drops && w.env.rules.entity_drops {
+    if matches!(&e.body, Body::Falling(f) if f.drops) && w.env.rules.entity_drops {
         broken(e, w, p);
         drop_as_item(e, w);
     }
@@ -148,6 +159,8 @@ fn broken(e: &Entity, w: &mut World, p: BlockPos) {
     match f.state.kind() {
         Kind::AnvilBlock => w.level_event(None, 1029, p, 0),
         Kind::PointedDripstoneBlock => w.level_event(None, 1045, p, 0),
+        Kind::SulfurSpikeBlock => w.level_event(None, 1052, p, 0),
+        Kind::IcicleBlock => w.level_event(None, 1055, p, 0),
         Kind::BrushableBlock => {
             let at = block_at(center(&e.aabb()));
             w.level_event(None, 2001, at, f.state.0 as i32);
@@ -167,7 +180,7 @@ pub fn hit(e: &mut Entity, w: &mut World, far: f64) -> bool {
     }
     let kind = match f.state.kind() {
         Kind::AnvilBlock => damage::FALLING_ANVIL,
-        Kind::PointedDripstoneBlock | Kind::SulfurSpikeBlock => damage::FALLING_STALACTITE,
+        Kind::PointedDripstoneBlock | Kind::SulfurSpikeBlock | Kind::IcicleBlock => damage::FALLING_STALACTITE,
         _ => damage::FALLING_BLOCK,
     };
     let amount = ((far as f32 * per_block).floor() as i32).min(most) as f32;

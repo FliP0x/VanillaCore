@@ -11,3 +11,8 @@ __pycache__/
 /backups/
 /world_before_*/
 /world_restoring_*/
+/testpc.json
+/world before */
+/plugins/
+/examples/target/
+/players.json

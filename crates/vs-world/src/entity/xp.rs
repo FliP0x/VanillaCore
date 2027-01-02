@@ -1,5 +1,7 @@
 //! Experience orbs.
 
+use crate::rare::{self, Rare};
+use vs_plugin::kit::Event;
 use super::physics::{Mover, Mover3};
 use super::{Body, Entity};
 use crate::geo::{V3, add, center, dist2, dot, grow, len2, scale, shifted, sub, unit};
@@ -21,6 +23,11 @@ fn part(amount: i32) -> i32 {
     [2477, 1237, 617, 307, 149, 73, 37, 17, 7, 3].into_iter().find(|s| amount >= *s).unwrap_or(1)
 }
 
+/// One orb that lies at a place.
+pub fn orb(w: &mut World, at: V3, value: i32) -> Entity {
+    Entity::new(w, entity::EXPERIENCE_ORB, at, Body::Xp(Orb { value, count: 1, age: 0, health: 5, target: None }))
+}
+
 impl World {
     /// `ExperienceOrb.award`.
     pub fn spawn_experience(&mut self, at: V3, amount: i32) {
@@ -28,6 +35,10 @@ impl World {
     }
 
     pub fn spawn_experience_towards(&mut self, at: V3, dir: V3, mut amount: i32) {
+        if let Some((_, xp)) = &mut self.caught {
+            *xp += amount.max(0);
+            return;
+        }
         while amount > 0 {
             let value = part(amount);
             amount -= value;
@@ -39,8 +50,7 @@ impl World {
                 o.age = 0;
                 continue;
             }
-            let body = Body::Xp(Orb { value, count: 1, age: 0, health: 5, target: None });
-            let mut e = Entity::new(self, entity::EXPERIENCE_ORB, at, body);
+            let mut e = orb(self, at, value);
             e.yaw = e.rng.next_float() * 360.0;
             let mut r = || e.rng.next_double() * 0.2;
             let mut v = [(r() - 0.1) * 2.0, r() * 2.0, (r() - 0.1) * 2.0];
@@ -67,13 +77,24 @@ pub fn tick(e: &mut Entity, w: &mut World) {
         e.fall_faster();
     }
     if w.get(e.block()).is_lava() {
-        e.vel = [(e.spread() * 0.2) as f64, 0.2f32 as f64, (e.spread() * 0.2) as f64];
+        // Clients roll the same numbers.
+        let mut r = e.shared_random(w);
+        let mut wide = || ((r.next_float() - r.next_float()) * 0.2) as f64;
+        e.vel = [wide(), 0.2f32 as f64, wide()];
+        e.needs_sync = true;
     }
-    let (id, ticks, here) = (e.id, e.ticks, e.aabb());
+    let (id, uuid, ticks, here) = (e.id, e.uuid, e.ticks, e.aabb());
     let Body::Xp(o) = &mut e.body else { return };
     if ticks % 20 == 1 {
         let same = |x: &Entity| x.id != id && (x.id - id) % 40 == 0 && matches!(&x.body, Body::Xp(p) if p.value == o.value);
         for twin in w.entities.find(&grow(here, 0.5), same) {
+            if rare::on(Rare::Orbs) {
+                let ev = Event { by: rare::who(w, Some(twin)), ..rare::some() };
+                let me = vs_plugin::kit::Being { id: uuid, kind: "experience_orb".into(), name: String::new() };
+                if w.rare(None, Rare::Orbs, Event { target: Some(me), ..ev }).is_none() {
+                    continue;
+                }
+            }
             if let Some(Body::Xp(p)) = w.remove_entity(twin).map(|t| t.body) {
                 o.count += p.count;
                 o.age = o.age.min(p.age);

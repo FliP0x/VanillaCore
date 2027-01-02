@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Configuration status="ERROR">
+  <Appenders><Console name="all" target="SYSTEM_ERR"><PatternLayout pattern="[%c{1}] %msg%n%throwable"/></Console></Appenders>
+  <Loggers><Root level="info"><AppenderRef ref="all"/></Root></Loggers>
+</Configuration>

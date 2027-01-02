@@ -1,9 +1,9 @@
-# Produces reference answers from Mojang's 26.3 server classes. Needs Java 25 and the unpacked server.
+# Produces reference answers from Mojang's 26.4.1 server classes. Needs Java 25 and the unpacked server.
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path "$PSScriptRoot\..\.."
-$ref = "$root\reference\26.3"
+$ref = "$root\reference\26.4.1"
 $java = (Get-ChildItem "$root\reference\tools\jdk25" -Directory | Select-Object -First 1).FullName + '\bin\java.exe'
-$jars = @("$ref\unpacked\META-INF\versions\26.3\server-26.3.jar") +
+$jars = @("$ref\unpacked\META-INF\versions\26.4.1\server-26.4.1.jar") +
     (Get-ChildItem "$ref\unpacked\META-INF\libraries" -Recurse -Filter *.jar).FullName
 Push-Location $ref
 try {

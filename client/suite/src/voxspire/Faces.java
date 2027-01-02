@@ -15,7 +15,6 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -124,11 +123,10 @@ final class Faces {
             int[] o = draw(head.isEmpty() ? all : head, skin, fit[0], fit[1], fit[2], new float[4]);
             for (int i = 0; o != null && i < o.length; i++) if (o[i] != 0) out[i] = o[i];
         }
-        var t = new DynamicTexture(() -> "Voxspire Suite map face", SIZE, SIZE, false);
-        for (int i = 0; i < out.length; i++) t.getPixels().setPixel(i % SIZE, i / SIZE, out[i] != 0 ? out[i] : rim(out, i) ? Canvas.INK : 0);
-        t.upload();
+        int[] px = new int[out.length];
+        for (int i = 0; i < out.length; i++) px[i] = out[i] != 0 ? out[i] : rim(out, i) ? Canvas.INK : 0;
         Identifier id = Identifier.fromNamespaceAndPath("voxspire", "face/" + PICTURES.size());
-        Minecraft.getInstance().getTextureManager().register(id, t);
+        new Picture(id, SIZE).show(px);
         return id;
     }
 

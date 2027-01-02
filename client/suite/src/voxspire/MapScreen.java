@@ -147,7 +147,8 @@ final class MapScreen extends Screen {
 
     /** The map is the background, so there is no other. */
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float part) {
+    public void extractBackground(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY();
         if (Suite.atlas == null) return;
         Suite.atlas.frame();
         String world = world();

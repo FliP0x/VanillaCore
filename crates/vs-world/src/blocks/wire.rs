@@ -1,5 +1,6 @@
 //! Redstone dust.
 
+use vs_plugin::kit::{Event, On};
 use super::connect::side_prop;
 use super::signal::{self, attracts_wire};
 use crate::pos::{BlockPos, Dir, PosExt};
@@ -139,9 +140,16 @@ fn target_power(w: &mut World, p: BlockPos) -> u8 {
 }
 
 fn update_power(w: &mut World, s: State, p: BlockPos) {
-    let target = target_power(w, p);
+    let mut target = target_power(w, p);
     if s.val(Prop::Power) == target {
         return;
+    }
+    if w.heeds(On::Power) {
+        let ev = Event { block: crate::plugins::block(w, p, s), number: target as f64, text: s.val(Prop::Power).to_string(), ..crate::plugins::event(On::Power) };
+        target = crate::plugins::ask(None, w, ev).map_or(target, |e| e.number as u8);
+        if s.val(Prop::Power) == target {
+            return;
+        }
     }
     if w.get(p) == s {
         w.set(p, s.with(Prop::Power, target), flag::CLIENTS);

@@ -236,7 +236,7 @@ pub fn craft(e: &mut Entity, w: &mut World, name: &str, times: i32, really: bool
     }
     let parts: Vec<u16> = used.iter().map(|u| u.0).collect();
     w.feat(e.id, crate::advance::Feat::Crafted(plan.result.info().name.clone(), parts));
-    crate::book::teach_making(e, name);
+    crate::book::teach_making(e, w, name);
     bill
 }
 
@@ -270,7 +270,7 @@ mod tests {
 
     #[test]
     fn own_things_go_first() {
-        crate::load(std::path::Path::new("../../reference/26.3")).unwrap();
+        crate::load(std::path::Path::new("../../reference/26.4.1")).unwrap();
         let chest = recipe::plan("chest").unwrap();
         assert!(chest.large && chest.needs[0].1 == 8);
         let own = FxHashMap::from_iter([(item::OAK_PLANKS, 5)]);

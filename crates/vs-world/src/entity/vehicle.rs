@@ -1,5 +1,7 @@
 //! Minecarts, boats, and things that hang on blocks or stand still: frames, paintings, crystals, cushions, knots.
 
+use crate::rare::{self, Rare};
+use vs_plugin::kit::{Event, On};
 use super::physics::{Mover, Mover3};
 use super::tnt::Blast;
 use super::track::Val;
@@ -19,6 +21,7 @@ use vs_data::ids::{BlockTag, DamageTag, EntityTag, ItemTag, Kind, Prop, block, d
 use vs_data::{DataError, State, data};
 use vs_math::mth;
 use vs_math::random::RandomSource;
+use vs_net::nbt::{Compound, Nbt};
 use vs_net::{Reader, Result, Writer};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -51,6 +54,9 @@ pub struct Vehicle {
     /// End crystals: where the beam goes, and whether they stand on a slab of bedrock.
     beam: Option<BlockPos>,
     bottom: bool,
+    /// Another block than usual in a cart, and how high it sits.
+    shown: Option<State>,
+    raised: Option<i32>,
 }
 
 #[derive(Debug, Default)]
@@ -80,6 +86,10 @@ struct Hung {
     painting: usize,
     colour: u8,
     age: i32,
+    /// Nobody can take it off, change it or make it fall.
+    fixed: bool,
+    /// How likely the thing in it falls out with the frame. Always, if nobody says otherwise.
+    drops: Option<f32>,
 }
 
 /// Width and height of paintings, and whether they come up at random.
@@ -134,6 +144,12 @@ impl Vehicle {
         out.push((9, Val::Int(if self.hurt_dir == 0 { 1 } else { self.hurt_dir })));
         out.push((10, Val::Float(self.damage)));
         if is_cart(kind) {
+            if let Some(s) = self.shown {
+                out.push((11, Val::Raw(15, vec_varint(s.0 as i32))));
+            }
+            if let Some(n) = self.raised {
+                out.push((12, Val::Int(n)));
+            }
             if kind == entity::FURNACE_MINECART {
                 out.push((13, Val::Bool(self.fuel > 0)));
             }
@@ -194,6 +210,139 @@ fn state(e: &Entity) -> &Vehicle {
     }
 }
 
+// ---- in the words of Mojang's files ----
+
+/// What is told about a vehicle, a frame or a painting.
+pub fn describe(e: &Entity, c: &mut Compound) {
+    let Body::Vehicle(v) = &e.body else { return };
+    if let Some(h) = &v.hung {
+        c.set("block_pos", vec![h.at.x, h.at.y, h.at.z]);
+        c.set("Facing", h.face.id() as i8);
+        c.set("Fixed", h.fixed);
+        if e.kind == entity::PAINTING {
+            c.set("variant", &*data().entries("painting_variant")[h.painting]);
+        } else {
+            c.set("ItemRotation", h.turn as i8);
+            c.set("ItemDropChance", h.drops.unwrap_or(1.0));
+            if !h.item.is_empty() {
+                c.set("Item", crate::told::nbt(&h.item));
+            }
+        }
+        return;
+    }
+    if e.kind == entity::END_CRYSTAL {
+        c.set("ShowBottom", v.bottom);
+        if let Some(p) = v.beam {
+            c.set("beam_target", vec![p.x, p.y, p.z]);
+        }
+        return;
+    }
+    if let Some(s) = v.shown {
+        c.set("DisplayState", crate::block_entity::state_nbt(s));
+    }
+    if let Some(n) = v.raised {
+        c.set("DisplayOffset", n);
+    }
+    match e.kind {
+        entity::TNT_MINECART => c.set("fuse", v.fuse),
+        entity::HOPPER_MINECART => c.set("Enabled", !v.off),
+        entity::FURNACE_MINECART => {
+            c.set("Fuel", v.fuel);
+            c.set("PushX", v.push[0]);
+            c.set("PushZ", v.push[1]);
+        }
+        _ => {}
+    }
+}
+
+/// Changes what is said. `w` is there for things in a world; those that only come into it have none.
+pub fn told(e: &mut Entity, w: Option<&mut World>, c: &Compound) {
+    let kind = e.kind;
+    let Body::Vehicle(v) = &mut e.body else { return };
+    let int = |k: &str| c.int(k).map(|n| n as i32);
+    if let (Some(b), true) = (int("Invisible"), v.hung.is_some()) {
+        e.flags.invisible = b != 0;
+    }
+    if let Some(h) = &mut v.hung {
+        let old = (h.at, h.item.clone());
+        int("Fixed").into_iter().for_each(|b| h.fixed = b != 0);
+        c.float("ItemDropChance").into_iter().for_each(|n| h.drops = Some(n as f32).filter(|n| *n < 1.0));
+        int("ItemRotation").into_iter().for_each(|n| h.turn = n.rem_euclid(8));
+        if let Some(i) = c.compound("Item") {
+            h.item = if i.0.is_empty() { Stack::EMPTY } else { Stack::read_nbt(i) };
+        }
+        if let Some(n) = c.str("variant").and_then(|n| data().entry("painting_variant", n.trim_start_matches("minecraft:"))) {
+            h.painting = n as usize;
+        }
+        if let Some(Nbt::IntArray(p)) = c.get("block_pos")
+            && let [x, y, z] = p[..]
+        {
+            h.at = BlockPos::new(x, y, z);
+        }
+        int("Facing").filter(|n| (0..6).contains(n)).into_iter().for_each(|n| h.face = Dir::from_id(n as u8));
+        if c.get("Facing").is_some() || c.get("block_pos").is_some() || c.get("variant").is_some() || c.get("Item").is_some() {
+            let (at, half) = hung_place(h.at, h.face, kind, h.painting, crate::maps::number(&h.item).is_some());
+            h.half = half;
+            let face = h.face;
+            let now = h.at;
+            (e.pos, e.sync_pos) = (at, true);
+            (e.yaw, e.pitch) = turned(face);
+            if let Some(w) = w {
+                crate::maps::out_of_frame(w, &old.1, old.0);
+                w.update_comparators(old.0, block::AIR);
+                w.update_comparators(now, block::AIR);
+            }
+        }
+        return;
+    }
+    int("ShowBottom").into_iter().for_each(|b| v.bottom = b != 0);
+    if let Some(Nbt::IntArray(p)) = c.get("beam_target") {
+        v.beam = if let [x, y, z] = p[..] { Some(BlockPos::new(x, y, z)) } else { None };
+    }
+    if !is_cart(kind) {
+        return;
+    }
+    if let Some(s) = c.get("DisplayState") {
+        v.shown = s.as_compound().and_then(crate::block_entity::read_state).or_else(|| s.as_str().and_then(crate::feature::template::state_of));
+    }
+    int("DisplayOffset").into_iter().for_each(|n| v.raised = Some(n));
+    int("Enabled").into_iter().for_each(|b| v.off = b == 0);
+    int("Fuel").into_iter().for_each(|n| v.fuel = n);
+    if kind == entity::TNT_MINECART {
+        int("fuse").into_iter().for_each(|n| v.fuse = n);
+    }
+    c.float("PushX").into_iter().for_each(|n| v.push[0] = n);
+    c.float("PushZ").into_iter().for_each(|n| v.push[1] = n);
+}
+
+fn turned(face: Dir) -> (f32, f32) {
+    match face {
+        Dir::Up => (0.0, -90.0),
+        Dir::Down => (0.0, 90.0),
+        f => (f.yaw(), 0.0),
+    }
+}
+
+/// Hangs a frame or painting because a plugin or a command says so: at the first wall there is, or in the middle of the air.
+pub fn hang_there(w: &mut World, kind: u16, p: BlockPos, c: &Compound) -> i32 {
+    let mut ways = vec![Dir::East, Dir::North, Dir::West, Dir::South];
+    if kind != entity::PAINTING {
+        ways.extend([Dir::Up, Dir::Down]);
+    }
+    let bare = |face: Dir| Hung { at: p, face, half: [0.0; 3], item: Stack::EMPTY, turn: 0, painting: 0, colour: 0, age: 0, fixed: false, drops: None };
+    let mut h = ways.into_iter().map(|d| bare(d.opposite())).find(|h| hangs(w, 0, kind, h)).unwrap_or_else(|| bare(Dir::South));
+    let (at, half) = hung_place(p, h.face, kind, 0, false);
+    h.half = half;
+    let face = h.face;
+    let mut e = make(w, kind, at);
+    (e.yaw, e.pitch) = turned(face);
+    body(&mut e).hung = Some(h);
+    super::born::number(&mut e, w, c);
+    crate::snbt::apply(&mut e, c);
+    told(&mut e, None, c);
+    w.add_entity(e)
+}
+
 // ---- making them ----
 
 fn named(kind: u16) -> &'static str {
@@ -220,32 +369,50 @@ fn kind_for(it: &Stack) -> Option<u16> {
 pub fn place_cart(w: &mut World, at: V3, it: &Stack) -> Option<i32> {
     let mut e = make(w, kind_for(it)?, at);
     e.name = it.custom_name();
-    Some(w.add_entity(e))
+    let id = w.add_entity(e);
+    made(w, id);
+    Some(id)
 }
 
 /// A boat out of nothing, whether it fits or not.
-pub fn summon_boat(w: &mut World, at: V3, kind: u16) -> i32 {
-    let e = make(w, kind, at);
-    w.add_entity(e)
+pub fn summon(w: &mut World, at: V3, kind: u16, c: &vs_net::nbt::Compound) -> i32 {
+    let mut e = make(w, kind, at);
+    super::born::number(&mut e, w, c);
+    crate::snbt::apply(&mut e, c);
+    told(&mut e, None, c);
+    let id = w.add_entity(e);
+    super::born::seat_all(w, id, c);
+    id
 }
 
 /// Puts a boat on land or water. Fails where it does not fit.
 /// Boats need room: walls, players and mobs are in the way. `by` is the player who places it; dispensers do not look.
-pub fn place_boat(w: &mut World, by: Option<&Entity>, at: V3, yaw: f32, it: &Stack) -> bool {
-    let Some(kind) = kind_for(it) else { return false };
+pub fn place_boat(w: &mut World, by: Option<&Entity>, at: V3, yaw: f32, it: &Stack) -> Option<i32> {
+    let kind = kind_for(it)?;
     let mut e = make(w, kind, at);
     e.yaw = yaw;
     e.name = it.custom_name();
     let b = e.aabb();
     let near = crate::geo::grow(b, 1e-7);
     if let Some(by) = by {
-        let stands_here = by.pushable() && crate::geo::overlap(&near, &by.aabb());
-        if stands_here || !w.is_free(&b, Mover3::NOBODY, 0) || w.entities.any(&near, |o| o.id != by.id && !o.removed && o.pushable()) {
-            return false;
+        let stands_here = by.pushable(w) && crate::geo::overlap(&near, &by.aabb());
+        if stands_here || !w.is_free(&b, Mover3::NOBODY, 0) || w.entities.any(&near, |o| o.id != by.id && !o.removed && o.pushable(w)) {
+            return None;
         }
     }
-    w.add_entity(e);
-    true
+    let id = w.add_entity(e);
+    made(w, id);
+    Some(id)
+}
+
+/// Plugins hear of a new boat or minecart. If they do not want it, it goes.
+fn made(w: &mut World, id: i32) {
+    if rare::on(Rare::Vehicle)
+        && let Some(ev) = w.entities.get(id).map(rare::about)
+        && w.rare(None, Rare::Vehicle, ev).is_none()
+    {
+        w.remove_later(id);
+    }
 }
 
 pub fn place_crystal(w: &mut World, at: V3, bottom: bool) -> i32 {
@@ -309,12 +476,12 @@ fn hangs(w: &World, id: i32, kind: u16, h: &Hung) -> bool {
 }
 
 /// Hangs a frame or painting. `None` if this is no place for one, false if it has no room.
-pub fn hang(w: &mut World, p: BlockPos, face: Dir, it: &Stack) -> Option<bool> {
+pub fn hang(w: &mut World, by: Option<&mut Entity>, p: BlockPos, face: Dir, it: &Stack) -> Option<bool> {
     let kind = kind_for(it)?;
     if kind == entity::PAINTING && !face.is_horizontal() {
         return None;
     }
-    let mut h = Hung { at: p, face, half: [0.0; 3], item: Stack::EMPTY, turn: 0, painting: 0, colour: 0, age: 0 };
+    let mut h = Hung { at: p, face, half: [0.0; 3], item: Stack::EMPTY, turn: 0, painting: 0, colour: 0, age: 0, fixed: false, drops: None };
     if kind == entity::PAINTING {
         let all = PAINTINGS.get()?;
         let mut fits = Vec::new();
@@ -343,6 +510,9 @@ pub fn hang(w: &mut World, p: BlockPos, face: Dir, it: &Stack) -> Option<bool> {
     };
     e.name = it.custom_name();
     body(&mut e).hung = Some(h);
+    if !w.rare_ok(by, Rare::Hang, |w, _| rare::with_item(Event { screen: face.name().into(), block: rare::at(w, p.rel(face.opposite())).block, ..rare::about(&e) }, it)) {
+        return Some(false);
+    }
     let snd = match kind {
         entity::PAINTING => sound::ENTITY_PAINTING_PLACE,
         entity::GLOW_ITEM_FRAME => sound::ENTITY_GLOW_ITEM_FRAME_PLACE,
@@ -383,7 +553,7 @@ pub fn place_cushion(w: &mut World, by: &Entity, h: &super::physics::Hit, it: &S
         return false;
     }
     let Some(colour) = (0..16).find(|c| coloured_cushion(*c).item == it.item) else { return false };
-    body(&mut e).hung = Some(Hung { at: block_at(e.pos), face: Dir::Up, half: [0.0; 3], item: Stack::EMPTY, turn: 0, painting: 0, colour, age: 0 });
+    body(&mut e).hung = Some(Hung { at: block_at(e.pos), face: Dir::Up, half: [0.0; 3], item: Stack::EMPTY, turn: 0, painting: 0, colour, age: 0, fixed: false, drops: None });
     w.sound_at(None, e.pos, sound::ENTITY_CUSHION_PLACE, Source::Blocks, 0.75, 0.8);
     w.notice_at(ev::ENTITY_PLACE, e.pos, by, None);
     w.add_entity(e);
@@ -410,7 +580,7 @@ fn buried(w: &World, b: &Aabb) -> bool {
 pub fn lay_cushion(w: &mut World, at: V3, yaw: f32, colour: u8) {
     let mut e = make(w, entity::CUSHION, at);
     e.yaw = yaw;
-    body(&mut e).hung = Some(Hung { at: block_at(at), face: Dir::Up, half: [0.0; 3], item: Stack::EMPTY, turn: 0, painting: 0, colour, age: 0 });
+    body(&mut e).hung = Some(Hung { at: block_at(at), face: Dir::Up, half: [0.0; 3], item: Stack::EMPTY, turn: 0, painting: 0, colour, age: 0, fixed: false, drops: None });
     w.add_entity(e);
 }
 
@@ -420,7 +590,7 @@ pub fn framed(w: &mut World, at: V3, face: Dir, item: Stack) {
     e.yaw = face.yaw();
     let p = block_at(at);
     let (_, half) = hung_place(p, face, e.kind, 0, false);
-    body(&mut e).hung = Some(Hung { at: p, face, half, item, turn: 0, painting: 0, colour: 0, age: 0 });
+    body(&mut e).hung = Some(Hung { at: p, face, half, item, turn: 0, painting: 0, colour: 0, age: 0, fixed: false, drops: None });
     w.add_entity(e);
 }
 
@@ -428,7 +598,7 @@ pub fn framed(w: &mut World, at: V3, face: Dir, item: Stack) {
 pub fn loaded_cart(w: &mut World, at: V3, table: &str, seed: i64) {
     let mut e = make(w, entity::CHEST_MINECART, at);
     let mut items = std::mem::take(&mut body(&mut e).items).unwrap_or_else(|| vec![Stack::EMPTY; 27]);
-    w.fill(&mut items, table, seed, block_at(at), 0.0);
+    w.fill(&mut items, table, seed, block_at(at), 0.0, None);
     body(&mut e).items = Some(items);
     w.add_entity(e);
 }
@@ -446,17 +616,23 @@ fn cushion_stays(w: &World, b: &Aabb) -> bool {
     rests && !super::physics::blocks_in(&crate::geo::grow(*b, -1.0e-7)).all(|p| w.get(p).suffocates())
 }
 
-/// The knot that ties leads to a fence.
+/// The fence a knot is on.
+pub fn knot_at(e: &Entity) -> Option<BlockPos> {
+    match &e.body {
+        Body::Vehicle(v) if e.kind == entity::LEASH_KNOT => v.hung.as_ref().map(|h| h.at),
+        _ => None,
+    }
+}
+
+pub fn find_knot(w: &World, p: BlockPos) -> Option<i32> {
+    w.entities.find(&around(p.center(), [1.0; 3]), |o| !o.removed && knot_at(o) == Some(p)).first().copied()
+}
+
+/// Makes the knot that ties leads to a fence.
 pub fn knot(w: &mut World, p: BlockPos) -> i32 {
     let c = p.center();
-    let area = around(c, [1.0; 3]);
-    let old = w.entities.find(&area, |o| o.kind == entity::LEASH_KNOT && matches!(&o.body, Body::Vehicle(v) if v.hung.as_ref().is_some_and(|h| h.at == p)));
-    if let Some(id) = old.first() {
-        return *id;
-    }
     let mut e = make(w, entity::LEASH_KNOT, [c[0], c[1] - 0.125, c[2]]);
-    body(&mut e).hung = Some(Hung { at: p, face: Dir::Down, half: [0.0; 3], item: Stack::EMPTY, turn: 0, painting: 0, colour: 0, age: 0 });
-    e.sound(w, sound::ITEM_LEAD_TIED, 1.0, 1.0);
+    body(&mut e).hung = Some(Hung { at: p, face: Dir::Down, half: [0.0; 3], item: Stack::EMPTY, turn: 0, painting: 0, colour: 0, age: 0, fixed: false, drops: None });
     w.add_entity(e)
 }
 
@@ -521,9 +697,31 @@ impl World {
     }
 
     /// `rider` gets on. Both are out of the arena.
+    /// `getRootVehicle`: what is at the bottom of all that sit on each other.
+    pub fn bottom(&self, e: &Entity) -> i32 {
+        let (mut id, mut on) = (e.id, e.vehicle);
+        while let Some(v) = on {
+            id = v;
+            on = self.entities.get(v).and_then(|v| v.vehicle);
+        }
+        id
+    }
+
+    /// Whether `v` sits on `on`, however many others are between them.
+    fn sits_on(&self, v: &Entity, on: i32) -> bool {
+        let mut up = v.vehicle;
+        while let Some(id) = up {
+            if id == on {
+                return true;
+            }
+            up = self.entities.get(id).and_then(|e| e.vehicle);
+        }
+        false
+    }
+
     pub fn mount(&mut self, rider: &mut Entity, v: &mut Entity) -> bool {
         let sinking = matches!(&v.body, Body::Vehicle(x) if x.hung.is_none()) && !is_cart(v.kind) && v.water.eyes;
-        if rider.vehicle == Some(v.id) || v.vehicle.is_some() && v.vehicle == Some(rider.id) || v.riders.len() >= capacity(v) || sinking || matches!(rider.kind, entity::WITHER | entity::ENDER_DRAGON | entity::WARDEN) {
+        if rider.vehicle == Some(v.id) || self.sits_on(v, rider.id) || v.riders.len() >= capacity(v) || sinking || matches!(rider.kind, entity::WITHER | entity::ENDER_DRAGON | entity::WARDEN) {
             return false;
         }
         if rider.player().is_some() && rider.boarding > 0 && v.living.is_none() {
@@ -532,7 +730,12 @@ impl World {
         if rider.vehicle.is_some() {
             self.dismount(rider);
         }
+        let what = crate::plugins::being(v);
+        if self.heeds(On::Ride) && !self.lending(v, |w| crate::plugins::agreed(rider, w, On::Ride, crate::plugins::being(rider), Some(what), "on")) {
+            return false;
+        }
         rider.vehicle = Some(v.id);
+        super::lead::release(rider, self, true);
         rider.flags.gliding = false;
         rider.set_pose(super::Pose::Standing);
         // Players sit in front.
@@ -543,6 +746,11 @@ impl World {
         rider.fall = 0.0;
         if let Some(p) = rider.player_mut() {
             p.known_move = [0.0; 3];
+            // They are told where that is, and keep looking where they look.
+            rider.leap(rider.pos, 0.0, 8 | 16);
+        }
+        if v.kind == entity::HAPPY_GHAST {
+            super::ai::glad::boarded(v, self);
         }
         self.notice_at(vs_data::ids::game_event::ENTITY_MOUNT, v.pos, rider, None);
         if self.env.achievements {
@@ -569,8 +777,16 @@ impl World {
     pub(super) fn get_off(&mut self, rider: &mut Entity, v: &mut Entity) {
         rider.vehicle = None;
         rider.boarding = 60;
+        // It has happened already, so this cannot be refused.
+        if self.heeds(On::Ride) {
+            let what = crate::plugins::being(v);
+            self.lending(v, |w| crate::plugins::agreed(rider, w, On::Ride, crate::plugins::being(rider), Some(what), "off"));
+        }
         self.notice_at(vs_data::ids::game_event::ENTITY_DISMOUNT, v.pos, rider, None);
         v.riders.retain(|r| *r != rider.id);
+        if v.kind == entity::HAPPY_GHAST && !v.removed {
+            super::ai::glad::left(v, self);
+        }
         if v.kind == entity::CUSHION && !v.removed {
             v.sound(self, sound::ENTITY_CUSHION_GET_UP, 1.0, 1.0);
         }
@@ -593,6 +809,12 @@ impl World {
     }
 }
 
+/// Everything Mojang builds on `AbstractHorse`.
+pub fn is_horse(kind: u16) -> bool {
+    use entity::*;
+    matches!(kind, HORSE | DONKEY | MULE | SKELETON_HORSE | ZOMBIE_HORSE | CAMEL | CAMEL_HUSK | LLAMA | TRADER_LLAMA)
+}
+
 /// Where a rider of `v` sits.
 pub fn seat(v: &Entity, rider: &Entity) -> V3 {
     let info = v.info();
@@ -605,7 +827,9 @@ pub fn seat(v: &Entity, rider: &Entity) -> V3 {
         if v.riders.len() > 1 && matches!(&rider.body, Body::Mob(m) if m.is_animal()) {
             s[2] += 0.2;
         }
-    } else if v.is_baby() {
+    } else if v.is_marker() {
+        s = [0.0; 3];
+    } else if v.is_baby() || v.kind == entity::ARMOR_STAND && v.has_bit(super::mob::bit::SMALL) {
         s = scale(s, 0.5);
     }
     let a = (-v.yaw * (std::f32::consts::PI / 180.0)) as f64;
@@ -652,17 +876,31 @@ fn hurt_by(e: &mut Entity, w: &mut World, by: Harm, n: f32, creative: Option<boo
         }
         e.removed = true;
         if !blast {
-            w.explode(&Blast { at: e.pos, power: 6.0, source: Some(e.id), owner: by.by, foe: by.foe, breaks: true, decay: w.env.rules.block_decay, ..Blast::default() });
+            let blast = Blast { at: e.pos, power: 6.0, source: Some(e.id), side: Some(e.uuid), cause: Some(e.kind), owner: by.by, foe: by.foe, breaks: true, decay: w.env.rules.block_decay, ..Blast::default() };
+            w.lending(e, |w| w.explode(&blast));
         }
         crate::fight::crystal_gone(w, e, &by);
         return true;
     }
     if state(e).hung.is_some() {
+        if creative != Some(true) && state(e).hung.as_ref().is_some_and(|h| h.fixed) {
+            return false;
+        }
         if mob && !w.griefing(e.block()) {
             return false;
         }
         let holds = state(e).hung.as_ref().is_some_and(|h| !h.item.is_empty());
-        if holds && !blast && e.kind != entity::CUSHION {
+        let takes = holds && !blast && e.kind != entity::CUSHION;
+        if takes && rare::on(Rare::Frame) && creative.is_some() {
+            let held = state(e).hung.as_ref().map_or(Stack::EMPTY, |h| h.item.clone());
+            let ev = rare::with_item(Event { by: rare::who(w, by.by), screen: "remove".into(), ..rare::about(e) }, &held);
+            if w.rare(Some(e), Rare::Frame, ev).is_none() {
+                return false;
+            }
+        } else if !takes && e.kind != entity::CUSHION && !may_fall(e, w, if blast { "explosion" } else { "entity" }, by.by) {
+            return false;
+        }
+        if takes {
             drop_hung(e, w, creative == Some(true), false, by.by);
             e.sound(w, if e.kind == entity::GLOW_ITEM_FRAME { sound::ENTITY_GLOW_ITEM_FRAME_REMOVE_ITEM } else { sound::ENTITY_ITEM_FRAME_REMOVE_ITEM }, 1.0, 1.0);
         } else {
@@ -681,6 +919,12 @@ fn hurt_by(e: &mut Entity, w: &mut World, by: Harm, n: f32, creative: Option<boo
         burst(e, w, by.by, v);
         return true;
     }
+    let mut n = n;
+    if rare::on(Rare::HurtVehicle) {
+        let ev = Event { by: rare::who(w, by.by), number: n as f64, screen: data().entries("damage_type")[by.kind as usize].to_string(), ..rare::about(e) };
+        let Some(ev) = w.rare(Some(e), Rare::HurtVehicle, ev) else { return true };
+        n = ev.number as f32;
+    }
     let v = body(e);
     v.hurt_dir = -v.hurt_dir;
     v.hurt = 10;
@@ -688,6 +932,11 @@ fn hurt_by(e: &mut Entity, w: &mut World, by: Harm, n: f32, creative: Option<boo
     let gone = v.damage > 40.0;
     w.notice_from(ev::ENTITY_DAMAGE, e.pos, by.by);
     e.sync_vel = true;
+    if (creative == Some(true) || gone) && !w.rare_ok(Some(&mut *e), Rare::BreakVehicle, |w, e| Event { by: rare::who(w, by.by), ..e.map_or_else(rare::some, rare::about) }) {
+        // As much as it can take, so the next blow asks again.
+        body(e).damage = 40.0;
+        return true;
+    }
     let lights = is_cart(e.kind) && data().damage_tag(DamageTag::IsFire, by.kind) || blast;
     if creative == Some(true) {
         w.eject(e);
@@ -699,7 +948,15 @@ fn hurt_by(e: &mut Entity, w: &mut World, by: Harm, n: f32, creative: Option<boo
     true
 }
 
+/// Whether plugins let a picture or frame come off.
+fn may_fall(e: &mut Entity, w: &mut World, why: &str, by: Option<i32>) -> bool {
+    e.kind == entity::LEASH_KNOT || w.rare_ok(Some(e), Rare::Unhang, |w, e| Event { screen: why.into(), by: rare::who(w, by), ..e.map_or_else(rare::some, rare::about) })
+}
+
 fn spill(e: &mut Entity, w: &mut World) {
+    if !w.env.rules.entity_drops {
+        return;
+    }
     let at = e.pos;
     for s in body(e).items.iter_mut().flatten().map(Stack::take).collect::<Vec<_>>() {
         w.scatter_at(at, s);
@@ -716,21 +973,41 @@ fn destroy(e: &mut Entity, w: &mut World, by: Harm, lights: bool) {
         return;
     }
     e.removed = true;
+    super::lead::release(e, w, true);
     if w.env.rules.entity_drops {
         let mut it = match e.kind {
             entity::SPAWNER_MINECART | entity::COMMAND_BLOCK_MINECART => Stack::new(item::MINECART, 1),
             k => data().item_id(named(k)).map_or(Stack::EMPTY, |i| Stack::new(i, 1)),
         };
         it.set_name(e.name.as_ref());
-        w.spawn_item(e.pos, it);
-        if state(e).items.is_some()
-            && by.direct == by.by
-            && let Some(f) = by.foe(w).filter(|f| f.player)
-        {
-            w.upset.push(super::ai::nether::Upset::Theft(f.id, true));
-        }
-        spill(e, w);
+        w.let_fall(e, e.pos, it);
     }
+    if state(e).items.is_some()
+        && by.direct == by.by
+        && let Some(f) = by.foe(w).filter(|f| f.player)
+    {
+        w.upset.push(super::ai::nether::Upset::Theft(f.id, true));
+    }
+    spill(e, w);
+}
+
+/// `Cushion.thunderHit`. The item survives the rest of the lightning.
+pub fn burnt_by_lightning(e: &mut Entity, w: &mut World) {
+    if e.removed {
+        return;
+    }
+    e.removed = true;
+    e.sound(w, sound::ENTITY_CUSHION_BREAK, 1.0, 1.0);
+    if !w.env.rules.entity_drops {
+        return;
+    }
+    let mut it = item_of(e);
+    it.set_name(e.name.as_ref());
+    let r = w.entities.dice();
+    let speed = [r.next_double() * 0.2 - 0.1, 0.2, r.next_double() * 0.2 - 0.1];
+    let mut n = Entity::new(w, entity::ITEM, e.pos, Body::Item(super::item::Item::new(it, 10)));
+    (n.vel, n.safe_until) = (speed, 20);
+    w.add_entity(n);
 }
 
 fn drop_hung(e: &mut Entity, w: &mut World, creative: bool, whole: bool, by: Option<i32>) {
@@ -751,7 +1028,9 @@ fn drop_hung(e: &mut Entity, w: &mut World, creative: bool, whole: bool, by: Opt
     let name = e.name.clone();
     let mut frame = item_with_nothing(e);
     let Some(h) = &mut body(e).hung else { return };
-    let (held, p) = (h.item.take(), h.at);
+    let (held, p, odds) = (h.item.take(), h.at, h.drops);
+    // Things from a frame on a ceiling start a bit lower.
+    let at = if matches!(kind, entity::ITEM_FRAME | entity::GLOW_ITEM_FRAME) && h.face == Dir::Down { [at[0], at[1] + -0.25f32 as f64, at[2]] } else { at };
     crate::maps::out_of_frame(w, &held, p);
     if held.item != 0 {
         w.update_comparators(p, block::AIR);
@@ -761,9 +1040,11 @@ fn drop_hung(e: &mut Entity, w: &mut World, creative: bool, whole: bool, by: Opt
     }
     if whole && kind != entity::LEASH_KNOT {
         frame.set_name(name.as_ref());
-        w.spawn_item(at, frame);
+        w.let_fall(e, at, frame);
     }
-    w.spawn_item(at, held);
+    if odds.is_none_or(|n| e.rng.next_float() < n) {
+        w.let_fall(e, at, held);
+    }
 }
 
 fn item_with_nothing(e: &Entity) -> Stack {
@@ -777,13 +1058,7 @@ fn item_with_nothing(e: &Entity) -> Stack {
 pub fn used(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool, _at: V3) -> Did {
     let sneaking = e.flags.sneaking;
     if t.kind == entity::LEASH_KNOT {
-        let (p, me) = (state(t).hung.as_ref().map(|h| h.at), e.id);
-        if p.is_some_and(|_| super::mob::retie(w, me, t.id, !sneaking)) {
-            w.notice_here(ev::BLOCK_ATTACH, t.pos);
-            t.sound(w, sound::ITEM_LEAD_TIED, 1.0, 1.0);
-            return Did::Told;
-        }
-        return Did::Pass;
+        return super::lead::knot_used(t, e, w, off);
     }
     if t.kind == entity::CUSHION {
         if sneaking || !t.riders.is_empty() || !w.mount(e, t) {
@@ -820,6 +1095,17 @@ pub fn used(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool, _at: V3) -
             _ => Did::Pass,
         };
     }
+    if super::lead::tied_to(t, e, w) {
+        return Did::Told;
+    }
+    if e.p().inv.hand(off).is(item::SHEARS) && super::lead::snip(t, w, Some(e)) {
+        e.wear_down(w, if off { super::living::Gear::OffHand } else { super::living::Gear::Hand }, 1);
+        return Did::Done;
+    }
+    let did = super::lead::led(t, e, w, off);
+    if did.worked() {
+        return did;
+    }
     if state(t).items.is_some() && (sneaking || !t.riders.is_empty()) {
         return open(t, e, w);
     }
@@ -839,6 +1125,17 @@ fn use_frame(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool) -> Did {
     }
     let glow = t.kind == entity::GLOW_ITEM_FRAME;
     let creative = e.creative();
+    if state(t).hung.as_ref().is_some_and(|h| h.fixed) {
+        return Did::Pass;
+    }
+    if rare::on(Rare::Frame) {
+        let empty = state(t).hung.as_ref().is_some_and(|h| h.item.is_empty());
+        let held = if empty { e.p().inv.hand(off).with_count(1) } else { state(t).hung.as_ref().map_or(Stack::EMPTY, |h| h.item.clone()) };
+        if !held.is_empty() && w.rare(Some(e), Rare::Frame, rare::with_item(Event { screen: if empty { "place" } else { "rotate" }.into(), ..rare::about(t) }, &held)).is_none() {
+            crate::menu::resend(e, w);
+            return Did::Fail;
+        }
+    }
     let held = e.p().inv.hand_mut(off);
     let Some(h) = &mut body(t).hung else { return Did::Pass };
     let p = h.at;
@@ -882,7 +1179,11 @@ pub fn tick(e: &mut Entity, w: &mut World) {
     let v = body(e);
     v.hurt = (v.hurt - 1).max(0);
     v.damage = (v.damage - 1.0).max(0.0);
+    let from = e.pos;
     if is_cart(e.kind) { tick_cart(e, w) } else { tick_boat(e, w) }
+    if e.pos != from {
+        w.rarely(Some(e), Rare::MoveVehicle, |w, e| Event { to: Some(rare::spot(w, from)), ..e.map_or_else(rare::some, rare::about) });
+    }
 }
 
 fn tick_hung(e: &mut Entity, w: &mut World) {
@@ -898,16 +1199,16 @@ fn tick_hung(e: &mut Entity, w: &mut World) {
         crate::maps::in_frame(w, &it, at, face, &e.seen_by);
     }
     let Some(h) = &mut body(e).hung else { return };
-    if h.age % 101 != 0 {
+    if h.age % 101 != 0 || h.fixed {
         return;
     }
     let (p, b) = (h.at, e.aabb());
     let stays = match kind {
-        entity::LEASH_KNOT => w.get(p).tag(BlockTag::Fences) && super::mob::tied(w, e.id),
+        entity::LEASH_KNOT => w.get(p).tag(BlockTag::Fences),
         entity::CUSHION => cushion_stays(w, &b) && !super::physics::blocks_in(&b).any(|p| w.get(p).tag(BlockTag::Fire)),
         _ => state(e).hung.as_ref().is_some_and(|h| hangs(w, e.id, kind, h)),
     };
-    if !stays {
+    if !stays && (kind == entity::CUSHION || may_fall(e, w, "physics", None)) {
         e.removed = true;
         drop_hung(e, w, false, true, None);
     }
@@ -974,7 +1275,7 @@ fn on_rail(w: &World, at: V3) -> Option<V3> {
 
 fn top_speed(e: &Entity) -> f64 {
     let wet = e.in_water();
-    let base = if wet { 0.2 } else { 0.4 };
+    let base = e.whim.as_ref().and_then(|w| w.speed).unwrap_or(0.4) * if wet { 0.5 } else { 1.0 };
     if e.kind == entity::FURNACE_MINECART { base * if wet { 0.75 } else { 0.5 } } else { base }
 }
 
@@ -995,13 +1296,18 @@ fn tick_cart(e: &mut Entity, w: &mut World) {
     } else {
         let max = top_speed(e);
         e.vel = [e.vel[0].clamp(-max, max), e.vel[1], e.vel[2].clamp(-max, max)];
+        let by = |v: V3, k: Option<V3>, or: f64| k.map_or(scale(v, or), |k| [v[0] * k[0], v[1] * k[1], v[2] * k[2]]);
+        let (flying, derailed) = e.whim.as_ref().map_or((None, None), |w| (w.flying, w.derailed));
         if e.on_ground {
-            e.vel = scale(e.vel, 0.5);
+            e.vel = by(e.vel, derailed, 0.5);
         }
         e.travel(w, Mover::Own, e.vel);
         if !e.on_ground {
-            e.vel = scale(e.vel, 0.95f32 as f64);
+            e.vel = by(e.vel, flying, 0.95f32 as f64);
         }
+    }
+    if e.removed {
+        return;
     }
     e.moves.clear();
     let at = e.pos;
@@ -1010,9 +1316,9 @@ fn tick_cart(e: &mut Entity, w: &mut World) {
     bump_others(e, w);
     e.update_fluids(w);
     if e.in_lava() {
-        e.fall *= 0.5;
         e.ignite(300);
         e.hurt(w, Harm::plain(damage::LAVA), 4.0);
+        e.fall *= 0.5;
     }
     e.first_tick = false;
     match e.kind {
@@ -1164,7 +1470,7 @@ fn slow_down(e: &mut Entity, w: &World) {
             }
             0.96
         }
-        _ => if e.riders.is_empty() { 0.96 } else { 0.997 },
+        _ => if e.riders.is_empty() && !e.whim.as_ref().is_some_and(|w| w.rolls) { 0.96 } else { 0.997 },
     };
     e.vel = [e.vel[0] * keep, 0.0, e.vel[2] * keep];
     if wet {
@@ -1227,7 +1533,8 @@ fn burst(e: &mut Entity, w: &mut World, by: Option<i32>, speed2: f64) {
     }
     let power = 4.0 + e.rng.next_double() * 1.5 * speed2.sqrt().min(5.0);
     e.removed = true;
-    w.explode(&Blast { at: e.pos, power: power as f32, source: Some(e.id), owner: by, breaks: true, decay: w.env.rules.tnt_decay, ..Blast::default() });
+    let blast = Blast { at: e.pos, power: power as f32, source: Some(e.id), side: Some(e.uuid), cause: Some(e.kind), owner: by, breaks: true, fire: e.sets_fire(false), decay: w.env.rules.tnt_decay, ..Blast::default() };
+    w.lending(e, |w| w.explode(&blast));
 }
 
 /// A TNT cart that falls far explodes.
@@ -1238,21 +1545,29 @@ pub fn landed(e: &mut Entity, w: &mut World, far: f64) {
     }
 }
 
+fn may_bump(e: &mut Entity, w: &mut World, id: i32) -> bool {
+    w.rare_ok(Some(e), Rare::Bump, |w, e| Event { by: rare::who(w, Some(id)), ..e.map_or_else(rare::some, rare::about) })
+}
+
 fn bump_others(e: &mut Entity, w: &mut World) {
     let area = inflate(e.aabb(), [0.2f32 as f64, 0.0, 0.2f32 as f64]);
     let me = e.id;
     let picks = e.kind == entity::MINECART && flat2(e.vel) >= 0.01;
-    let near = w.entities.find(&area, |o| o.id != me && o.pushable() && (picks || is_cart(o.kind)));
+    let near = w.entities.find(&area, |o| o.id != me && o.pushable(w) && (picks || is_cart(o.kind)) && w.may_shove(e, o));
     for id in near {
         let Some(o) = w.entities.get(id) else { continue };
-        if e.riders.contains(&id) || o.vehicle == Some(me) {
+        if e.riders.contains(&id) || o.vehicle == Some(me) || !may_bump(e, w, id) {
             continue;
         }
+        let Some(o) = w.entities.get(id) else { continue };
         let stays_out = o.player().is_some() || o.kind == entity::IRON_GOLEM || is_cart(o.kind);
         if picks && !stays_out && e.riders.is_empty() && o.vehicle.is_none() && o.boarding == 0 {
             w.with_entity(id, |w, o| w.mount(o, e));
         } else {
-            w.with_entity(id, |_, o| bump(o, e));
+            let together = e.rides_with(w, id);
+            if let Some(o) = w.entities.get_mut(id) {
+                o.meets(e, together, true);
+            }
         }
     }
 }
@@ -1436,6 +1751,7 @@ fn tick_boat(e: &mut Entity, w: &mut World) {
         w.eject(e);
     }
     e.base_tick(w);
+    super::lead::tick(e, w);
     let driver = e.riders.first().and_then(|r| w.entities.get(*r)).is_some_and(|r| r.player().is_some());
     if driver {
         // The player's client moves the boat.
@@ -1447,15 +1763,17 @@ fn tick_boat(e: &mut Entity, w: &mut World) {
         e.travel(w, Mover::Own, e.vel);
     }
     e.touch_blocks(w);
+    e.touch_way(w);
     bubbles(e, w);
     paddle_sounds(e, w);
     let me = e.id;
     let area = inflate(e.aabb(), [0.2f32 as f64, -0.01f32 as f64, 0.2f32 as f64]);
-    for id in w.entities.find(&area, |o| o.id != me && o.pushable()) {
+    for id in w.entities.find(&area, |o| o.id != me && o.pushable(w) && w.may_shove(e, o)) {
         let Some(o) = w.entities.get(id) else { continue };
-        if o.riders.contains(&me) || e.riders.contains(&id) {
+        if o.riders.contains(&me) || e.riders.contains(&id) || !may_bump(e, w, id) {
             continue;
         }
+        let Some(o) = w.entities.get(id) else { continue };
         let boards = !driver
             && e.riders.len() < capacity(e)
             && o.vehicle.is_none()
@@ -1466,8 +1784,11 @@ fn tick_boat(e: &mut Entity, w: &mut World) {
             && !o.tag(EntityTag::CannotBePushedOntoBoats);
         if boards {
             w.with_entity(id, |w, o| w.mount(o, e));
-        } else if (o.aabb()[1] < e.aabb()[4]) && !o.is_boat() || o.aabb()[1] <= e.aabb()[1] {
-            e.shove(w, id);
+        } else {
+            let together = e.rides_with(w, id);
+            if let Some(o) = w.entities.get_mut(id) {
+                e.meets(o, together, true);
+            }
         }
     }
 }
@@ -1515,15 +1836,11 @@ fn float(e: &mut Entity, w: &World) {
 }
 
 /// `checkFallDamage` of boats: they never take any.
-pub fn boat_fell(e: &mut Entity, w: &World, by: f64, on_ground: bool) {
+pub fn boat_fell(e: &mut Entity) {
     let dy = e.vel[1];
     body(e).boat.last_dy = dy;
-    if e.vehicle.is_none() {
-        if on_ground {
-            e.fall = 0.0;
-        } else if by < 0.0 && !w.get(e.block().rel(Dir::Down)).is_water() {
-            e.fall -= by as f32 as f64;
-        }
+    if e.vehicle.is_none() && e.on_ground {
+        e.fall = 0.0;
     }
 }
 
@@ -1630,10 +1947,14 @@ pub fn moved(e: &mut Entity, w: &mut World, r: &mut Reader) -> Result<()> {
         v.set_ground(w, ground, Some(by));
         let now = v.pos;
         v.moves.push((from, now, Some(by)));
+        if w.loaded(v.block()) {
+            v.fell(w, by[1]);
+        }
         None
     });
     if let Some(v) = w.entities.get(id) {
-        e.pos = seat(v, e);
+        let (to, kind) = (seat(v, e), v.kind);
+        e.carried(kind, to);
         e.p().known_move = sub(e.pos, e.old);
     }
     if let Some(Some(p)) = back {
@@ -1646,6 +1967,12 @@ fn place_packet(v: &Entity) -> Writer {
     let mut p = Writer::packet(play_out::MOVE_VEHICLE);
     p.f64(v.pos[0]).f64(v.pos[1]).f64(v.pos[2]).f32(v.yaw).f32(v.pitch);
     p
+}
+
+/// Whether a player's client moves it.
+#[inline]
+pub fn steered(v: &Entity, w: &World) -> bool {
+    !v.riders.is_empty() && driver(v, w).and_then(|d| w.entities.get(d)).is_some_and(|d| d.player().is_some())
 }
 
 /// `getControllingPassenger`: who decides where `v` goes.
@@ -1661,12 +1988,12 @@ pub fn driver(v: &Entity, w: &World) -> Option<i32> {
         PIG => worn(SADDLE) && holds(item::CARROT_ON_A_STICK),
         STRIDER => worn(SADDLE) && holds(item::WARPED_FUNGUS_ON_A_STICK),
         HORSE | DONKEY | MULE | SKELETON_HORSE | ZOMBIE_HORSE | CAMEL | CAMEL_HUSK | NAUTILUS | ZOMBIE_NAUTILUS => worn(SADDLE),
-        HAPPY_GHAST => worn(BODY),
+        HAPPY_GHAST => worn(BODY) && super::ai::glad::waits(v) == 0,
         _ => v.is_boat(),
     };
     let ok = if r.player().is_some() { steers } else { super::mob::of(r).is_some() && !v.is_boat() && !r.tag(EntityTag::NonControllingRider) };
     ok.then_some(first)
 }
 
-crate::saved!(Vehicle { items, hurt, hurt_dir, damage, flipped, fuse, fuel, push, off, hung, beam, bottom });
-crate::saved!(Hung { at, face, half, item, turn, painting, colour, age });
+crate::saved!(Vehicle { items, hurt, hurt_dir, damage, flipped, fuse, fuel, push, off, hung, beam, bottom, shown, raised });
+crate::saved!(Hung { at, face, half, item, turn, painting, colour, age, fixed, drops });

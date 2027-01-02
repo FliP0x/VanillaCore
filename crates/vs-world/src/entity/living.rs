@@ -1,19 +1,23 @@
 //! Health, damage, status effects and the way living things move.
 
+use crate::rare::{self, Rare};
+use vs_plugin::kit::{Event, On};
 use crate::advance::{Blow, Feat, Snap};
 use super::physics::{Mover, Mover3, input_vector};
 use super::{Body, Entity, Harm, Pose};
-use crate::geo::{V3, flat2, grow, scale, sub, unit};
+use crate::geo::{V3, add, flat2, grow, scale, sub, unit};
 use crate::item::Stack;
 use crate::loot::{Case, Who};
 use crate::pos::{BlockPos, block_at};
+use crate::stats::Stat;
 use crate::world::World;
 use std::sync::LazyLock;
-use vs_data::ids::{BlockTag as T, DamageTag as D, EntityTag, Kind, Prop, attribute as attr, block, damage, effect, entity, play_out, sound};
+use vs_data::ids::{BlockTag as T, DamageTag as D, EntityTag, Kind, Prop, attribute as attr, block, custom_stat, damage, effect, entity, play_out, sound};
 use vs_data::{ATTRIBUTES, data};
 use vs_math::mth;
 use vs_math::random::RandomSource;
 use vs_net::Writer;
+use vs_net::nbt::Compound;
 
 /// Where an entity wears or holds things. Numbered as on the network.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,6 +38,10 @@ impl Gear {
     pub const ARMOR: [Gear; 4] = [Gear::Feet, Gear::Legs, Gear::Chest, Gear::Head];
 
     /// The slot an item belongs in, by the name in its `equippable` component.
+    pub fn name(self) -> &'static str {
+        ["mainhand", "offhand", "feet", "legs", "chest", "head", "body", "saddle"][self as usize]
+    }
+
     pub fn by_name(n: &str) -> Option<Gear> {
         Some(match n {
             "mainhand" => Gear::Hand,
@@ -100,7 +108,15 @@ pub struct Living {
     attrs: [f64; ATTRIBUTES],
     /// The attributes have to be worked out again.
     pub stale: bool,
+    /// How cold it was when the attributes were last worked out.
+    slowed_by: i32,
     pub shown_attrs: bool,
+    /// Soul speed boots are at work.
+    pub hurries: bool,
+    /// The block it stood in when the boots were last asked.
+    trod: Option<BlockPos>,
+    /// What enchantments of data packs are at work because of where it is: the slot, which one, and the how manieth.
+    pub charmed: Vec<(u8, u16, u8)>,
     pub jumping: bool,
     /// Keeps its speed in the air, as in a long jump.
     pub glides: bool,
@@ -150,6 +166,10 @@ impl Living {
             base: data().entities[kind as usize].attributes,
             attrs: data().entities[kind as usize].attributes,
             stale: true,
+            slowed_by: 0,
+            hurries: false,
+            trod: None,
+            charmed: Vec::new(),
             shown_attrs: false,
             jumping: false,
             jump_delay: 0,
@@ -277,8 +297,8 @@ pub static ENCHANTS: LazyLock<Enchantments> = LazyLock::new(|| {
 });
 
 /// How a modifier changes an attribute, in the order in which Mojang applies them.
-#[derive(Clone, Copy, PartialEq)]
-enum Op {
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Op {
     Add,
     Base,
     Total,
@@ -339,7 +359,7 @@ impl Entity {
         Gear::ALL.iter().map(|g| self.gear(*g).enchantment(Some(id))).max().unwrap_or(0)
     }
 
-    fn work_out_attributes(&mut self) {
+    pub(crate) fn work_out_attributes(&mut self) {
         let mut out = self.living.as_ref().map_or([0.0; ATTRIBUTES], |l| l.base);
         let mut mods: Vec<(u8, f64, Op)> = Vec::new();
         for g in Gear::ALL {
@@ -369,11 +389,19 @@ impl Entity {
                 }
             }
         }
+        crate::charms::attributes(self, &mut mods);
+        if self.living.as_ref().is_some_and(|l| l.hurries) {
+            let n = self.gear(Gear::Feet).enchantment(Some(ENCHANTS.soul_speed));
+            if n > 0 {
+                mods.push((attr::MOVEMENT_SPEED, (0.0405f32 + 0.0105f32 * (n - 1) as f32) as f64, Op::Add));
+                mods.push((attr::MOVEMENT_EFFICIENCY, 1.0, Op::Add));
+            }
+        }
         if self.is_baby() {
             // Young monsters are quick, young hoglins weak.
             use vs_data::ids::entity::*;
             match self.kind {
-                ZOMBIE | HUSK | DROWNED | ZOMBIE_VILLAGER | ZOMBIFIED_PIGLIN => mods.push((attr::MOVEMENT_SPEED, 0.5, Op::Base)),
+                ZOMBIE | HUSK | DROWNED | FROSTBITE | ZOMBIE_VILLAGER | ZOMBIFIED_PIGLIN => mods.push((attr::MOVEMENT_SPEED, 0.5, Op::Base)),
                 PIGLIN => mods.push((attr::MOVEMENT_SPEED, 0.2f32 as f64, Op::Base)),
                 HOGLIN | ZOGLIN => out[attr::ATTACK_DAMAGE as usize] = 0.5,
                 _ => {}
@@ -394,6 +422,9 @@ impl Entity {
             }
             (entity::SHULKER, Some(m)) if m.is(super::mob::bit::BUSY) => mods.push((attr::ARMOR, 20.0, Op::Add)),
             _ => {}
+        }
+        if self.frozen > 0 {
+            mods.push((attr::MOVEMENT_SPEED, (-0.05 * (self.frozen.min(140) as f32 / 140.0)) as f64, Op::Add));
         }
         let creative = self.player().is_some_and(|p| p.mode == crate::player::Mode::Creative);
         if creative {
@@ -432,7 +463,8 @@ impl Entity {
 
     /// Notices changed equipment, and tells others about it.
     pub fn check_gear(&mut self, w: &mut World) {
-        let mut changed = false;
+        let (mut changed, mut feet) = (false, false);
+        let mut told = (Vec::new(), Vec::new());
         for g in Gear::ALL {
             let Some(l) = &self.living else { return };
             if *self.gear(g) == l.shown_gear[g as usize] {
@@ -440,22 +472,69 @@ impl Entity {
             }
             let now = self.gear(g).clone();
             changed = true;
-            let was = l.shown_gear[g as usize].item;
-            if Gear::ARMOR.contains(&g) && was != now.item && self.ticks > 1 {
-                let on = !now.is_empty();
-                w.notice_at(if on { vs_data::ids::game_event::EQUIP } else { vs_data::ids::game_event::UNEQUIP }, self.pos, self, None);
+            feet |= g == if self.kind == entity::SULFUR_CUBE { Gear::Body } else { Gear::Feet };
+            if rare::on(Rare::Worn) && Gear::ARMOR.contains(&g) && self.player().is_some() {
+                let was = l.shown_gear[g as usize].clone();
+                let slot = format!("{g:?}").to_lowercase();
+                w.rarely(Some(&mut *self), Rare::Worn, |_, _| Event { screen: slot, data: rare::pack(&[was, now.clone()]), ..rare::some() });
+            }
+            let Some(l) = &self.living else { return };
+            let was = &l.shown_gear[g as usize];
+            if rare::on(Rare::Gear) {
+                told.0.push(format!("{g:?}").to_lowercase());
+                told.1.extend([was.clone(), now.clone()]);
+            }
+            // Wear alone does not make another item of it.
+            if (was.item != now.item || was.enchantments() != now.enchantments()) && self.ticks > 1 && !self.is_spectator() {
+                let part = &now.info().components["minecraft:equippable"];
+                let on = !now.is_empty() && !part.is_null();
+                if on && Gear::by_name(part["slot"].as_str().unwrap_or("")) == Some(g)
+                    && !self.flags.silent
+                    && let Some(s) = part["equip_sound"].as_str().and_then(vs_data::sound_id)
+                {
+                    let s = if s == sound::ENTITY_HORSE_SADDLE && g == Gear::Saddle { self.saddle_sound() } else { s };
+                    w.sound_at(None, self.pos, s, self.sound_source(), 1.0, 1.0);
+                }
+                if self.player().is_none() || Gear::ARMOR.contains(&g) {
+                    w.notice_at(if on { vs_data::ids::game_event::EQUIP } else { vs_data::ids::game_event::UNEQUIP }, self.pos, self, None);
+                }
             }
             if let Some(l) = &mut self.living {
                 l.shown_gear[g as usize] = now;
                 l.stale = true;
             }
         }
+        if !told.0.is_empty() {
+            w.rarely(Some(&mut *self), Rare::Gear, |_, e| Event { list: told.0, data: rare::pack(&told.1), ..e.map_or_else(rare::some, rare::about) });
+        }
         if changed {
             let now = self.gear_packet(true);
             self.tell(w, now);
         }
+        if changed && !feet {
+            crate::charms::moved(self, w);
+        }
+        if feet && self.ticks > 0 {
+            if let Some(l) = &mut self.living {
+                l.hurries = false;
+            }
+            self.trod(w);
+        }
         if self.living.as_ref().is_some_and(|l| l.stale) {
             self.work_out_attributes();
+        }
+    }
+
+    /// `Saddleable.getSaddleEquipSound`.
+    fn saddle_sound(&self) -> u16 {
+        match self.kind {
+            entity::PIG => sound::ENTITY_PIG_SADDLE,
+            entity::STRIDER => sound::ENTITY_STRIDER_SADDLE,
+            entity::CAMEL => sound::ENTITY_CAMEL_SADDLE,
+            entity::CAMEL_HUSK => sound::ENTITY_CAMEL_HUSK_SADDLE,
+            entity::NAUTILUS | entity::ZOMBIE_NAUTILUS if self.water.eyes => sound::ITEM_NAUTILUS_SADDLE_UNDERWATER_EQUIP,
+            entity::NAUTILUS | entity::ZOMBIE_NAUTILUS => sound::ITEM_NAUTILUS_SADDLE_EQUIP,
+            _ => sound::ENTITY_HORSE_SADDLE,
         }
     }
 
@@ -507,16 +586,23 @@ impl Entity {
 
     pub fn add_effect_with(&mut self, w: &mut World, new: Effect) -> bool {
         let undead = self.tag(EntityTag::Undead);
-        if self.kind == entity::WITHER {
-            return false;
-        }
-        if undead && matches!(new.kind, effect::POISON | effect::REGENERATION) || self.is_dead() {
+        let immune = match new.kind {
+            effect::INFESTED => self.tag(EntityTag::ImmuneToInfested),
+            effect::FREEZING => self.tag(EntityTag::ImmuneToFreezing),
+            effect::OOZING => self.tag(EntityTag::ImmuneToOozing),
+            effect::REGENERATION => self.tag(EntityTag::ImmuneToRegeneration),
+            effect::POISON => self.tag(EntityTag::ImmuneToPoison),
+            effect::WITHER => self.tag(EntityTag::ImmuneToWither),
+            effect::WEAKNESS => self.tag(EntityTag::ImmuneToWeakness),
+            _ => false,
+        };
+        if immune || self.kind == entity::WITHER || self.is_dead() {
             return false;
         }
         match new.kind {
             effect::INSTANT_HEALTH | effect::INSTANT_DAMAGE => {
                 if (new.kind == effect::INSTANT_HEALTH) != undead {
-                    self.heal((4 << new.level.min(28)).max(0) as f32);
+                    self.recover(w, (4 << new.level.min(28)).max(0) as f32, "potion");
                 } else {
                     self.hurt(w, Harm::plain(damage::MAGIC), (6 << new.level.min(28)) as f32);
                 }
@@ -531,8 +617,16 @@ impl Entity {
             _ => {}
         }
         let id = self.id;
-        let Some(l) = &mut self.living else { return false };
+        let mut fresh = false;
         let longer = |a: i32, b: i32| a < 0 && b >= 0 || b >= 0 && a > b;
+        if rare::on(Rare::Effect) {
+            let old = self.effect(new.kind).copied();
+            let same = old.is_some_and(|old| new.level < old.level || new.level == old.level && !longer(new.time, old.time));
+            if !same && !self.may_affect(w, old, Some(new)) {
+                return false;
+            }
+        }
+        let Some(l) = &mut self.living else { return false };
         match l.effects.iter_mut().find(|e| e.kind == new.kind) {
             Some(old) => {
                 if new.level < old.level || new.level == old.level && !longer(new.time, old.time) {
@@ -540,17 +634,30 @@ impl Entity {
                 }
                 *old = new;
             }
-            None => l.effects.push(new),
+            None => {
+                l.effects.push(new);
+                fresh = true;
+            }
         }
         l.stale = true;
         if new.kind == effect::ABSORPTION {
             l.absorption = l.absorption.max(4.0 * (new.level + 1) as f32);
         }
         if let Some(p) = self.player_mut() {
-            p.send(&effect_packet(id, &new));
+            p.send(&effect_packet(id, &new, fresh));
             w.feat(id, Feat::Affected(None));
         }
         self.show_effects();
+        let heard = match new.kind {
+            effect::BAD_OMEN => sound::EVENT_MOB_EFFECT_BAD_OMEN,
+            effect::TRIAL_OMEN => sound::EVENT_MOB_EFFECT_TRIAL_OMEN,
+            effect::RAID_OMEN => sound::EVENT_MOB_EFFECT_RAID_OMEN,
+            effect::FREEZING => sound::EVENT_MOB_EFFECT_FREEZING,
+            _ => return true,
+        };
+        if fresh {
+            self.sound_for_all(w, heard, 1.0, 1.0);
+        }
         true
     }
 
@@ -575,14 +682,37 @@ impl Entity {
         true
     }
 
-    pub fn clear_effects(&mut self) {
-        let all: Vec<u8> = self.living.iter().flat_map(|l| l.effects.iter().map(|e| e.kind)).collect();
-        all.into_iter().for_each(|k| _ = self.remove_effect(k));
+    /// Whether plugins let an effect come, change or go.
+    #[cold]
+    fn may_affect(&mut self, w: &mut World, old: Option<Effect>, new: Option<Effect>) -> bool {
+        let mut c = Compound::new();
+        for (k, e) in [("old", old), ("new", new)] {
+            if let Some(e) = e {
+                c.set(k, crate::paper::effect(&e));
+            }
+        }
+        let ev = rare::with_data(Event { screen: rare::why(), ..rare::about(self) }, c);
+        w.rare(Some(self), Rare::Effect, ev).is_some()
     }
 
-    fn show_effects(&mut self) {
+    /// `remove_effect`, if plugins let it.
+    pub fn lose_effect(&mut self, w: &mut World, kind: u8) -> bool {
+        if rare::on(Rare::Effect) {
+            let old = self.effect(kind).copied();
+            if old.is_some() && !self.may_affect(w, old, None) {
+                return false;
+            }
+        }
+        self.remove_effect(kind)
+    }
+
+    pub fn clear_effects(&mut self, w: &mut World) {
+        let all: Vec<u8> = self.living.iter().flat_map(|l| l.effects.iter().map(|e| e.kind)).collect();
+        all.into_iter().for_each(|k| _ = self.lose_effect(w, k));
+    }
+
+    pub(crate) fn show_effects(&mut self) {
         self.flags.invisible = self.effect(effect::INVISIBILITY).is_some() || self.is_spectator();
-        self.flags.glowing = self.effect(effect::GLOWING).is_some();
     }
 
     fn tick_effects(&mut self, w: &mut World) {
@@ -598,14 +728,15 @@ impl Entity {
                 step <= 0 || ticks % step == 0
             };
             match e.kind {
-                effect::REGENERATION if every(50) => self.heal(1.0),
+                effect::REGENERATION if every(50) => self.recover(w, 1.0, "effect"),
                 effect::POISON if every(25) && self.living.as_ref().is_some_and(|l| l.health > 1.0) => {
                     self.hurt(w, Harm::plain(damage::MAGIC), 1.0);
                 }
                 effect::WITHER if every(40) => _ = self.hurt(w, Harm::plain(damage::WITHER), 1.0),
+                effect::FREEZING if self.can_freeze() => self.frozen = (self.frozen + 1).min(140),
                 effect::HUNGER => {
-                    if let Some(p) = self.player_mut() {
-                        p.exhaust(0.005 * (n + 1) as f32);
+                    if self.player().is_some() {
+                        self.tire(w, 0.005 * (n + 1) as f32, "HUNGER_EFFECT");
                     }
                 }
                 effect::BAD_OMEN | effect::RAID_OMEN => crate::raid::omen(self, w, &e),
@@ -618,6 +749,11 @@ impl Entity {
                 }
                 if e.time == 0 || e.kind == effect::ABSORPTION && l.absorption <= 0.0 {
                     let kind = e.kind;
+                    // It is over, whatever plugins say to it.
+                    if rare::on(Rare::Effect) {
+                        let old = *e;
+                        rare::because("expiration", || self.may_affect(w, Some(old), None));
+                    }
                     self.remove_effect(kind);
                 }
             }
@@ -635,15 +771,25 @@ impl Entity {
         }
     }
 
+    /// The breath of a nautilus keeps the air as it is, everything else fills it up.
+    fn breath_refills(&self) -> bool {
+        self.effect(effect::BREATH_OF_THE_NAUTILUS).is_none() || self.effect(effect::WATER_BREATHING).is_some() || self.effect(effect::CONDUIT_POWER).is_some()
+    }
+
+    /// `isWearingFreezeImmuneWearables`.
+    pub fn dressed_warmly(&self) -> bool {
+        Gear::ARMOR.into_iter().chain([Gear::Body]).any(|g| self.gear(g).tag(vs_data::ids::ItemTag::FreezeImmuneWearables))
+    }
+
     pub fn can_freeze(&self) -> bool {
-        let warm = |g| self.gear(g).tag(vs_data::ids::ItemTag::FreezeImmuneWearables);
-        !self.is_spectator() && !self.tag(EntityTag::FreezeImmuneEntityTypes) && !super::ai::sulfur::full(self) && !Gear::ALL.into_iter().any(warm)
+        let burns = self.fire > 0 && !self.fire_immune();
+        !burns && !self.is_spectator() && !self.tag(EntityTag::ImmuneToFreezing) && !super::ai::sulfur::full(self) && !self.dressed_warmly()
     }
 
     /// `isInvulnerableTo`.
     pub fn immune_to(&self, w: &World, kind: u8) -> bool {
         let is = |t| data().damage_tag(t, kind);
-        if self.removed || self.away || (self.flags.invulnerable && !is(D::BypassesInvulnerability)) || self.fire_immune() && is(D::IsFire) {
+        if self.removed || self.away || (self.untouchable() && !is(D::BypassesInvulnerability)) || self.fire_immune() && is(D::IsFire) {
             return true;
         }
         if is(D::IsFall) && self.tag(EntityTag::FallDamageImmune) {
@@ -652,6 +798,12 @@ impl Entity {
         match self.kind {
             entity::WITHER | entity::WITHER_SKELETON if kind == damage::WITHER => return true,
             _ => {}
+        }
+        if is(D::BurnFromStepping) && !is(D::BypassesInvulnerability) && self.gear(Gear::Feet).enchantment(Some(ENCHANTS.frost_walker)) > 0 {
+            return true;
+        }
+        if crate::charms::immune(w, self, kind) {
+            return true;
         }
         let Some(p) = self.player() else { return false };
         let r = &w.env.rules;
@@ -675,6 +827,14 @@ impl Entity {
         {
             return done;
         }
+        // Also what players do to themselves counts.
+        if self.player().is_some()
+            && let Some(f) = by.foe(w).map(|f| (f.uuid, f.player)).or(by.by.filter(|b| *b == self.id).map(|_| (self.uuid, true)))
+            && f.1
+            && (!w.env.rules.pvp || w.env.board.spares(self.uuid, f.0))
+        {
+            return false;
+        }
         let back = self.hit_back(w, &by, amount);
         if back {
             amount = 1000.0;
@@ -692,8 +852,19 @@ impl Entity {
                     _ => amount,
                 };
             }
-            if amount == 0.0 {
+            if amount == 0.0 && !w.pelts {
                 return false;
+            }
+        }
+        if w.heeds(On::Hurt) {
+            let (by_kind, harm) = (by.kind, by);
+            let by = by.foe(w).map(|f| crate::plugins::foe(w, &f));
+            let text = data().entries("damage_type").get(by_kind as usize).map(|n| n.to_string()).unwrap_or_default();
+            let ev = Event { target: Some(crate::plugins::being(self)), by, number: amount as f64, text, list: self::direct(w, &harm), ..crate::plugins::event(On::Hurt) };
+            match crate::plugins::ask(Some(self), w, ev) {
+                Ok(ev) if ev.number as f32 != amount => amount = ev.number as f32,
+                Ok(_) => {}
+                Err(_) => return false,
             }
         }
         if matches!(self.kind, entity::WOLF | entity::PARROT) {
@@ -728,7 +899,7 @@ impl Entity {
         let mut amount = amount.max(0.0);
         let dealt = amount;
         let blocked = self.block_with_shield(w, &by, amount);
-        amount -= blocked;
+        amount -= blocked.unwrap_or(0.0);
         if is(D::IsFreezing) && self.tag(EntityTag::FreezeHurtsExtraTypes) {
             amount *= 5.0;
         }
@@ -739,9 +910,10 @@ impl Entity {
         if !amount.is_finite() {
             amount = f32::MAX;
         }
+        let spared = self.most_spared();
         let Some(l) = &mut self.living else { return false };
         let mut full = true;
-        if l.cooldown > 10 && !is(D::BypassesCooldown) {
+        if l.cooldown > spared / 2 && !is(D::BypassesCooldown) {
             if amount <= l.last_hurt {
                 return false;
             }
@@ -751,7 +923,7 @@ impl Entity {
             self.lose_health(w, &by, more);
         } else {
             l.last_hurt = amount;
-            l.cooldown = 20;
+            l.cooldown = spared;
             l.hurt_time = 10;
             self.lose_health(w, &by, amount);
         }
@@ -778,15 +950,18 @@ impl Entity {
             w.upset.push(super::ai::nether::Upset::Hurt(self.id, f.id));
         }
         if full {
-            if blocked <= 0.0 {
+            if blocked.is_none() {
                 self.show_damage(w, &by);
+            } else {
+                let pitch = 0.8 + self.rng.next_float() * 0.4;
+                w.sound_at(None, self.pos, sound::ITEM_SHIELD_BLOCK, self.sound_source(), 1.0, pitch);
             }
-            if !is(D::NoImpact) && (blocked <= 0.0 || amount > 0.0) {
+            if !is(D::NoImpact) && (blocked.is_none() || amount > 0.0) {
                 self.sync_vel = true;
             }
-            if !is(D::NoKnockback) && !(blocked > 0.0 && amount <= 0.0) {
+            if !is(D::NoKnockback) && !(blocked.is_some() && amount <= 0.0) {
                 let (x, z) = self.default_knockback(w, &by, amount);
-                if blocked <= 0.0 && self.player().is_some() {
+                if blocked.is_none() && self.player().is_some() {
                     // `indicateDamage`: the screen tilts away from where it came from.
                     let side = vs_math::mth::atan2(z, x) * 180.0 / std::f32::consts::PI as f64 - self.yaw as f64;
                     let mut p = Writer::packet(play_out::HURT_ANIMATION);
@@ -808,18 +983,29 @@ impl Entity {
         } else if full && self.plated(by.kind) {
             let pitch = self.spread() * 0.2 + if self.is_baby() { 1.5 } else { 1.0 };
             self.sound(w, sound::ITEM_WOLF_ARMOR_DAMAGE, 0.4, pitch);
-        } else if full {
+        } else if full && !is(D::NoHurtSound) {
             self.voice(w, if self.player().is_some() { hurt_voice(by.kind) } else { Voice::Hurt });
+        }
+        if full && by.kind == damage::THORNS && !self.flags.silent {
+            use crate::update::Source;
+            let from = if self.player().is_some() { Source::Players } else { Source::Hostile };
+            w.sound_at(None, self.pos, sound::ENCHANT_THORNS_HIT, from, 1.0, 1.0);
+        }
+        if blocked.is_none() || amount > 0.0 {
+            self.swarm(w);
+        }
+        if let Some(n) = blocked.filter(|n| *n < f32::MAX) {
+            self.count(Stat::general(custom_stat::DAMAGE_BLOCKED_BY_SHIELD), tenths(n));
         }
         if w.env.achievements {
             if self.player().is_some() {
-                w.feat(self.id, Feat::WasHurt(Blow::of(w, &by), blocked > 0.0));
+                w.feat(self.id, Feat::WasHurt(Blow::of(w, &by), blocked.is_some()));
             }
             if let Some(f) = by.foe(w).filter(|f| f.player) {
                 w.feat(f.id, Feat::Hurt(Blow::of(w, &by), dealt));
             }
         }
-        blocked <= 0.0 || amount > 0.0
+        blocked.is_none() || amount > 0.0
     }
 
     /// Whether wolf armour takes this in place of the wolf.
@@ -862,28 +1048,49 @@ impl Entity {
             if let Some(e) = self.effect(effect::RESISTANCE)
                 && !is(D::BypassesResistance)
             {
+                let old = n;
                 n = (n * (25 - (e.level + 1) * 5) as f32 / 25.0).max(0.0);
+                self.tell_of(w, by, old - n, Some(custom_stat::DAMAGE_RESISTED), custom_stat::DAMAGE_DEALT_RESISTED);
             }
             if n > 0.0 && !is(D::BypassesEnchantments) {
                 let guard = self.protection(by.kind);
-                n *= 1.0 - (guard as f32).clamp(0.0, 20.0) / 25.0;
+                let guard = crate::charms::change_by_all(w, crate::charms::What::Protection, self, guard as f32, crate::charms::Around::blow(w, self, None, by));
+                n *= 1.0 - guard.clamp(0.0, 20.0) / 25.0;
             }
             if self.kind == entity::WITCH {
                 n = if by.by == Some(self.id) { 0.0 } else if is(D::WitchResistantTo) { n * 0.15 } else { n };
             }
         }
         let Some(l) = &mut self.living else { return };
-        let soaked = n.min(l.absorption);
-        l.absorption -= soaked;
-        n -= soaked;
+        // In this order, so that boundless damage leaves the yellow hearts, as in Mojang's game.
+        let left = (n - l.absorption).max(0.0);
+        let soaked = n - left;
+        l.absorption = (l.absorption - soaked).max(0.0);
+        n = left;
         if n != 0.0 {
             l.health = (l.health - n).max(0.0);
+        }
+        self.tell_of(w, by, soaked, Some(custom_stat::DAMAGE_ABSORBED), custom_stat::DAMAGE_DEALT_ABSORBED);
+        if n != 0.0 {
+            self.count(Stat::general(custom_stat::DAMAGE_TAKEN), tenths(n));
             w.notice_at(vs_data::ids::game_event::ENTITY_DAMAGE, self.pos, self, None);
             let Some(_) = &self.living else { return };
             let tired = data().damages[by.kind as usize].exhaustion;
             if let Some(p) = self.player_mut() {
                 p.exhaust(tired);
             }
+        }
+    }
+
+    /// Counts damage that did not get through, for the player it spared or else for the one who dealt it.
+    fn tell_of(&mut self, w: &mut World, by: &Harm, n: f32, own: Option<u8>, dealt: u8) {
+        if n <= 0.0 || n >= f32::MAX {
+            return;
+        }
+        if let (Some(p), Some(own)) = (self.player_mut(), own) {
+            p.counts.add(Stat::general(own), tenths(n));
+        } else if let Some(f) = by.foe(w).filter(|f| f.player) {
+            w.count(f.id, Stat::general(dealt), tenths(n));
         }
     }
 
@@ -909,21 +1116,25 @@ impl Entity {
     }
 
     /// Shields stop hits from the front.
-    fn block_with_shield(&mut self, w: &mut World, by: &Harm, amount: f32) -> f32 {
-        let Some(u) = self.living.as_ref().and_then(|l| l.using.as_ref()) else { return 0.0 };
+    pub fn block_with_shield(&mut self, w: &mut World, by: &Harm, amount: f32) -> Option<f32> {
+        let u = self.living.as_ref().and_then(|l| l.using.as_ref())?;
         let raised = u.stack.is(vs_data::ids::item::SHIELD) && u.total - u.left >= 5;
-        if !raised || amount <= 0.0 || data().damage_tag(D::BypassesShield, by.kind) {
-            return 0.0;
+        if !raised || amount <= 0.0 && !w.pelts || data().damage_tag(D::BypassesShield, by.kind) {
+            return None;
         }
         let from = by.at.or_else(|| by.direct.and_then(|d| w.entities.get(d)).map(|d| d.pos));
-        let Some(from) = from else { return 0.0 };
         let look = super::look_vector(self.head, 0.0);
-        let mut d = sub(from, self.pos);
+        let mut d = sub(from?, self.pos);
         d[1] = 0.0;
         if crate::geo::dot(unit(d), look) <= 0.0 {
-            return 0.0;
+            return None;
+        }
+        if amount <= 0.0 {
+            return Some(0.0);
         }
         let slot = if u.off_hand { Gear::OffHand } else { Gear::Hand };
+        let shield = u.stack.item;
+        self.count(Stat::used(shield), 1);
         if amount >= 3.0 {
             self.wear_down(w, slot, 1 + amount.floor() as i32);
         }
@@ -931,8 +1142,35 @@ impl Entity {
         if let Some(l) = &mut self.living {
             l.blocked_at = now;
         }
-        w.sound_at(None, self.pos, sound::ITEM_SHIELD_BLOCK, self.sound_source(), 1.0, 0.8 + self.rng.next_float() * 0.4);
-        amount
+        if !data().damage_tag(D::IsProjectile, by.kind) && self.player().is_some() {
+            self.lose_shield(w, by, shield);
+        }
+        Some(amount)
+    }
+
+    /// `BlocksAttacks.disable`: after a blow with an axe nobody can block for a while.
+    fn lose_shield(&mut self, w: &mut World, by: &Harm, shield: u16) {
+        let who = by.foe(w).filter(|f| f.living && by.direct.is_none_or(|d| d == f.id));
+        let seconds = match who {
+            Some(f) => f.breaks,
+            None => 0.0,
+        };
+        let part = data().items[shield as usize].components["minecraft:blocks_attacks"]["disable_cooldown_scale"].as_f64().unwrap_or(1.0) as f32;
+        let mut ticks = (seconds * part * 20.0).round() as i32;
+        if ticks <= 0 {
+            return;
+        }
+        if rare::on(Rare::Shield) {
+            let ev = Event { number: ticks as f64, by: rare::behind(w, by), ..rare::some() };
+            match w.rare(Some(&mut *self), Rare::Shield, ev) {
+                Some(ev) => ticks = ev.number as i32,
+                None => return,
+            }
+        }
+        crate::interact::cool_down(self, w, shield, ticks);
+        crate::interact::stop_using(self);
+        let pitch = 0.8 + w.rng.next_float() * 0.4;
+        w.sound_at(None, self.pos, sound::ITEM_SHIELD_BREAK, self.sound_source(), 0.8, pitch);
     }
 
     fn show_damage(&mut self, w: &mut World, by: &Harm) {
@@ -963,7 +1201,20 @@ impl Entity {
         {
             return super::ai::sulfur::kick(self, w, &f, power, x, z, damage, extra);
         }
+        if !rare::on(Rare::Knock) {
+            return self.knock_back(power, x, z);
+        }
+        let (before, sync) = (self.vel, self.needs_sync);
         self.knock_back(power, x, z);
+        let push = sub(self.vel, before);
+        if push == [0.0; 3] {
+            return;
+        }
+        let ev = Event { to: Some(rare::vector(push)), by: rare::behind(w, by), number: power, ..rare::about(self) };
+        match w.rare(Some(self), Rare::Knock, ev) {
+            Some(ev) => self.vel = add(before, ev.to.map_or(push, |t| [t.x, t.y, t.z])),
+            None => (self.vel, self.needs_sync) = (before, sync),
+        }
     }
 
     pub fn knock_back(&mut self, power: f64, mut x: f64, mut z: f64) {
@@ -987,19 +1238,25 @@ impl Entity {
         }
         let totem = vs_data::ids::item::TOTEM_OF_UNDYING;
         let Some(g) = [Gear::Hand, Gear::OffHand].into_iter().find(|g| self.gear(*g).is(totem)) else { return false };
+        if w.heeds(On::Saved) && !crate::plugins::agreed(self, w, On::Saved, crate::plugins::being(self), None, "") {
+            return false;
+        }
         if let Some(s) = self.gear_mut(g) {
             s.shrink(1);
         }
         if self.player().is_some() {
+            self.count(Stat::used(totem), 1);
             w.feat(self.id, Feat::Saved(totem));
         }
         if let Some(l) = &mut self.living {
             l.health = 1.0;
         }
-        self.clear_effects();
-        self.add_effect(w, effect::REGENERATION, 900, 1);
-        self.add_effect(w, effect::ABSORPTION, 100, 1);
-        self.add_effect(w, effect::FIRE_RESISTANCE, 800, 0);
+        rare::because("totem", || {
+            self.clear_effects(w);
+            self.add_effect(w, effect::REGENERATION, 900, 1);
+            self.add_effect(w, effect::ABSORPTION, 100, 1);
+            self.add_effect(w, effect::FIRE_RESISTANCE, 800, 0);
+        });
         self.event_all(w, 35);
         true
     }
@@ -1009,6 +1266,15 @@ impl Entity {
         if self.removed || std::mem::replace(&mut l.dead, true) {
             return;
         }
+        let mut passing = crate::player::Passing::default();
+        if self.player().is_some() && w.heeds(On::Dying) {
+            let Some(p) = crate::player::passing(self, w, &by) else {
+                self.stay_alive();
+                return;
+            };
+            passing = p;
+        }
+        let Some(l) = &mut self.living else { return };
         l.using = None;
         let slayer = l.killer.filter(|_| l.credit > 0).or(l.attacker.filter(|_| self.ticks - l.attacked_at <= 100));
         w.slain.extend(slayer.filter(|k| *k != self.id));
@@ -1022,10 +1288,38 @@ impl Entity {
                 }
             }
         }
+        w.score_death(self, slayer);
+        let slain_by = slayer.and_then(|k| w.entities.get(k)).map(crate::plugins::being);
+        if let Some(k) = slayer {
+            if let Some(kind) = w.entities.get(k).map(|k| k.kind) {
+                self.count(Stat::killed_by(kind), 1);
+            }
+            if k != self.id {
+                w.count(k, Stat::general(if self.player().is_some() { custom_stat::PLAYER_KILLS } else { custom_stat::MOB_KILLS }), 1);
+            }
+        }
+        // Whoever dealt the last blow is not always the one who gets the points for it.
+        if let Some(f) = by.foe(w).filter(|f| f.player && self.player().is_none()) {
+            w.count(f.id, Stat::killed(self.kind), 1);
+        }
         if self.player().is_some() {
-            crate::player::died(self, w, by);
+            crate::player::died(self, w, by, passing);
+            if w.heeds(On::Died) {
+                let ev = Event { target: Some(crate::plugins::being(self)), by: slain_by, ..crate::plugins::event(On::Died) };
+                crate::plugins::tell(Some(self), w, ev);
+            }
         } else {
-            super::mob::died(self, w, by);
+            if w.heeds(On::Dying) {
+                if !self.die_with_plugins(w, by, slain_by.clone()) {
+                    return;
+                }
+            } else {
+                super::mob::died(self, w, by);
+            }
+            if w.heeds(On::Killed) {
+                let ev = Event { target: Some(crate::plugins::being(self)), by: slain_by, ..crate::plugins::event(On::Killed) };
+                crate::plugins::tell(Some(self), w, ev);
+            }
         }
         w.notice_at(vs_data::ids::game_event::ENTITY_DIE, self.pos, self, None);
         self.event_all(w, 3);
@@ -1036,8 +1330,44 @@ impl Entity {
         }
     }
 
-    /// Loot and experience of a killed mob.
-    pub fn drop_loot(&mut self, w: &mut World, by: &Harm, experience: i32) {
+    /// Plugins do not let them die.
+    pub(crate) fn stay_alive(&mut self) {
+        if let Some(l) = &mut self.living {
+            l.dead = false;
+            l.health = l.health.max(1.0);
+        }
+    }
+
+    /// Collects what a mob leaves instead of dropping it, for plugins to change or refuse.
+    fn die_with_plugins(&mut self, w: &mut World, by: Harm, slayer: Option<vs_plugin::kit::Being>) -> bool {
+        let worn = Gear::ALL.map(|g| self.gear(g).clone());
+        let before = w.caught.replace(Default::default());
+        super::mob::died(self, w, by);
+        let Some((drops, xp)) = std::mem::replace(&mut w.caught, before) else { return true };
+        let ev = Event {
+            target: Some(crate::plugins::being(self)),
+            by: slayer.or_else(|| by.foe(w).map(|f| crate::plugins::foe(w, &f))),
+            screen: data().entries("damage_type").get(by.kind as usize).cloned().unwrap_or_default(),
+            number: xp as f64,
+            list: direct(w, &by),
+            data: crate::paper::pack_items(&drops),
+            ..crate::plugins::event(On::Dying)
+        };
+        let Ok(ev) = crate::plugins::ask(Some(self), w, ev) else {
+            self.stay_alive();
+            for (g, s) in Gear::ALL.into_iter().zip(worn) {
+                self.gear_mut(g).into_iter().for_each(|t| *t = s.clone());
+            }
+            return false;
+        };
+        let drops = if ev.list.iter().any(|f| f == "other drops") { crate::paper::unpack_items(&ev.data) } else { drops };
+        drops.into_iter().for_each(|s| w.spawn_item(self.pos, s));
+        w.spawn_experience(self.pos, ev.number as i32);
+        true
+    }
+
+    /// What the list of loot for its kind gives.
+    pub fn drop_loot_of(&mut self, w: &mut World, by: &Harm) {
         let by_player = self.living.as_ref().is_some_and(|l| l.credit > 0);
         if w.env.rules.mob_drops && !self.is_child() {
             let case = Case {
@@ -1047,17 +1377,31 @@ impl Entity {
                 direct: if by.direct == by.by { by.foe(w).map(|f| f.who) } else { by.direct.and_then(|b| w.entities.get(b)).map(|e| e.describe(w)) },
                 by_player,
                 damage: Some(by.kind),
+                others: [Some(self.id), by.by, by.direct],
+                me: Some(self),
                 ..Case::default()
             };
-            for s in w.loot(&format!("entities/{}", self.info().name), &case) {
+            let own = self.whim.as_ref().and_then(|w| Some((w.loot.clone()?, w.loot_seed)));
+            let all = match own {
+                Some((l, 0)) => w.loot(&l, &case),
+                Some((l, seed)) => w.seeded_loot(&l, seed, &case).0,
+                None => w.loot(&format!("entities/{}", self.info().name), &case),
+            };
+            for s in all {
                 w.spawn_item(self.pos, s);
             }
         }
+    }
+
+    /// Loot and experience of a killed mob.
+    pub fn drop_loot(&mut self, w: &mut World, by: &Harm, experience: i32) {
+        let by_player = self.living.as_ref().is_some_and(|l| l.credit > 0);
+        self.drop_loot_of(w, by);
         for g in Gear::ALL {
             let keep = super::mob::drops_gear(self, g, by_player);
             if let Some(s) = self.gear_mut(g) {
                 let s = s.take();
-                if keep && !s.is_empty() && s.enchantment(Some(ENCHANTS.vanishing)) == 0 {
+                if keep && !s.is_empty() && !crate::charms::vanishes(&s) {
                     w.spawn_item(self.pos, s);
                 }
             }
@@ -1080,7 +1424,15 @@ impl Entity {
             let spared = (0..n).filter(|_| (!armor || self.rng.next_float() >= 0.6) && self.rng.next_int_bounded(level + 1) > 0).count() as i32;
             n -= spared;
         }
+        if crate::charms::any() {
+            n = crate::charms::change(w, crate::charms::What::Wear, self.gear(g), n as f32, Default::default()) as i32;
+        }
         let (who, worn_by_player) = (self.id, self.player().is_some());
+        if worn_by_player && n > 0 && rare::on(Rare::WearItem) && self.gear(g).max_damage() > 0 {
+            let ev = rare::with_item(Event { number: n as f64, ..rare::some() }, self.gear(g));
+            let Some(ev) = w.rare(Some(self), Rare::WearItem, ev) else { return };
+            n = ev.number as i32;
+        }
         let Some(s) = self.gear_mut(g) else { return };
         if n <= 0 || s.is_empty() || s.max_damage() == 0 {
             return;
@@ -1090,7 +1442,12 @@ impl Entity {
         }
         let d = s.damage() + n;
         if d >= s.max_damage() {
+            let (what, broken) = (s.item, s.with_count(1));
             s.shrink(1);
+            if worn_by_player {
+                w.rarely(Some(self), Rare::BreakItem, |_, _| rare::with_item(rare::some(), &broken));
+            }
+            self.count(Stat::broken(what), 1);
             let code = match g {
                 Gear::Hand => 47,
                 Gear::OffHand => 48,
@@ -1117,8 +1474,11 @@ impl Entity {
         for r in self.riders.clone() {
             w.with_entity(r, |w, r| r.land(w, far, factor, by));
         }
-        if self.living.is_none() || self.tag(EntityTag::FallDamageImmune) || self.player().is_some_and(|p| p.mode.may_fly()) {
+        if self.living.is_none() || self.tag(EntityTag::FallDamageImmune) || self.player().is_some_and(|p| p.mode.may_fly() || p.let_fly) {
             return false;
+        }
+        if far >= 2.0 {
+            self.count(Stat::general(custom_stat::FALL_ONE_CM), (far * 100.0).round() as i32);
         }
         let y = self.pos[1];
         if let Some(p) = self.player_mut()
@@ -1166,9 +1526,16 @@ impl Entity {
         if self.living.is_none() {
             return;
         }
+        crate::charms::tick(self, w);
         if !self.is_dead() {
             if self.in_wall(w) {
                 self.hurt(w, Harm::plain(damage::IN_WALL), 1.0);
+            } else if self.player().is_some() && !w.env.border().has_box(&self.aabb()) {
+                let b = w.env.border();
+                let (far, damage) = (b.distance(self.pos[0], self.pos[2]) + b.safe, b.damage);
+                if far < 0.0 && damage > 0.0 {
+                    self.hurt(w, Harm::plain(damage::OUTSIDE_BORDER), (-far * damage).floor().max(1.0) as f32);
+                }
             }
             let bubble = || w.get(block_at(self.eyes())).is(block::BUBBLE_COLUMN);
             if self.water.eyes && !bubble() {
@@ -1176,25 +1543,33 @@ impl Entity {
                     || super::ai::sulfur::full(self)
                     || self.effect(effect::WATER_BREATHING).is_some()
                     || self.effect(effect::CONDUIT_POWER).is_some()
+                    || self.effect(effect::BREATH_OF_THE_NAUTILUS).is_some()
                     || self.player().is_some_and(|p| p.mode.invulnerable());
                 if !breathes {
                     let bonus = self.attr(attr::OXYGEN_BONUS);
                     if bonus <= 0.0 || self.rng.next_double() < 1.0 / (bonus + 1.0) {
-                        self.air -= 1;
+                        self.set_air(w, self.air - 1);
                     }
                     if self.air <= -20 {
-                        self.air = 0;
+                        self.set_air(w, 0);
                         self.event_all(w, 67);
                         self.hurt(w, Harm::plain(damage::DROWN), 2.0);
                     }
-                } else if self.air < 300 {
-                    self.air = (self.air + 4).min(300);
+                } else if self.air < self.most_air() && !super::ai::dries_out(self.kind) && self.breath_refills() {
+                    self.set_air(w, (self.air + 4).min(self.most_air()));
                 }
                 if self.vehicle.and_then(|v| w.entities.get(v)).is_some_and(|v| v.tag(EntityTag::DismountsUnderwater)) {
                     w.dismount(self);
                 }
-            } else if self.air < 300 {
-                self.air = (self.air + 4).min(300);
+            } else if self.air < self.most_air() && !super::ai::dries_out(self.kind) {
+                self.set_air(w, (self.air + 4).min(self.most_air()));
+            }
+            let here = self.block();
+            if let Some(l) = &mut self.living
+                && l.trod != Some(here)
+            {
+                l.trod = Some(here);
+                self.trod(w);
             }
         }
         let Some(l) = &mut self.living else { return };
@@ -1228,27 +1603,47 @@ impl Entity {
             }
         } else if time >= 20 {
             self.event_all(w, 60);
+            super::mob::split(self, w);
+            self.part(w);
             self.removed = true;
         }
     }
 
-    /// Freezing in powder snow.
+    /// Freezing in powder snow or from the effect of that name.
     pub fn tick_frost(&mut self, w: &mut World) {
-        if !self.in_powder_snow || !self.can_freeze() {
+        let chilled = self.effect(effect::FREEZING).is_some();
+        if self.frozen > 0 && (!self.in_powder_snow && !chilled || !self.can_freeze()) {
             self.frozen = (self.frozen - 2).max(0);
         }
-        if self.ticks % 40 == 0 && self.frozen >= 140 && self.can_freeze() {
-            self.hurt(w, Harm::plain(damage::FREEZE), 1.0);
+        if let Some(l) = &mut self.living
+            && l.slowed_by != self.frozen
+        {
+            l.slowed_by = self.frozen;
+            self.work_out_attributes();
+        }
+        if self.frozen >= 140 && self.ticks % 40 == 0 && self.can_freeze() {
+            self.hurt(w, Harm::plain(damage::FREEZE), if chilled { 1.5 } else { 1.0 });
         }
     }
 
     /// `pushEntities`: living things do not like to share their place.
     pub fn push_others(&mut self, w: &mut World) {
-        if self.is_spectator() || self.living.as_ref().is_some_and(|l| l.sleeping.is_some()) {
+        // While the game is frozen, players go on, but leave others alone.
+        if self.is_spectator() || self.flags.apart || self.player().is_some() && w.env.still {
             return;
         }
         let id = self.id;
-        let near = w.entities.find(&self.aabb(), |o| o.id != id && o.pushable());
+        let (mine, kind) = (self.pos, self.kind);
+        let near = w.entities.find(&self.aabb(), |o| {
+            o.id != id
+                && match kind {
+                    entity::BAT => false,
+                    // They only get into the way of carts.
+                    entity::ARMOR_STAND => o.kind == entity::MINECART && crate::geo::dist2(mine, o.pos) <= 0.2,
+                    _ => o.pushable(w),
+                }
+                && w.may_shove(self, o)
+        });
         if near.is_empty() {
             return;
         }
@@ -1259,20 +1654,38 @@ impl Entity {
                 self.hurt(w, Harm::plain(damage::CRAMMING), 6.0);
             }
         }
+        let movable = self.pushable(w);
         for o in near {
-            if self.kind == entity::WARDEN {
-                super::ai::warden::bumped(self, w, o);
+            match kind {
+                entity::WARDEN if !self.has_bit(super::mob::bit::NO_AI) => super::ai::warden::bumped(self, w, o),
+                entity::IRON_GOLEM => super::ai::golem_bumped(self, w, o),
+                entity::PARROT if w.entities.player(o).is_some() => continue,
+                _ => {}
             }
-            self.shove(w, o);
+            let together = self.rides_with(w, o);
+            if let Some(o) = w.entities.get_mut(o) {
+                o.meets(self, together, movable);
+            }
             if self.kind == entity::SULFUR_CUBE {
                 w.with_entity(o, |w, o| super::ai::sulfur::burns(self, w, o));
             }
         }
     }
 
-    pub fn pushable(&self) -> bool {
-        let still = matches!(self.kind, entity::BAT | entity::ARMOR_STAND | entity::ENDER_DRAGON | entity::SHULKER);
-        self.living.is_some() && !still && !self.is_dead() && !self.is_spectator() || self.is_vehicle_kind()
+    pub fn pushable(&self, w: &World) -> bool {
+        use entity::*;
+        if self.flags.apart {
+            return false;
+        }
+        match self.kind {
+            BAT | ARMOR_STAND | ENDER_DRAGON | SHULKER => false,
+            PARROT => true,
+            // Even dead ones.
+            k if super::vehicle::is_horse(k) => self.riders.is_empty(),
+            CREAKING if super::mob::of(self).and_then(|m| m.more.as_ref()).is_some_and(|m| m.frozen) => false,
+            WARDEN if matches!(self.pose, Pose::Digging | Pose::Emerging) => false,
+            _ => self.living.is_some() && !self.is_dead() && !self.is_spectator() && !self.climbing(w) || self.is_vehicle_kind(),
+        }
     }
 
     pub fn climbing(&self, w: &World) -> bool {
@@ -1291,16 +1704,32 @@ impl Entity {
         below.is(block::LADDER) && below.val(Prop::Facing) == s.val(Prop::Facing)
     }
 
-    fn jump_power(&self, w: &World) -> f32 {
+    fn jump_power(&self, w: &World, share: f32) -> f32 {
         let here = w.get(self.block()).block_info().jump;
         let below = self.floor_block(w).block_info().jump;
         let f = if here == 1.0 { below } else { here };
         let boost = self.effect(effect::JUMP_BOOST).map_or(0.0, |e| 0.1 * (e.level + 1) as f32);
-        self.attr(attr::JUMP_STRENGTH) as f32 * f + boost
+        self.attr(attr::JUMP_STRENGTH) as f32 * share * f + boost
     }
 
-    pub fn jump(&mut self, w: &World) {
-        let power = self.jump_power(w);
+    /// Changes how much air is left, if no plugin says otherwise.
+    pub fn set_air(&mut self, w: &mut World, n: i32) {
+        if n == self.air {
+            return;
+        }
+        if !rare::on(Rare::Air) {
+            self.air = n;
+        } else if let Some(ev) = w.rare_ok_ev(self, Rare::Air, n) {
+            self.air = ev;
+        }
+    }
+
+    pub fn jump(&mut self, w: &mut World) {
+        if self.player().is_none() && !w.rare_ok(Some(&mut *self), Rare::MobJump, |_, e| e.map_or_else(rare::some, rare::about)) {
+            return;
+        }
+        let (share, push) = if self.kind == entity::RABBIT { super::ai::hop_power(self) } else { (1.0, false) };
+        let power = self.jump_power(w, share);
         if power <= 1.0e-5 {
             return;
         }
@@ -1315,33 +1744,50 @@ impl Entity {
             self.vel[0] += -mth::sin(a) as f64 * 0.2;
             self.vel[2] += mth::cos(a) as f64 * 0.2;
         }
+        if push && crate::geo::flat2(self.vel) < 0.01 {
+            let up = if self.is_baby() { 0.5 } else { 1.5 };
+            self.vel = crate::geo::add(self.vel, super::physics::input_vector([0.0, up, 1.0], 0.1, self.yaw));
+        }
         self.needs_sync = true;
     }
 
-    /// `aiStep` from the jump on, for everything the server moves itself.
-    pub fn tick_movement(&mut self, w: &mut World) {
+    /// `aiStep` up to where a mob thinks: tiny speeds end, and what it wanted to do last fades a little.
+    pub fn ease_off(&mut self) {
         for a in 0..3 {
             if self.vel[a].abs() < 0.003 {
                 self.vel[a] = 0.0;
             }
         }
-        let shallow = self.shallow();
+        if let Some(l) = &mut self.living {
+            l.input[0] *= 0.98f32 as f64;
+            l.input[2] *= 0.98f32 as f64;
+        }
+    }
+
+    /// `aiStep` from the jump on, for everything the server moves itself.
+    pub fn tick_movement(&mut self, w: &mut World) {
+        let least = if self.on_ground { self.shallow() } else { 0.0 };
         let Some(l) = &mut self.living else { return };
         l.jump_delay = (l.jump_delay - 1).max(0);
         if l.jumping {
-            let (water, lava) = (self.water.height, self.lava.height);
-            let h = if lava > 0.0 { lava } else { water };
-            let wet = water > 0.0 && h > 0.0;
-            if wet && (!self.on_ground || h > shallow) || lava > 0.0 && (!self.on_ground || lava > shallow) {
-                if self.kind == entity::MAGMA_CUBE && water <= 0.0 {
+            let (water, lava) = (self.water.height > least, self.lava.height > least);
+            if water || lava {
+                if self.kind == entity::MAGMA_CUBE && !water {
                     self.vel[1] = (0.22 + self.m().size as f32 * 0.05) as f64;
                     self.needs_sync = true;
                 } else {
-                    self.vel[1] += 0.04f32 as f64;
+                    self.vel[1] += match self.kind {
+                        entity::BEE => 0.01,
+                        k if super::ai::floats(k) => 0.04f32 as f64,
+                        _ => 0.3,
+                    };
                 }
-            } else if (self.on_ground || wet && h <= shallow) && l.jump_delay == 0 {
+            } else if self.on_ground && l.jump_delay == 0 {
                 l.jump_delay = 10;
                 self.jump(w);
+                if self.kind == entity::RABBIT {
+                    self.event(w, 1);
+                }
             }
         } else {
             l.jump_delay = 0;
@@ -1349,7 +1795,7 @@ impl Entity {
         if self.effect(effect::SLOW_FALLING).is_some() || self.effect(effect::LEVITATION).is_some() {
             self.fall = 0.0;
         }
-        let input = self.living.as_ref().map_or([0.0; 3], |l| [l.input[0] * 0.98, l.input[1], l.input[2] * 0.98]);
+        let input = self.living.as_ref().map_or([0.0; 3], |l| l.input);
         if super::ai::drift(self, w, input) {
             // Fish, squids and ghasts move in their own way.
         } else if self.in_water() || self.in_lava() && self.kind != entity::STRIDER {
@@ -1360,13 +1806,20 @@ impl Entity {
         }
         self.touch_blocks(w);
         self.tick_frost(w);
-        self.push_others(w);
+        if !w.env.still || self.player().is_none() {
+            self.push_others(w);
+        }
+        if self.kind == entity::RABBIT {
+            super::ai::end_hop(self);
+        }
     }
 
     /// `getFluidJumpThreshold`.
     fn shallow(&self) -> f64 {
         if self.kind == entity::SULFUR_CUBE {
             self.height as f64 * 0.2
+        } else if self.kind == entity::BREEZE {
+            self.eye as f64
         } else if self.eye < 0.4 {
             0.0
         } else {
@@ -1374,7 +1827,7 @@ impl Entity {
         }
     }
 
-    fn fall_speed(&self) -> f64 {
+    pub fn fall_speed(&self) -> f64 {
         let g = self.gravity();
         if self.vel[1] <= 0.0 && self.effect(effect::SLOW_FALLING).is_some() { g.min(0.01) } else { g }
     }
@@ -1384,6 +1837,9 @@ impl Entity {
     }
 
     fn walk(&mut self, w: &mut World, input: V3) {
+        if self.kind == entity::ARMOR_STAND && self.no_physics {
+            return;
+        }
         let below = self.ground_block(w, 0.500001);
         let grip = if self.on_ground { eased(w.get(below).block_info().friction, self.attr(attr::FRICTION_MODIFIER)) } else { 1.0 };
         let own = self.living.as_ref().map_or(0.0, |l| l.speed);
@@ -1410,7 +1866,7 @@ impl Entity {
             Some(e) => up += (0.05 * (e.level + 1) as f64 - up) * 0.2,
             None => up -= self.fall_speed(),
         }
-        if self.living.as_ref().is_some_and(|l| l.glides) {
+        if self.slides() || self.living.as_ref().is_some_and(|l| l.glides) {
             self.vel[1] = up;
             return;
         }
@@ -1436,10 +1892,18 @@ impl Entity {
             self.soar(w);
         } else {
             self.walk(w, [0.0; 3]);
-            self.flags.gliding = false;
+            self.glide(w, false);
         }
         if flying {
             self.vel[1] = rise * 0.6;
+        }
+    }
+
+    /// Begins or ends flying with elytra, if plugins let it.
+    #[inline]
+    pub fn glide(&mut self, w: &mut World, on: bool) {
+        if self.flags.gliding != on && w.rare_ok(Some(&mut *self), Rare::Glide, |_, e| Event { number: on as i32 as f64, ..e.map_or_else(rare::some, rare::about) }) {
+            self.flags.gliding = on;
         }
     }
 
@@ -1481,7 +1945,12 @@ impl Entity {
             if falling && (v - 0.005).abs() >= 0.003 && (v - g / 16.0).abs() < 0.003 { -0.003 } else { v - g / 16.0 }
         };
         if self.in_water() {
-            let mut slow = if self.flags.sprinting { 0.9 } else { 0.8f32 };
+            let mut slow = match self.kind {
+                _ if self.flags.sprinting => 0.9,
+                entity::POLAR_BEAR => 0.98,
+                entity::SKELETON_HORSE => 0.96,
+                _ => 0.8f32,
+            };
             let mut speed = 0.02f32;
             let mut skill = self.attr(attr::WATER_MOVEMENT_EFFICIENCY) as f32;
             if !self.on_ground {
@@ -1515,7 +1984,8 @@ impl Entity {
             self.vel[1] -= g / 4.0;
         }
         // Climbs out of the fluid when there is room above the edge.
-        if self.hit_wall {
+        let eager = self.living.as_ref().is_some_and(|l| l.jumping) || self.flags.swimming;
+        if self.hit_wall && (eager || super::vehicle::driver(self, w).is_some()) {
             let up = self.vel[1] + 0.6f32 as f64 - self.pos[1] + old;
             let b = crate::geo::shifted(self.aabb(), [self.vel[0], up, self.vel[2]]);
             if w.is_free(&grow(b, 0.0), Mover3::of(self), self.id) && !w.any_liquid(&b) {
@@ -1542,11 +2012,11 @@ impl Entity {
     }
 }
 
-/// The `update_mob_effect` packet.
-pub fn effect_packet(id: i32, e: &Effect) -> Writer {
+/// The `update_mob_effect` packet. `blend` lets it come on slowly.
+pub fn effect_packet(id: i32, e: &Effect, blend: bool) -> Writer {
     let mut w = Writer::packet(play_out::UPDATE_MOB_EFFECT);
     w.varint(id).varint(e.kind as i32).varint(e.level).varint(e.time);
-    w.u8(e.ambient as u8 | (e.visible as u8) << 1 | (e.visible as u8) << 2 | 8);
+    w.u8(e.ambient as u8 | (e.visible as u8) << 1 | (e.visible as u8) << 2 | (blend as u8) << 3);
     w
 }
 
@@ -1575,6 +2045,11 @@ fn cheer(kind: u16) -> Option<u16> {
     }
 }
 
+/// Statistics count damage in tenths.
+pub fn tenths(n: f32) -> i32 {
+    (n * 10.0).round() as i32
+}
+
 fn hurt_voice(kind: u8) -> Voice {
     let is = |t| data().damage_tag(t, kind);
     if is(D::IsFire) {
@@ -1595,6 +2070,11 @@ impl Entity {
         if let (Voice::Ambient, Some((s, loud))) = (v, super::ai::habits::ambient(self, w)) {
             let pitch = self.spread() * 0.2 + if self.is_baby() { 1.5 } else { 1.0 };
             return self.sound(w, s, loud, pitch);
+        }
+        match self.words(w, v) {
+            Ok(None) => return,
+            Ok(Some(s)) => return self.say(w, s),
+            Err(()) => {}
         }
         let s = if self.player().is_some() {
             Some(match v {
@@ -1621,10 +2101,7 @@ impl Entity {
             }
         };
         if let Some(s) = s {
-            let base = if self.is_baby() { 1.5 } else { 1.0 };
-            let pitch = self.spread() * 0.2 + base;
-            let loud = if super::ai::sulfur::is_cube(self.kind) { super::ai::sulfur::volume(self) } else { self.info().volume };
-            self.sound(w, s, loud, pitch);
+            self.say(w, s);
         }
     }
 }
@@ -1664,19 +2141,36 @@ impl Entity {
     }
 
     /// A player comes back: a new body with the old id.
-    pub fn resume_after_respawn(&mut self) {
+    pub fn resume_after_respawn(&mut self, keep: bool) {
         let info = self.info();
-        self.living = Some(Box::new(Living::new(self.kind)));
+        let mut new = Living::new(self.kind);
+        if let Some(old) = &self.living {
+            new.base = old.base;
+        }
+        self.living = Some(Box::new(new));
+        self.work_out_attributes();
+        let full = self.attr(attr::MAX_HEALTH) as f32;
+        if let Some(l) = &mut self.living {
+            l.health = full;
+        }
         (self.width, self.height, self.eye, self.pose) = (info.width, info.height, info.eye, super::Pose::Standing);
-        (self.fall, self.fire, self.frozen, self.air) = (0.0, 0, 0, 300);
+        (self.fall, self.fire, self.frozen, self.air) = (0.0, 0, 0, self.most_air());
         (self.vel, self.stuck) = ([0.0; 3], [0.0; 3]);
         (self.flags, self.vehicle, self.boarding) = (super::Flags::default(), None, 0);
         self.riders.clear();
         self.moves.clear();
         (self.removed, self.first_tick) = (false, true);
-        self.p().resume_after_respawn();
+        self.p().resume_after_respawn(keep);
     }
 }
 
 crate::saved!(Effect { kind, time, level, ambient, visible });
 crate::saved!(Living { health, absorption, cooldown, last_hurt, hurt_time, death_time, effects, gear, base, sleeping, arrows });
+
+/// What dealt a blow itself, like an arrow, as plugins want to know it.
+pub(crate) fn direct(w: &World, by: &Harm) -> Vec<String> {
+    match by.direct.filter(|d| by.by != Some(*d)).and_then(|d| w.entities.get(d)) {
+        Some(e) => vec![crate::paper::uuid_text(e.uuid), data().entities[e.kind as usize].name.clone()],
+        None => Vec::new(),
+    }
+}

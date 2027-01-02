@@ -16,7 +16,9 @@ use vs_net::nbt::{Compound, Nbt};
 use vs_net::{Reader, Writer};
 
 /// Numbers of blocks only mean something for one version of the game.
-const HEAD: &[u8] = b"VanillaCore history 1, 26.3\n";
+const HEAD: &[u8] = b"VanillaCore history 1, 26.4.1\n";
+/// Those of 26.3 are translated.
+const OLD_HEAD: &[u8] = b"VanillaCore history 1, 26.3\n";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum How {
@@ -152,8 +154,11 @@ fn decode(d: &[u8], world: Dimension) -> Option<Entry> {
 
 /// The entries in a file, and where the last whole one ends.
 fn records(d: &[u8]) -> (Vec<&[u8]>, usize) {
+    records_after(d, HEAD.len())
+}
+
+fn records_after(d: &[u8], mut at: usize) -> (Vec<&[u8]>, usize) {
     let mut all = Vec::new();
-    let mut at = HEAD.len();
     while let Some(n) = d.get(at..at + 4) {
         let n = u32::from_le_bytes([n[0], n[1], n[2], n[3]]) as usize;
         let Some(r) = d.get(at + 4..).and_then(|d| d.get(..n)).filter(|r| r.len() >= 16) else { break };
@@ -184,7 +189,7 @@ struct Files {
 
 impl Files {
     fn path(&self, d: Dimension, x: i32, z: i32) -> PathBuf {
-        self.folder.join(d.name()).join(format!("{x}.{z}.log"))
+        self.folder.join(d.name().replace(':', "/")).join(format!("{x}.{z}.log"))
     }
 
     fn flush(&mut self) {
@@ -232,8 +237,8 @@ impl Files {
     fn trail(&mut self, since: u32) -> Vec<Entry> {
         self.flush();
         let mut out = Vec::new();
-        for d in Dimension::ALL {
-            let Ok(list) = std::fs::read_dir(self.folder.join(d.name())) else { continue };
+        for d in Dimension::all() {
+            let Ok(list) = std::fs::read_dir(self.folder.join(d.name().replace(':', "/"))) else { continue };
             for p in list.filter_map(|f| Some(f.ok()?.path())).filter(|p| p.extension().is_some_and(|e| e == "log")) {
                 let Ok(data) = std::fs::read(&p) else { continue };
                 if data.starts_with(HEAD) {
@@ -249,8 +254,8 @@ impl Files {
     /// Drops what is too old, and what a crash left half written.
     fn tidy(&self) {
         let oldest = now().saturating_sub(self.days as u32 * 86400);
-        for d in Dimension::ALL {
-            let Ok(list) = std::fs::read_dir(self.folder.join(d.name())) else { continue };
+        for d in Dimension::all() {
+            let Ok(list) = std::fs::read_dir(self.folder.join(d.name().replace(':', "/"))) else { continue };
             for p in list.filter_map(|f| Some(f.ok()?.path())).filter(|p| p.extension().is_some_and(|e| e == "log")) {
                 if let Err(e) = tidy_file(&p, oldest) {
                     crate::warning!("cannot tidy up the history {}: {e}", p.display());
@@ -260,8 +265,45 @@ impl Files {
     }
 }
 
+/// Puts the numbers of this version into an entry of 26.3. All else in it goes by name.
+fn translate(r: &mut [u8]) -> Option<()> {
+    let mut from = Reader::new(r);
+    // Time, place and how.
+    from.bytes(17).ok()?;
+    from.str(64).ok()?;
+    let block = from.u8().ok()? == 0;
+    let at = r.len() - from.remaining().len();
+    if block {
+        for i in [at, at + 4] {
+            let n = r.get_mut(i..i + 4)?;
+            let old = i32::from_be_bytes([n[0], n[1], n[2], n[3]]);
+            n.copy_from_slice(&(vs_data::moved::state(old)?.0 as i32).to_be_bytes());
+        }
+    }
+    Some(())
+}
+
+/// A file of 26.3 as this version writes it.
+fn renew(d: &[u8]) -> Vec<u8> {
+    let mut out = HEAD.to_vec();
+    for r in records_after(d, OLD_HEAD.len()).0 {
+        let mut r = r.to_vec();
+        if translate(&mut r).is_some() {
+            out.extend((r.len() as u32).to_le_bytes());
+            out.extend(r);
+        }
+    }
+    out
+}
+
 fn tidy_file(p: &Path, oldest: u32) -> io::Result<()> {
-    let d = std::fs::read(p)?;
+    let mut d = std::fs::read(p)?;
+    if d.starts_with(OLD_HEAD) {
+        d = renew(&d);
+        let part = p.with_extension("tmp");
+        std::fs::write(&part, &d)?;
+        std::fs::rename(&part, p)?;
+    }
     if !d.starts_with(HEAD) {
         // From another version of the game, or not begun properly.
         return std::fs::remove_file(p);
@@ -357,5 +399,43 @@ impl Drop for Keeper {
         if let Some(t) = self.thread.take() {
             _ = t.join();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn history_of_26_3() {
+        crate::load(std::path::Path::new("../../reference/26.4.1")).unwrap();
+        let folder = std::env::temp_dir().join(format!("vs-history-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let p = folder.join("0.0.log");
+        let entry = Entry {
+            time: now(),
+            world: Dimension::Overworld,
+            at: BlockPos::new(1, 2, 3),
+            who: "Somebody".into(),
+            how: How::Hand,
+            // 26.3: a jukebox without a record, and a warped door.
+            what: What::Block { old: State(8634), new: State(24935), data: None },
+        };
+        let goods = Entry { what: What::Goods { stack: Stack::new(vs_data::ids::item::STONE, 3), inside: false }, ..entry.clone() };
+        let mut d = OLD_HEAD.to_vec();
+        encode(&entry, &mut d);
+        encode(&goods, &mut d);
+        std::fs::write(&p, &d).unwrap();
+        for _ in 0..2 {
+            tidy_file(&p, 0).unwrap();
+            let d = std::fs::read(&p).unwrap();
+            assert!(d.starts_with(HEAD));
+            let l: Vec<Entry> = records(&d).0.into_iter().filter_map(|r| decode(r, Dimension::Overworld)).collect();
+            let What::Block { old, new, .. } = &l[0].what else { panic!() };
+            assert_eq!(*old, vs_data::default_state(vs_data::ids::block::JUKEBOX));
+            assert!(new.is(vs_data::ids::block::WARPED_DOOR));
+            assert_eq!(l[1], goods);
+        }
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 }

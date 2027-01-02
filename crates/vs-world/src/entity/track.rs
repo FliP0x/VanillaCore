@@ -1,5 +1,7 @@
 //! What clients get to know about entities.
 
+use crate::rare::{self, Rare};
+use vs_plugin::kit::Event;
 use super::living::Gear;
 use super::{Body, Entity, Pose};
 use crate::geo::{V3, dist2, sub};
@@ -26,9 +28,12 @@ pub struct Sent {
     since_teleport: i32,
     ticks: i32,
     riders: Vec<i32>,
+    leash: Option<i32>,
     /// Set by entities whose exact place matters, such as falling blocks next to a wall.
     pub precise: bool,
     values: Vec<(u8, Val)>,
+    /// A display changed, or has to start again.
+    anew: bool,
     section: Option<(i32, i32, i32)>,
 }
 
@@ -45,8 +50,8 @@ pub enum Val {
     MaybePos(Option<BlockPos>),
     State(State),
     Pose(Pose),
-    /// Colours of the effect particles.
-    Effects(Vec<i32>),
+    /// Particles of effects: kind, and whether they are faint.
+    Effects(Vec<(u8, bool)>),
     Arm(bool),
     Dir(crate::pos::Dir),
     /// Type number, then the value already encoded.
@@ -54,7 +59,7 @@ pub enum Val {
 }
 
 impl Val {
-    fn write(&self, w: &mut Writer) {
+    pub fn write(&self, w: &mut Writer) {
         match self {
             Val::Byte(v) => _ = w.varint(0).u8(*v),
             Val::Int(v) => _ = w.varint(1).varint(*v),
@@ -77,7 +82,24 @@ impl Val {
             Val::State(s) => _ = w.varint(14).varint(s.0 as i32),
             Val::Effects(l) => {
                 w.varint(17).varint(l.len() as i32);
-                l.iter().for_each(|c| _ = w.varint(vs_data::ids::particle::ENTITY_EFFECT as i32).i32(*c));
+                for (kind, faint) in l {
+                    use vs_data::ids::particle;
+                    let own = match *kind {
+                        effect::OOZING => particle::ITEM_SLIME,
+                        effect::INFESTED => particle::INFESTED,
+                        effect::WEAVING => particle::ITEM_COBWEB,
+                        effect::WIND_CHARGED => particle::SMALL_GUST,
+                        effect::TRIAL_OMEN => particle::TRIAL_OMEN,
+                        effect::RAID_OMEN => particle::RAID_OMEN,
+                        effect::FREEZING => particle::FREEZING,
+                        k => {
+                            let alpha = if *faint { 38 } else { 255 };
+                            w.varint(particle::ENTITY_EFFECT as i32).i32(effect_colour(k) | alpha << 24);
+                            continue;
+                        }
+                    };
+                    w.varint(own as i32);
+                }
             }
             Val::Pose(p) => _ = w.varint(20).varint(*p as i32),
             Val::Dir(d) => _ = w.varint(12).varint(*d as i32),
@@ -118,6 +140,17 @@ pub fn effect_colour(kind: u8) -> i32 {
         effect::CONDUIT_POWER => 0x1DC2D1,
         effect::DOLPHINS_GRACE => 0x88A3BE,
         effect::DARKNESS => 0x292721,
+        effect::INSTANT_HEALTH | effect::SATURATION => 16262179,
+        effect::INSTANT_DAMAGE => 11101546,
+        effect::HERO_OF_THE_VILLAGE => 4521796,
+        effect::TRIAL_OMEN => 1484454,
+        effect::RAID_OMEN => 14565464,
+        effect::WIND_CHARGED => 12438015,
+        effect::WEAVING => 7891290,
+        effect::OOZING => 10092451,
+        effect::INFESTED => 9214860,
+        effect::BREATH_OF_THE_NAUTILUS => 65518,
+        effect::FREEZING => 10415854,
         _ => 0x0B6138,
     }
 }
@@ -143,7 +176,7 @@ impl Entity {
         out.push((3, Val::Bool(f.name_shown)));
         out.push((4, Val::Bool(f.silent)));
         out.push((5, Val::Bool(f.no_gravity)));
-        out.push((6, Val::Pose(self.pose)));
+        out.push((6, Val::Pose(self.shown_pose())));
         out.push((7, Val::Int(self.frozen)));
         if let Some(l) = &self.living {
             let hand = l.using.as_ref().map_or(0, |u| 1 | (u.off_hand as u8) << 1);
@@ -151,7 +184,7 @@ impl Entity {
             out.push((9, Val::Float(l.health)));
             let shown = l.effects.iter().filter(|e| e.visible);
             // Full opacity, or a faint one for effects of beacons.
-            out.push((10, Val::Effects(shown.map(|e| effect_colour(e.kind) | if e.ambient { 38 << 24 } else { 255 << 24 }).collect())));
+            out.push((10, Val::Effects(shown.map(|e| (e.kind, e.ambient)).collect())));
             out.push((11, Val::Bool(!l.effects.is_empty() && l.effects.iter().all(|e| e.ambient))));
             out.push((14, Val::MaybePos(l.sleeping)));
         }
@@ -180,8 +213,10 @@ impl Entity {
             Body::Cloud(c) => c.values(out),
             Body::Bolt(_) | Body::Fangs(_) => {}
             Body::Drop(d) => out.push((8, Val::Item(d.item.clone()))),
-            Body::Eye(_) => out.push((8, Val::Item(Stack::new(vs_data::ids::item::ENDER_EYE, 1)))),
+            Body::Eye(b) => out.push((8, Val::Item(b.item.clone()))),
             Body::Show(s) => s.values(out),
+            Body::Display(d) => d.values(out),
+            Body::Touch(t) => t.values(out),
             Body::Plain => {}
         }
     }
@@ -224,9 +259,35 @@ impl Entity {
         w
     }
 
+    /// Whether clients assume this as long as they are told nothing else.
+    fn is_usual(&self, v: &(u8, Val), scratch: &mut Writer) -> bool {
+        match v {
+            (0, Val::Byte(0)) | (2, Val::Text(None)) | (3..=5, Val::Bool(false)) | (6, Val::Pose(Pose::Standing)) | (7, Val::Int(0)) => true,
+            // Health always comes along.
+            (9, Val::Float(_)) if self.living.is_some() => false,
+            _ if self.player().is_some() => match v {
+                (1, Val::Int(300)) | (8 | 16, Val::Byte(0)) | (11, Val::Bool(false)) | (14, Val::MaybePos(None)) | (15, Val::Arm(true)) | (18, Val::Int(0)) => true,
+                (10, Val::Effects(l)) => l.is_empty(),
+                (17, Val::Float(hearts)) => *hearts == 0.0,
+                (19 | 20, Val::Raw(_, b)) => b[..] == [0],
+                _ => false,
+            },
+            _ => {
+                scratch.0.clear();
+                v.1.write(scratch.u8(v.0));
+                self.info().defaults.get(v.0 as usize).is_some_and(|d| *d == scratch.0)
+            }
+        }
+    }
+
     /// Everything a client needs to show the entity.
     fn introduce(&self) -> Vec<Bytes> {
-        let mut out = vec![Writer::packet(play_out::BUNDLE_DELIMITER), self.add_packet(), self.value_packet(&self.sent.values)];
+        let mut out = vec![Writer::packet(play_out::BUNDLE_DELIMITER), self.add_packet()];
+        let mut scratch = Writer::new();
+        let told: Vec<_> = self.sent.values.iter().filter(|v| !self.is_usual(v, &mut scratch)).cloned().collect();
+        if !told.is_empty() {
+            out.push(self.value_packet(&told));
+        }
         if self.living.is_some() {
             out.push(self.attribute_packet());
             if Gear::ALL.iter().any(|g| !self.gear(*g).is_empty()) {
@@ -235,6 +296,9 @@ impl Entity {
         }
         if !self.riders.is_empty() {
             out.push(self.riders_packet());
+        }
+        if self.sent.leash.is_some() {
+            out.push(super::lead::leash_packet(self.id, self.sent.leash));
         }
         out.push(Writer::packet(play_out::BUNDLE_DELIMITER));
         if self.kind == vs_data::ids::entity::WITHER {
@@ -287,7 +351,19 @@ impl Entity {
             self.sent.riders.clone_from(&self.riders);
             out.push(self.riders_packet());
         }
-        let dirty = !self.known_item() && {
+        if self.leash() != self.sent.leash {
+            self.sent.leash = self.leash();
+            out.push(super::lead::leash_packet(self.id, self.sent.leash));
+        }
+        if let Body::Display(d) = &mut self.body
+            && std::mem::take(&mut d.starts)
+            && let Some(v) = self.sent.values.get_mut(8)
+        {
+            // Told again even if it is the same, since that is what makes clients begin.
+            v.1 = Val::Bool(false);
+            self.sent.anew = true;
+        }
+        let dirty = (std::mem::take(&mut self.sent.anew) || !self.is_known()) && {
             scratch.clear();
             self.values(scratch);
             *scratch != self.sent.values
@@ -350,8 +426,9 @@ impl Entity {
             let mut w = Writer::packet(play_out::ENTITY_POSITION_SYNC);
             w.varint(self.id).varint(0);
             self.pos.iter().for_each(|c| _ = w.f64(*c));
-            w.f32(self.yaw).f32(self.pitch).bool(self.on_ground);
+            w.f32(self.yaw).f32(self.pitch).f32(self.head).bool(self.on_ground);
             out.push(w);
+            s.head = angle(self.head);
             s.pos = self.pos;
             (s.yaw, s.pitch) = (yaw, pitch);
         } else if moved {
@@ -408,14 +485,18 @@ impl Entity {
     /// The first of the values below: what can be seen of the state.
     fn state_bits(&self) -> u8 {
         let f = &self.flags;
-        let burning = self.fire > 0 && !self.fire_immune();
-        let bits = [burning, f.sneaking, false, f.sprinting, f.swimming, f.invisible, f.glowing, f.gliding];
+        let burning = self.looks_burning();
+        let glowing = f.glowing || self.effect(vs_data::ids::effect::GLOWING).is_some();
+        let bits = [burning, f.sneaking, false, f.sprinting, f.swimming, f.invisible, glowing, f.gliding];
         bits.iter().enumerate().fold(0, |b, (i, on)| b | (*on as u8) << i)
     }
 
-    /// Whether an item has the values that clients know. There are often thousands, and nearly always they have.
-    fn known_item(&self) -> bool {
-        let (Body::Item(i), [bits, air, name, shown, silent, still, pose, frozen, stack]) = (&self.body, &self.sent.values[..]) else { return false };
+    /// Whether an item or a display has the values that clients know. There are often thousands, and nearly always they have.
+    fn is_known(&self) -> bool {
+        if !matches!(self.body, Body::Item(_) | Body::Display(_)) {
+            return false;
+        }
+        let [bits, air, name, shown, silent, still, pose, frozen, stack, ..] = &self.sent.values[..] else { return false };
         let f = &self.flags;
         bits.1 == Val::Byte(self.state_bits())
             && air.1 == Val::Int(self.air)
@@ -423,11 +504,17 @@ impl Entity {
             && shown.1 == Val::Bool(f.name_shown)
             && silent.1 == Val::Bool(f.silent)
             && still.1 == Val::Bool(f.no_gravity)
-            && pose.1 == Val::Pose(self.pose)
+            && pose.1 == Val::Pose(self.shown_pose())
             && frozen.1 == Val::Int(self.frozen)
-            && matches!(&stack.1, Val::Item(s) if *s == i.stack)
+            && match &self.body {
+                Body::Item(i) => matches!(&stack.1, Val::Item(s) if *s == i.stack),
+                _ => true,
+            }
     }
 }
+
+/// So many entities are worth asking a second core.
+const AT_ONCE: usize = 128;
 
 impl World {
     /// Prepares an entity that was just added for being shown.
@@ -435,6 +522,9 @@ impl World {
         if let Some(e) = self.entities.get_mut(id) {
             let mut values = Vec::new();
             e.values(&mut values);
+            if let Body::Display(d) = &mut e.body {
+                d.starts = false;
+            }
             e.sent = Sent {
                 pos: e.pos,
                 vel: e.vel,
@@ -447,6 +537,12 @@ impl World {
             };
         }
         self.look_at(id);
+    }
+
+    /// Lets it vanish and appear again for everybody who sees it, for what clients only learn when something appears.
+    pub fn show_again(&mut self, id: i32) {
+        self.with_entity(id, |w, e| w.stop_tracking(e));
+        self.start_tracking(id);
     }
 
     /// Decides anew who sees an entity.
@@ -478,10 +574,17 @@ impl World {
         let view = p.view.map_or(0, |v| v.1) as f64 * 16.0;
         let far = e.range().min(view);
         let d = sub(viewer.pos, e.pos);
-        let sees = crate::geo::flat2(d) <= far * far && p.sent.contains(&e.chunk()) && (!e.is_spectator() || viewer.is_spectator()) && !e.away;
+        let sees = crate::geo::flat2(d) <= far * far && p.sent.contains(&e.chunk()) && (!e.is_spectator() || viewer.is_spectator()) && !e.away && (p.hidden.is_empty() || !p.hidden.contains(&e.uuid));
         let knows = e.seen_by.contains(&player);
         if sees == knows {
             return;
+        }
+        let k = if sees { Rare::Track } else { Rare::Untrack };
+        if rare::on(k) {
+            let ev = Event { player: crate::plugins::person(viewer), ..rare::about(e) };
+            if !self.rare_ok(None, k, |_, _| ev) && sees {
+                return;
+            }
         }
         if sees {
             // Earlier news about the entity would confuse a client that does not know it yet.
@@ -506,12 +609,11 @@ impl World {
         }
     }
 
-    /// `ChunkMap.tick`: tells clients about everything that moved or changed.
+    /// `ChunkMap.tick`: works out anew who sees whom.
     pub fn track_entities(&mut self) {
         if self.entities.players.is_empty() {
             return;
         }
-        const AT_ONCE: usize = 128;
         let ids = self.entities.ids();
         let elsewhere = self.ask_all(&ids, AT_ONCE, |w, id| w.entities.get(*id).is_some_and(|e| e.sent.section != Some(e.section)));
         let mut moved = Vec::new();
@@ -524,6 +626,24 @@ impl World {
                 }
             }
         }
+        for p in moved {
+            for id in &ids {
+                self.update_sight(p, *id);
+            }
+        }
+    }
+
+    /// `ChunkMap.sendEntityChanges`: tells clients about everything that moved or changed in this very tick.
+    pub fn tell_changes(&mut self) {
+        if self.entities.players.is_empty() {
+            return;
+        }
+        if crate::rare::on(crate::rare::Rare::Velocity) {
+            for id in self.entities.players.clone() {
+                self.with_entity(id, |w, e| crate::rare::told_speed(w, e));
+            }
+        }
+        let ids = self.entities.ids();
         // Entities only need themselves to find out what is new about them.
         let helpers = self.helpers.clone();
         let mut all = self.entities.many_mut(&ids);
@@ -545,11 +665,6 @@ impl World {
                 if let Some(p) = e.player_mut() {
                     p.out.extend(news.into_iter().filter(|n| n.1).map(|n| n.0.into()));
                 }
-            }
-        }
-        for p in moved {
-            for id in &ids {
-                self.update_sight(p, *id);
             }
         }
     }
@@ -630,7 +745,7 @@ impl World {
     /// Everyone within `range` of a place.
     pub fn nearest_player(&self, at: V3, range: f64) -> Option<i32> {
         let far = |id: &i32| self.entities.get(*id).map(|e| (dist2(e.pos, at), *id));
-        let all = self.entities.players.iter().filter_map(far).filter(|f| range < 0.0 || f.0 < range * range);
+        let all = self.entities.players.iter().filter(|p| !self.entities.get(**p).is_some_and(Entity::has_left)).filter_map(far).filter(|f| range < 0.0 || f.0 < range * range);
         all.min_by(|a, b| a.0.total_cmp(&b.0)).map(|f| f.1)
     }
 }

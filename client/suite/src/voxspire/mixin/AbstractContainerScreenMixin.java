@@ -7,6 +7,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.KeyEvent;
@@ -44,8 +45,6 @@ abstract class AbstractContainerScreenMixin extends Screen {
     @Shadow @Final
     protected int imageWidth;
     @Shadow
-    protected Slot hoveredSlot;
-    @Shadow
     protected AbstractContainerMenu menu;
     @Unique
     private Button voxspire$bag, voxspire$chest, voxspire$shop, voxspire$keep, voxspire$recipes;
@@ -53,7 +52,10 @@ abstract class AbstractContainerScreenMixin extends Screen {
     private Slot voxspire$bagEnd, voxspire$chestEnd;
 
     @Shadow
-    private Slot getHoveredSlot(double x, double y) { throw new AssertionError(); }
+    protected abstract SlotWidget getHoveredSlot();
+    /** The slot under the mouse, or else the one chosen with the keyboard. */
+    @Shadow
+    private SlotWidget getSlotWidgetToMove() { throw new AssertionError(); }
 
     private AbstractContainerScreenMixin(Component title) {
         super(title);
@@ -93,7 +95,8 @@ abstract class AbstractContainerScreenMixin extends Screen {
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
     private void voxspire$stow(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> ci) {
         if (!Suite.settings.stowing || event.button() != 2 || voxspire$chest == null || !menu.getCarried().isEmpty() || !ClientPlayNetworking.canSend(Stow.TYPE)) return;
-        Slot under = getHoveredSlot(event.x(), event.y());
+        SlotWidget w = getHoveredSlot();
+        Slot under = w == null ? null : w.slot();
         if (minecraft.player.hasInfiniteMaterials() && under != null && under.hasItem()) return;
         ClientPlayNetworking.send(new Stow(menu.containerId));
         ci.setReturnValue(true);
@@ -103,14 +106,15 @@ abstract class AbstractContainerScreenMixin extends Screen {
     @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
     private void voxspire$look(KeyEvent event, CallbackInfoReturnable<Boolean> ci) {
         if (!Suite.recipeKey(event) || getFocused() instanceof EditBox) return;
-        ItemStack about = hoveredSlot == null ? ItemStack.EMPTY : hoveredSlot.getItem();
+        SlotWidget w = getSlotWidgetToMove();
+        ItemStack about = w == null ? ItemStack.EMPTY : w.slot().getItem();
         RecipeScreen.open(this, about, event.hasShiftDown());
         ci.setReturnValue(true);
     }
 
     /** The recipe book moves the screen, and the server can switch sorting off at any time. */
     @Inject(method = "extractRenderState", at = @At("HEAD"))
-    private void voxspire$follow(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a, CallbackInfo ci) {
+    private void voxspire$follow(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         voxspire$place();
     }
 
@@ -119,12 +123,12 @@ abstract class AbstractContainerScreenMixin extends Screen {
         if (voxspire$recipes != null) voxspire$recipes.setPosition(leftPos + imageWidth - 46, topPos - 14);
         if (voxspire$bag == null) return;
         if (voxspire$keep != null) {
-            voxspire$keep.visible = Land.keeps != 0;
+            voxspire$keep.setVisible(Land.keeps != 0);
             voxspire$keep.setMessage(Component.literal("Craft").withStyle(Land.keeps == 1 ? ChatFormatting.GREEN : ChatFormatting.STRIKETHROUGH));
             voxspire$keep.setPosition(leftPos + voxspire$chestEnd.x - 61, topPos + voxspire$chestEnd.y - 13);
         }
         if (voxspire$shop != null) {
-            voxspire$shop.visible = Suite.sells();
+            voxspire$shop.setVisible(Suite.sells());
             voxspire$shop.setPosition(leftPos + voxspire$chestEnd.x - 27, topPos + voxspire$chestEnd.y - 13);
         }
         boolean on = Suite.settings.sorting && ClientPlayNetworking.canSend(Sort.TYPE);
@@ -134,7 +138,7 @@ abstract class AbstractContainerScreenMixin extends Screen {
 
     @Unique
     private void voxspire$move(Button b, Slot end, boolean on) {
-        b.visible = on;
+        b.setVisible(on);
         b.setPosition(leftPos + end.x + 4, topPos + end.y - 13);
     }
 

@@ -46,9 +46,9 @@ pub fn tick(e: &mut Entity, w: &mut World) {
     if bites {
         let by = w.entities.get(owner).map(|o| o.id);
         let harm = Harm { kind: if by.is_some() { damage::INDIRECT_MAGIC } else { damage::MAGIC }, direct: by.map(|_| e.id), by, at: by.map(|_| e.pos), dir: None, foe: None };
-        let near = w.entities.find(&inflate(e.aabb(), [0.2, 0.0, 0.2]), |o| o.living.is_some() && !o.is_dead() && Some(o.id) != by && !(by.is_some() && crate::raid::is_illager(o.kind)));
+        let near = w.entities.find(&inflate(e.aabb(), [0.2, 0.0, 0.2]), |o| o.living.is_some() && !o.is_dead() && Some(o.id) != by && !by.and_then(|b| w.entities.get(b)).is_some_and(|b| w.allied(b, o)));
         for id in near {
-            w.with_entity(id, |w, o| o.hurt(w, harm, 6.0));
+            w.with_entity(id, |w, o| w.lending(e, |w| o.hurt(w, harm, 6.0)));
         }
     }
     if tell {

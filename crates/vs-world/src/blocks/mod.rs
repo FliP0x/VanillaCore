@@ -27,11 +27,14 @@ pub mod redstone;
 pub mod shape;
 pub mod signal;
 pub mod spawner;
+pub mod ice;
 pub mod sulfur;
 pub mod trial;
 pub mod survive;
 pub mod wire;
+pub mod words;
 
+use crate::rare::{self, Rare};
 use crate::block_entity::{Data, Work};
 use crate::pos::{BlockPos, Dir, PosExt};
 use crate::sculk;
@@ -181,6 +184,11 @@ pub fn wall_cover(above: State, p: BlockPos) -> u8 {
     FACES[above.info().collision as usize].walls
 }
 
+/// The same for the outline, which counts for blocks that are lower than they look.
+pub fn outline_cover(above: State) -> u8 {
+    FACES[above.info().outline as usize].walls
+}
+
 /// Whether the faces of two neighbouring shapes together leave no gap.
 #[inline]
 pub fn face_cover(a: u16, b: u16, d: Dir) -> bool {
@@ -192,7 +200,7 @@ pub fn face_cover(a: u16, b: u16, d: Dir) -> bool {
 #[inline]
 pub fn full_collision(s: State) -> bool {
     s.collision().first() == Some(&[0.0, 0.0, 0.0, 1.0, 1.0, 1.0])
-        && !matches!(s.kind(), Kind::BambooStalkBlock | Kind::PointedDripstoneBlock | Kind::SulfurSpikeBlock)
+        && !matches!(s.kind(), Kind::BambooStalkBlock | Kind::PointedDripstoneBlock | Kind::SulfurSpikeBlock | Kind::IcicleBlock)
 }
 
 /// Whether the outline fills the whole place.
@@ -347,7 +355,13 @@ pub fn removed(w: &mut World, s: State, p: BlockPos, moved: bool) {
 pub fn neighbor(w: &mut World, s: State, p: BlockPos, source: u16, moved: bool) {
     use Kind::*;
     match s.kind() {
-        FrostedIceBlock if source == s.block() && Dir::ALL.into_iter().filter(|d| w.get(p.rel(*d)).is(source)).count() < 2 => grow::melt(w, p),
+        FrostedIceBlock if source == s.block() && Dir::ALL.into_iter().filter(|d| w.get(p.rel(*d)).is(source)).count() < 2 => ice::melt(w, s, p),
+        JukeboxBlock => {
+            let new = container::jukebox_mode(w, s, p);
+            if new != s {
+                w.set(p, new, flag::CLIENTS);
+            }
+        }
         RedstoneWireBlock => wire::neighbor(w, s, p),
         RedstoneTorchBlock | RedstoneWallTorchBlock => redstone::torch_neighbor(w, s, p),
         RepeaterBlock | ComparatorBlock => redstone::diode_neighbor(w, s, p),
@@ -464,7 +478,8 @@ pub fn tick(w: &mut World, s: State, p: BlockPos) {
         SnifferEggBlock => grow::egg_cracks(w, s, p),
         FrogspawnBlock => grow::spawn_hatches(w, s, p),
         DriedGhastBlock => grow::ghast_drinks(w, s, p),
-        FrostedIceBlock => melt(w, s, p),
+        FrostedIceBlock => ice::frosted(w, s, p),
+        PointedDripstoneBlock | SulfurSpikeBlock | IcicleBlock => dripstone::tick(w, s, p),
         SculkSensorBlock | CalibratedSculkSensorBlock => sculk::sensor_tick(w, s, p),
         SculkShriekerBlock => sculk::shrieker_tick(w, s, p),
         SculkCatalystBlock if s.on(Prop::Bloom) => _ = w.set_all(p, s.with_bool(Prop::Bloom, false)),
@@ -571,6 +586,9 @@ fn trigger(w: &mut World, s: State, p: BlockPos, above: bool) {
 
 /// `SpongeBlock.tryAbsorbWater`.
 pub fn soak(w: &mut World, start: BlockPos) {
+    if rare::on(Rare::Sponge) && Dir::ALL.iter().any(|d| w.get(start.rel(*d)).is_water()) && !w.rare_ok(None, Rare::Sponge, |w, _| rare::at(w, start)) {
+        return;
+    }
     let mut queue = std::collections::VecDeque::from([(start, 0)]);
     let mut seen = rustc_hash::FxHashSet::from_iter([start]);
     let mut n = 0;
@@ -606,35 +624,4 @@ pub fn soak(w: &mut World, start: BlockPos) {
         w.set(start, default_state(vs_data::ids::block::WET_SPONGE), flag::CLIENTS);
         w.sound(None, start, vs_data::ids::sound::BLOCK_SPONGE_ABSORB, 1.0, 1.0);
     }
-}
-
-/// Ice made by frost walker boots.
-fn melt(w: &mut World, s: State, p: BlockPos) {
-    let same = |w: &World, q: BlockPos| w.get(q).is(s.block());
-    let near = |w: &World, most: usize| Dir::ALL.into_iter().filter(|d| same(w, p.rel(*d))).count() < most;
-    fn older(w: &mut World, s: State, p: BlockPos) -> bool {
-        let age = s.val(Prop::Age);
-        if age < 3 {
-            w.set(p, s.with(Prop::Age, age + 1), flag::CLIENTS);
-            return false;
-        }
-        grow::melt(w, p);
-        true
-    }
-    let bright = if w.env.dimension == vs_data::Dimension::End { w.block_light(p) } else { w.raw_brightness(p, w.env.sky_darken()) };
-    if (w.random(3) == 0 || near(w, 4))
-        && bright > 11 - s.val(Prop::Age) as i32 - s.info().dampening as i32
-        && older(w, s, p)
-    {
-        for d in Dir::ALL {
-            let q = p.rel(d);
-            if same(w, q) && !older(w, w.get(q), q) {
-                let n = w.random(21) + 20;
-                w.schedule(q, s.block(), n);
-            }
-        }
-        return;
-    }
-    let n = w.random(21) + 20;
-    w.schedule(p, s.block(), n);
 }

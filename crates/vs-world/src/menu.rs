@@ -2,6 +2,9 @@
 //!
 //! While a menu is worked on it is taken out of its player, so that the player and the world stay usable.
 
+use crate::rare::{self, Rare};
+use vs_plugin::kit::wire::Wire as _;
+use vs_plugin::kit::{Event, On};
 use crate::advance::Feat;
 use crate::blocks::container::{self, Holder};
 use crate::block_entity::{Data, Work};
@@ -12,8 +15,9 @@ use crate::inventory::MAIN;
 use crate::item::{Stack, Value};
 use crate::pos::{BlockPos, Dir, PosExt};
 use crate::recipe;
+use crate::stats::Stat;
 use crate::world::World;
-use vs_data::ids::{BlockTag, ItemTag, Kind, Prop, component, item, menu as id, play_in, play_out, sound};
+use vs_data::ids::{BlockTag, ItemTag, Kind, Prop, component, custom_stat, item, menu as id, play_in, play_out, sound};
 use vs_math::random::{LegacyRandom, RandomSource};
 use vs_net::nbt::{Compound, Nbt};
 use vs_net::{Reader, Result, Writer};
@@ -57,6 +61,8 @@ pub struct Menu {
     remote_carried: Option<Stack>,
     data: Vec<i32>,
     drag: Drag,
+    /// How many of a result were asked for. Mojang counts those as made, even though all of them are handed out.
+    asked: i32,
     /// The block the menu belongs to.
     pub at: Option<BlockPos>,
     /// Villager the player trades with.
@@ -65,12 +71,22 @@ pub struct Menu {
     name: Option<String>,
     cost: i32,
     used: i32,
+    /// The banner pattern chosen in a loom.
+    pattern: Option<u16>,
     renames: bool,
     /// Which item was chosen in the bundle of which slot.
     chosen: Option<(usize, usize)>,
     pub board: Option<Board>,
+    /// What is written above it.
+    pub(crate) title: Option<Nbt>,
+    /// The name of a menu that belongs to a plugin.
+    pub screen: Option<String>,
+    /// Its contents belong to the plugin that shows it, not to whoever looks at it.
+    pub(crate) lent: bool,
     /// To be closed.
     over: bool,
+    /// A plugin closed it while it was asked about it.
+    gone: bool,
     /// Which offers of a shop the client believes in.
     stock: Vec<i32>,
 }
@@ -104,8 +120,55 @@ impl Menu {
         self.remote_carried = None;
     }
 
+    /// `transferState`: what the client saw of its bag in another screen, it also knows in this one.
+    fn knows_from(&mut self, mut other: Vec<(Slot, Option<Stack>)>) {
+        for (s, r) in self.slots.iter().zip(&mut self.remote) {
+            if let Some((_, seen)) = other.iter_mut().find(|(o, _)| matches!(o, Slot::Inv(_)) && o == s) {
+                *r = seen.take();
+            }
+        }
+    }
+
+    pub(crate) fn carried(&self) -> &Stack {
+        &self.carried
+    }
+
     pub(crate) fn carried_mut(&mut self) -> &mut Stack {
         &mut self.carried
+    }
+
+    /// How plugins call this screen.
+    /// What plugins learn of what is behind the screen: a block, somebody, or the ender chest.
+    pub(crate) fn behind(&self, w: &World) -> Vec<String> {
+        let block = |p: BlockPos| vec!["block".into(), w.env.dimension.name().to_string(), p.x.to_string(), p.y.to_string(), p.z.to_string()];
+        let who = |id: i32| match w.entities.get(id) {
+            Some(e) => vec!["being".into(), format!("{:032x}", e.uuid), crate::plugins::being(e).kind],
+            None => Vec::new(),
+        };
+        if self.screen.is_some() {
+            return Vec::new();
+        }
+        match (self.slots.first(), self.with, self.at) {
+            (Some(Slot::Held(Holder::Block(p) | Holder::Pair(p, _) | Holder::Composter(p), _)), ..) => block(*p),
+            (Some(Slot::Held(Holder::Cart(id) | Holder::Mount(id), _)), ..) => who(*id),
+            (_, Some(id), _) => who(id),
+            (Some(Slot::Ender(_)), ..) => vec!["ender".into()],
+            (.., Some(p)) => block(p),
+            _ => Vec::new(),
+        }
+    }
+
+    pub(crate) fn chosen_trade(&self) -> i32 {
+        self.choice
+    }
+
+    pub(crate) fn shown_name(&self) -> String {
+        match (&self.screen, self.kind) {
+            (Some(n), _) => n.clone(),
+            (_, OWN) => "inventory".into(),
+            (_, MOUNT) => "mount".into(),
+            _ => vs_data::data().entries("menu").get(self.kind as usize).map(|n| n.to_string()).unwrap_or_default(),
+        }
     }
 
     fn new(kind: u8, slots: Vec<Slot>, own: usize) -> Self {
@@ -120,16 +183,22 @@ impl Menu {
             remote_carried: None,
             data: Vec::new(),
             drag: Drag::default(),
+            asked: 0,
             at: None,
             with: None,
             choice: -1,
             name: None,
             cost: 0,
             used: 0,
+            pattern: None,
             renames: false,
             chosen: None,
             board: None,
+            screen: None,
+            title: None,
+            lent: false,
             over: false,
+            gone: false,
             stock: Vec::new(),
         }
     }
@@ -159,7 +228,11 @@ impl Menu {
             s.insert(at, Slot::Out(inputs));
         }
         s.extend(inventory_slots());
-        Self::new(kind, s, inputs as usize + out as usize)
+        let mut m = Self::new(kind, s, inputs as usize + out as usize);
+        if matches!(kind, id::STONECUTTER | id::LOOM) {
+            m.choice = 0;
+        }
+        m
     }
 
     fn holding(kind: u8, h: Holder, n: usize) -> Self {
@@ -193,6 +266,31 @@ impl Menu {
 }
 
 impl Ctx<'_> {
+    /// Asks the plugins. Meanwhile the menu is back with the player, where they can see it and close it.
+    fn ask(&mut self, what: Rare, ev: Event) -> Option<Event> {
+        if !rare::on(what) {
+            return Some(ev);
+        }
+        let own = self.m.kind == OWN;
+        let mut blank = Menu::new(self.m.kind, self.m.slots.clone(), self.m.own.len());
+        (blank.id, blank.gone) = (self.m.id, true);
+        blank.data.clone_from(&self.m.data);
+        let real = std::mem::replace(self.m, blank);
+        let id = real.id;
+        let p = self.e.p();
+        let held = if own { Some(std::mem::replace(&mut p.own_menu, real)) } else { p.menu.replace(real) };
+        let ev = self.w.rare(Some(&mut *self.e), what, ev);
+        let p = self.e.p();
+        if own {
+            *self.m = std::mem::replace(&mut p.own_menu, held.unwrap_or_else(|| Menu::new(OWN, Vec::new(), 0)));
+        } else if p.menu.as_ref().is_some_and(|m| m.id == id)
+            && let Some(m) = std::mem::replace(&mut p.menu, held)
+        {
+            *self.m = m;
+        }
+        ev
+    }
+
     fn get(&self, i: usize) -> &Stack {
         static NOTHING: Stack = Stack::EMPTY;
         match self.m.slots[i] {
@@ -294,7 +392,7 @@ impl Ctx<'_> {
     fn may_pick_up(&self, i: usize) -> bool {
         match self.m.slots[i] {
             Slot::Inv(36..=39) | Slot::Held(Holder::Mount(_), 0..2) => {
-                self.e.creative() || self.get(i).enchantment(Some(crate::entity::living::ENCHANTS.binding)) == 0
+                self.e.creative() || !crate::charms::binds(self.get(i))
             }
             Slot::Out(_) if self.m.kind == id::ANVIL => {
                 let level = self.e.player().map_or(0, |p| p.xp_level);
@@ -320,6 +418,7 @@ impl Ctx<'_> {
             return None;
         }
         let out = matches!(self.m.slots[i], Slot::Out(_));
+        self.m.asked = n.min(most).min(s.count);
         let mut taken = if out { s.clone() } else { s.with_count(n.min(most).min(s.count)) };
         if taken.is_empty() {
             return None;
@@ -409,10 +508,11 @@ impl Ctx<'_> {
                 }
             }
             id::CRAFTING if i == 0 => (main, end, true),
+            id::CRAFTING if i < first => (main, end, false),
             id::FURNACE | id::SMOKER | id::BLAST_FURNACE => match i {
                 2 => (main, end, true),
                 0 | 1 => (main, end, false),
-                _ if recipe::can_smelt(oven_kind(self.m.kind), s.item) => (0, 1, false),
+                _ if recipe::can_smelt(oven_kind(self.m.kind), s) => (0, 1, false),
                 _ if container::is_fuel(s) => (1, 2, false),
                 _ => swap,
             },
@@ -510,19 +610,39 @@ impl Ctx<'_> {
         if out {
             let o = self.m.out();
             self.m.own[o] = Stack::EMPTY;
-            self.took(i, &before);
+            self.count_made(i, before.item, before.count - s.count, true);
+            self.pay(i, &before);
             if !s.is_empty() {
                 self.e.drop_stack(self.w, s, false, false);
             }
         } else {
+            self.count_made(i, before.item, before.count - s.count, true);
             self.set(i, s);
-            self.took(i, &before);
+            self.pay(i, &before);
         }
         true
     }
 
     /// `Slot.onTake`: what using a result costs.
     fn took(&mut self, i: usize, what: &Stack) {
+        let asked = std::mem::take(&mut self.m.asked);
+        self.count_made(i, what.item, if asked > 0 { asked } else { what.count }, false);
+        self.pay(i, what);
+    }
+
+    /// Mojang's stonecutters and smithing tables do not count what goes straight into the inventory.
+    fn count_made(&mut self, i: usize, what: u16, n: i32, straight: bool) {
+        let made = match (self.m.slots[i], self.m.kind) {
+            (Slot::Out(_), OWN | id::CRAFTING | id::MERCHANT) | (Slot::Held(_, 2), id::FURNACE | id::SMOKER | id::BLAST_FURNACE) => true,
+            (Slot::Out(_), id::STONECUTTER | id::SMITHING) => !straight,
+            _ => false,
+        };
+        if made {
+            self.e.count(Stat::crafted(what), n);
+        }
+    }
+
+    fn pay(&mut self, i: usize, what: &Stack) {
         if !matches!(self.m.slots[i], Slot::Out(_)) {
             if matches!(self.m.slots[i], Slot::Held(_, 0..3)) && self.m.kind == id::BREWING_STAND && what.potion().is_some() {
                 self.w.feat(self.e.id, Feat::Brewed);
@@ -530,7 +650,16 @@ impl Ctx<'_> {
             if let (Slot::Held(Holder::Block(p), 2), id::FURNACE | id::SMOKER | id::BLAST_FURNACE) = (self.m.slots[i], self.m.kind)
                 && let Some(Work::Oven(o)) = container::work_of(self.w, p)
             {
-                let earned = std::mem::take(&mut o.earned);
+                let mut earned = std::mem::take(&mut o.earned);
+                if rare::on(Rare::Extract) {
+                    let sum: f32 = earned.iter().map(|e| e.0 * e.1 as f32).sum();
+                    let ev = rare::with_item(Event { number: sum.round() as f64, ..rare::at(self.w, p) }, what);
+                    if let Some(ev) = self.ask(Rare::Extract, ev)
+                        && ev.number != sum.round() as f64
+                    {
+                        earned = vec![(ev.number as f32, 1)];
+                    }
+                }
                 container::pay(self.w, self.e.pos, &earned);
             }
             return;
@@ -540,7 +669,7 @@ impl Ctx<'_> {
             OWN | id::CRAFTING => {
                 let Some((wide, n)) = self.m.grid() else { return };
                 let grid = self.m.own[..n].to_vec();
-                crate::book::made(self.e, &grid, wide);
+                crate::book::made(self.e, self.w, &grid, wide);
                 let parts: Vec<u16> = grid.iter().filter(|s| !s.is_empty()).map(|s| s.item).collect();
                 self.w.feat(self.e.id, Feat::Crafted(what.info().name.clone(), parts));
                 for c in 0..n {
@@ -621,7 +750,15 @@ impl Ctx<'_> {
         let Some(p) = self.m.at else { return };
         let s = self.w.get(p);
         if !creative && s.tag(BlockTag::Anvil) && self.e.rng.next_float() < 0.12 {
-            match crate::entity::falling::worn_anvil(s) {
+            let mut worn = crate::entity::falling::worn_anvil(s);
+            if rare::on(Rare::AnvilWorn) {
+                let ev = Event { screen: worn.map_or(String::new(), crate::paper::state_name), ..rare::at(self.w, p) };
+                let Some(ev) = self.ask(Rare::AnvilWorn, ev) else {
+                    return self.w.level_event(None, 1030, p, 0);
+                };
+                worn = crate::paper::state_named(&ev.screen);
+            }
+            match worn {
                 Some(n) => {
                     self.w.set(p, n, crate::update::flag::CLIENTS);
                     self.w.level_event(None, 1030, p, 0);
@@ -654,28 +791,64 @@ impl Ctx<'_> {
                 return;
             }
             id::STONECUTTER => {
-                let list = if m.own[0].is_empty() { &[] } else { recipe::cut(m.own[0].item) };
+                let list = if m.own[0].is_empty() { Vec::new() } else { recipe::cut(m.own[0].item) };
                 // A different ingredient starts with nothing chosen.
                 if m.used != m.own[0].item as i32 {
                     m.used = m.own[0].item as i32;
                     m.choice = -1;
                 }
-                list.get(m.choice as usize).cloned().unwrap_or_default()
+                list.get(m.choice as usize).map(|s| (*s).clone()).unwrap_or_default()
             }
             id::SMITHING => recipe::forged(&m.own[0], &m.own[1], &m.own[2]).unwrap_or_default(),
             id::GRINDSTONE => enchant::ground(&m.own[0], &m.own[1]),
             id::ANVIL => self.anvil(),
             id::ENCHANTMENT => return self.offers(),
-            id::LOOM => loom(&m.own, m.choice),
+            // Nothing was laid into it yet.
+            id::LOOM if m.choice == 0 && m.pattern.is_none() && m.own.iter().all(Stack::is_empty) => return,
+            id::LOOM => {
+                // What was chosen stays chosen as long as it is on offer. One pattern alone chooses itself.
+                let list = if m.own[0].is_empty() || m.own[1].is_empty() { Vec::new() } else { loom_patterns(&m.own[2]) };
+                let kept = m.pattern.and_then(|p| list.iter().position(|q| *q == p));
+                m.choice = if list.len() == 1 { 0 } else { kept.map_or(-1, |i| i as i32) };
+                if layers(&m.own[0]) >= 6 {
+                    m.choice = -1;
+                }
+                m.pattern = list.get(m.choice as usize).copied();
+                m.pattern.map_or(Stack::EMPTY, |p| woven(&m.own[0], &m.own[1], p))
+            }
             id::CARTOGRAPHY_TABLE => {
                 crate::maps::drawn(self.w, &m.own[0], &m.own[1])
             }
             id::MERCHANT if m.at.is_some() => m.at.map_or(Stack::EMPTY, |p| crate::shops::result(self.w, p, m.choice, &m.own)),
-            id::MERCHANT => crate::entity::mob::offer_result(self.w, m.with, m.choice, &m.own),
+            id::MERCHANT => {
+                let out = crate::entity::mob::offer_result(self.w, m.with, m.choice, &m.own);
+                if let Some(who) = m.with.filter(|_| !m.own[0].is_empty() || !m.own[1].is_empty()) {
+                    crate::entity::trade::judge(self.w, who, !out.is_empty());
+                }
+                out
+            }
             _ => return,
         };
         let o = self.m.out();
+        let out = if rare::on(Rare::Prepare) { self.prepared(out, o) } else { out };
         self.m.own[o] = out;
+    }
+
+    /// What plugins make of a result.
+    #[cold]
+    fn prepared(&mut self, out: Stack, o: usize) -> Stack {
+        if !matches!(self.m.kind, OWN | id::CRAFTING | id::ANVIL | id::SMITHING | id::GRINDSTONE) || out.is_empty() && self.m.own.iter().enumerate().all(|(i, s)| i == o || s.is_empty()) {
+            return out;
+        }
+        let all: Vec<Stack> = self.m.own.iter().enumerate().filter(|(i, _)| *i != o).map(|(_, s)| s.clone()).collect();
+        let ev = Event { screen: self.m.shown_name(), data: rare::pack(&all), number: self.m.cost as f64, list: self.m.name.iter().cloned().collect(), ..rare::some() };
+        match self.ask(Rare::Prepare, rare::with_item(ev, &out)) {
+            Some(ev) => {
+                self.m.cost = ev.number as i32;
+                rare::item_of(&ev)
+            }
+            None => Stack::EMPTY,
+        }
     }
 
     /// `AnvilMenu.createResult`.
@@ -759,7 +932,7 @@ impl Ctx<'_> {
                     out.set_name(Some(&Nbt::from(n)));
                 }
             }
-            None if m.name.is_some() && input.custom_name().is_some() => {
+            None if input.custom_name().is_some() => {
                 naming = 1;
                 out.set_name(None);
             }
@@ -807,6 +980,20 @@ impl Ctx<'_> {
                     }
                 }
             }
+            if rare::on(Rare::Offers) {
+                let names = vs_data::data().entries("enchantment");
+                let words = (0..3).map(|i| format!("{} {} {}", d[i], names.get(d[4 + i] as usize).map_or("", |n| n), d[7 + i])).collect();
+                let ev = rare::with_item(Event { list: words, number: shelves_around(self.w, p) as f64, ..rare::at(self.w, p) }, &s);
+                match self.ask(Rare::Offers, ev) {
+                    None => (0..3).for_each(|i| d[i] = 0),
+                    Some(ev) => {
+                        for (i, l) in ev.list.iter().take(3).enumerate() {
+                            let mut l = l.split(' ');
+                            d[i] = l.next().and_then(|n| n.parse().ok()).unwrap_or(0);
+                        }
+                    }
+                }
+            }
         }
         self.m.data = d;
     }
@@ -820,6 +1007,18 @@ impl Ctx<'_> {
             return;
         }
         let slot = i as usize;
+        if i >= 0
+            && rare::on(Rare::Trade)
+            && self.m.kind == id::MERCHANT
+            && self.m.at.is_none()
+            && matches!(self.m.slots[slot], Slot::Out(_))
+            && !self.get(slot).is_empty()
+        {
+            let ev = rare::with_item(Event { target: rare::who(self.w, self.m.with), data: rare::pack(&self.m.own), number: self.m.choice as f64, ..rare::some() }, self.get(slot));
+            if self.ask(Rare::Trade, ev).is_none() {
+                return;
+            }
+        }
         if i >= 0 && self.pressed(slot, button, input) {
             self.m.drag = Drag::default();
             return;
@@ -836,6 +1035,9 @@ impl Ctx<'_> {
             0 | 1 if button <= 1 => {
                 if i == -999 {
                     let n = if button == 0 { self.m.carried.count } else { 1 };
+                    if !crate::plugins::may_drop(self.e, self.w, &self.m.carried.with_count(n.min(self.m.carried.count))) {
+                        return;
+                    }
                     let s = self.m.carried.split(n);
                     self.e.drop_stack(self.w, s, false, true);
                 } else if i < 0 {
@@ -858,6 +1060,10 @@ impl Ctx<'_> {
                 let kind = self.get(slot).item;
                 loop {
                     let n = if button == 0 { 1 } else { self.get(slot).count };
+                    let it = self.get(slot).with_count(n.min(self.get(slot).count));
+                    if !crate::plugins::may_drop(self.e, self.w, &it) {
+                        break;
+                    }
                     let s = self.safe_take(slot, n, i32::MAX);
                     let empty = s.is_empty();
                     self.e.drop_stack(self.w, s, false, true);
@@ -1146,6 +1352,10 @@ impl Ctx<'_> {
                 v
             }
             (_, Some(Work::Book { page })) => vec![*page],
+            (id::JUKEBOX, _) => {
+                let below = self.m.at.map(|p| p.rel(Dir::Down)).and_then(|p| self.w.block_data(p)).and_then(Data::items);
+                vec![below.map_or(-1, |i| if let Work::Disc { slot, .. } = i.work { slot.unwrap_or(-1) } else { -1 })]
+            }
             (id::ANVIL, _) => vec![self.m.cost],
             (id::STONECUTTER | id::LOOM, _) => vec![self.m.choice],
             (id::ENCHANTMENT, _) => self.m.data.clone(),
@@ -1323,9 +1533,33 @@ impl Ctx<'_> {
 
     fn button(&mut self, b: i32) {
         match self.m.kind {
-            id::STONECUTTER | id::LOOM => {
-                self.m.choice = b;
-                self.update();
+            id::STONECUTTER => {
+                let made = usize::try_from(b).ok().and_then(|b| recipe::cut(self.m.own[0].item).get(b).cloned());
+                if let Some(made) = made.filter(|_| !self.m.own[0].is_empty()) {
+                    if self.ask(Rare::Cut, rare::with_item(rare::some(), made)).is_none() {
+                        return;
+                    }
+                    self.m.choice = b;
+                    self.update();
+                }
+            }
+            id::LOOM => {
+                let m = &mut *self.m;
+                if m.own[0].is_empty() || m.own[1].is_empty() {
+                    return;
+                }
+                let list = loom_patterns(&m.own[2]);
+                if let Some(p) = usize::try_from(b).ok().and_then(|b| list.get(b)) {
+                    let name = vs_data::data().entries("banner_pattern")[*p as usize].clone();
+                    let p = match self.ask(Rare::Weave, Event { screen: name, ..rare::some() }) {
+                        Some(ev) => &vs_data::data().entry("banner_pattern", ev.screen.trim_start_matches("minecraft:")).unwrap_or(*p),
+                        None => return,
+                    };
+                    let m = &mut *self.m;
+                    // Here the limit of six does not count, as in the original.
+                    (m.choice, m.pattern) = (b, Some(*p));
+                    m.own[3] = woven(&m.own[0], &m.own[1], *p);
+                }
             }
             id::ENCHANTMENT if (0..3).contains(&b) => self.enchant(b),
             id::LECTERN => self.turn_page(b),
@@ -1342,9 +1576,25 @@ impl Ctx<'_> {
             return;
         }
         let seed = self.e.p().enchant_seed;
-        let (list, _) = enchant::table_offer(seed, b, &self.m.own[0], need);
+        let (mut list, _) = enchant::table_offer(seed, b, &self.m.own[0], need);
         if list.is_empty() {
             return;
+        }
+        if rare::on(Rare::Enchant) {
+            let names = vs_data::data().entries("enchantment");
+            let mut words = vec![b.to_string()];
+            words.extend(list.iter().map(|(i, n)| format!("{} {n}", names[*i as usize])));
+            let block = self.m.at.and_then(|p| rare::at(self.w, p).block);
+            let ev = rare::with_item(Event { list: words, number: need as f64, block, ..rare::some() }, &self.m.own[0]);
+            let Some(ev) = self.ask(Rare::Enchant, ev) else { return };
+            let known = |l: &String| {
+                let (n, level) = l.split_once(' ')?;
+                Some((vs_data::data().entry("enchantment", n.trim_start_matches("minecraft:"))?, level.parse().ok()?))
+            };
+            list = ev.list.iter().skip(1).filter_map(known).collect();
+            if list.is_empty() {
+                return;
+            }
         }
         if !creative {
             self.e.add_levels(self.w, -price);
@@ -1356,6 +1606,7 @@ impl Ctx<'_> {
         }
         enchant::put(&mut self.m.own[0], list);
         self.w.feat(self.e.id, Feat::Enchanted);
+        self.e.tick_off(custom_stat::ENCHANT_ITEM);
         self.update();
         if let Some(p) = self.m.at {
             let pitch = self.w.rng.next_float() * 0.1 + 0.9;
@@ -1374,6 +1625,10 @@ impl Ctx<'_> {
             2 => now + 1,
             3 => {
                 if self.e.p().mode.may_build() {
+                    let held = self.w.holder_slot(Holder::Block(p), 0).clone();
+                    if self.ask(Rare::Lectern, rare::with_item(rare::at(self.w, p), &held)).is_none() {
+                        return;
+                    }
                     let book = self.w.holder_slot_mut(Holder::Block(p), 0).map_or(Stack::EMPTY, Stack::take);
                     self.e.give(self.w, book);
                     set_book(self.w, p, false);
@@ -1384,7 +1639,15 @@ impl Ctx<'_> {
             _ => return,
         };
         let pages = pages(self.w.holder_slot(Holder::Block(p), 0));
-        let to = to.clamp(0, (pages - 1).max(0));
+        let mut to = to.clamp(0, (pages - 1).max(0));
+        if to != now && rare::on(Rare::Page) {
+            let book = self.w.holder_slot(Holder::Block(p), 0).clone();
+            let ev = rare::with_item(Event { number: to as f64, list: vec![now.to_string()], ..rare::at(self.w, p) }, &book);
+            match self.ask(Rare::Page, ev) {
+                Some(ev) => to = (ev.number as i32).clamp(0, (pages - 1).max(0)),
+                None => return,
+            }
+        }
         if to != now {
             if let Some(Work::Book { page }) = container::work_of(self.w, p) {
                 *page = to;
@@ -1495,26 +1758,55 @@ fn loom_patterns(pattern: &Stack) -> Vec<u16> {
     d.tagged("banner_pattern", &tag)
 }
 
+/// How many patterns a banner has.
+fn layers(banner: &Stack) -> i32 {
+    match banner.get(component::BANNER_PATTERNS) {
+        Some(Value::Raw(b)) => Reader::new(b).varint().unwrap_or(0),
+        _ => 0,
+    }
+}
+
 /// `LoomMenu.setupResultSlot`.
-fn loom(own: &[Stack], choice: i32) -> Stack {
-    let (banner, Some(dye)) = (&own[0], dye_of(&own[1])) else { return Stack::EMPTY };
-    let list = loom_patterns(&own[2]);
-    let choice = if list.len() == 1 { 0 } else { choice };
-    let Some(pattern) = list.get(choice as usize).filter(|_| !banner.is_empty()) else { return Stack::EMPTY };
+fn woven(banner: &Stack, dye: &Stack, pattern: u16) -> Stack {
+    let Some(dye) = dye_of(dye).filter(|_| !banner.is_empty()) else { return Stack::EMPTY };
     let old: &[u8] = match banner.get(component::BANNER_PATTERNS) {
         Some(Value::Raw(b)) => b,
         _ => &[0],
     };
     let mut r = Reader::new(old);
     let n = r.varint().unwrap_or(0);
-    if n >= 6 {
-        return Stack::EMPTY;
-    }
     let mut w = Writer::new();
-    w.varint(n + 1).bytes(r.remaining()).varint(*pattern as i32 + 1).varint(dye as i32);
+    w.varint(n + 1).bytes(r.remaining()).varint(pattern as i32 + 1).varint(dye as i32);
     let mut s = banner.with_count(1);
     s.set(component::BANNER_PATTERNS, Value::Raw(w.0.into()));
     s
+}
+
+/// What plugins see in the screen somebody has open, but for the bag. Blocks and carts are asked themselves.
+pub(crate) fn seen(e: &Entity) -> Option<Vec<Stack>> {
+    let p = e.player()?;
+    let m = p.menu.as_ref().unwrap_or(&p.own_menu);
+    if m.screen.is_some() {
+        return Some(m.own.clone());
+    }
+    let one = |s: &Slot| match *s {
+        Slot::Own(n) | Slot::Out(n) | Slot::Shown(n) => m.own[n as usize].clone(),
+        Slot::Ender(n) => p.ender[n as usize].clone(),
+        _ => Stack::EMPTY,
+    };
+    Some(m.slots[..m.first()].iter().map(one).collect())
+}
+
+/// A plugin puts something into the screen somebody has open.
+pub(crate) fn put_in(e: &mut Entity, w: &mut World, n: usize, s: Stack) {
+    let own = e.p().menu.is_none();
+    with(e, w, own, |c| {
+        if c.m.screen.is_some() {
+            c.m.own.get_mut(n).into_iter().for_each(|t| *t = s.clone());
+        } else if n < c.m.first() {
+            c.set(n, s);
+        }
+    });
 }
 
 // ---- entry points ----
@@ -1530,7 +1822,11 @@ fn with<R>(e: &mut Entity, w: &mut World, own: bool, f: impl FnOnce(&mut Ctx) ->
     let r = f(&mut Ctx { m: &mut m, e, w });
     w.after_hands(was);
     let p = e.p();
-    if own { p.own_menu = m } else { p.menu = Some(m) }
+    if own {
+        p.own_menu = m;
+    } else if !m.gone {
+        p.menu = Some(m);
+    }
     Some(r)
 }
 
@@ -1574,8 +1870,51 @@ pub fn resend(e: &mut Entity, w: &mut World) {
     with(e, w, own, |c| c.sync_all());
 }
 
+/// Shows a menu of a plugin. If it is open already, only what is in it changes.
+pub fn open_plugin(e: &mut Entity, w: &mut World, name: String, title: Nbt, items: Vec<Stack>, lent: bool) {
+    if e.is_dead() {
+        return;
+    }
+    if let Some(m) = &mut e.p().menu
+        && m.screen.as_ref() == Some(&name)
+        && m.own.len() == items.len()
+    {
+        m.own = items;
+        with(e, w, false, |c| c.sync());
+        return;
+    }
+    let mut slots: Vec<Slot> = (0..items.len() as u8).map(if lent { Slot::Own } else { Slot::Shown }).collect();
+    slots.extend(inventory_slots());
+    let mut m = Menu::new(id::GENERIC_9X1 + (items.len() / 9 - 1) as u8, slots, items.len());
+    (m.own, m.screen, m.lent) = (items, Some(name), lent);
+    open(e, w, m, title);
+}
+
+/// How somebody clicked, in words.
+fn how(slot: i32, button: u8, input: i32) -> String {
+    let side = if button == 0 { "left" } else { "right" };
+    match input {
+        0 => side.into(),
+        1 => format!("shift {side}"),
+        2 if button == 40 => "key f".into(),
+        2 => format!("key {}", button as i32 + 1),
+        3 => "middle".into(),
+        4 if slot < 0 || button == 0 => "drop".into(),
+        4 => "drop all".into(),
+        5 => "drag".into(),
+        _ => "double".into(),
+    }
+}
+
 fn open(e: &mut Entity, w: &mut World, mut m: Menu, title: Nbt) {
+    if w.heeds(On::Open) {
+        let (screen, list) = (m.shown_name(), m.behind(w));
+        if !crate::plugins::allow(e, w, Event { screen, list, ..crate::plugins::event(On::Open) }) {
+            return;
+        }
+    }
     close(e, w, true);
+    m.title = Some(title.clone());
     let p = e.p();
     p.menu_id = p.menu_id % 100 + 1;
     m.id = p.menu_id;
@@ -1602,6 +1941,23 @@ pub fn text(key: &str) -> Nbt {
 }
 
 /// Opens the screen of a block, if it has one. Returns whether it does.
+/// Shows a book that they do not have: for a moment, it lies in their hand.
+pub fn show_book(p: &mut crate::player::Player, book: &Stack) {
+    let slot = 36 + p.inv.selected as i16;
+    let put = |p: &mut crate::player::Player, s: &Stack| {
+        let mut w = Writer::packet(play_out::CONTAINER_SET_SLOT);
+        w.varint(0).varint(0).i16(slot);
+        s.write(&mut w);
+        p.send(&w);
+    };
+    put(p, book);
+    let mut w = Writer::packet(play_out::OPEN_BOOK);
+    w.varint(0);
+    p.send(&w);
+    let own = p.inv.held().clone();
+    put(p, &own);
+}
+
 pub fn open_block(e: &mut Entity, w: &mut World, p: BlockPos) -> bool {
     use Kind::*;
     let s = w.get(p);
@@ -1621,6 +1977,9 @@ pub fn open_block(e: &mut Entity, w: &mut World, p: BlockPos) -> bool {
         let mut m = Menu::table(kind);
         m.at = Some(p);
         open(e, w, m, text(title));
+        if !e.is_spectator() {
+            opened(e, s.kind());
+        }
         return true;
     }
     if s.kind() == EnderChestBlock {
@@ -1630,6 +1989,9 @@ pub fn open_block(e: &mut Entity, w: &mut World, p: BlockPos) -> bool {
             let mut m = Menu::new(id::GENERIC_9X3, slots, 0);
             m.at = Some(p);
             open(e, w, m, text("container.enderchest"));
+            if !e.is_spectator() {
+                opened(e, EnderChestBlock);
+            }
             theft(e, w);
             container::watch(w, p, e.id, true);
         }
@@ -1663,13 +2025,16 @@ pub fn open_block(e: &mut Entity, w: &mut World, p: BlockPos) -> bool {
         }
         let luck = e.attr(vs_data::ids::attribute::LUCK) as f32;
         for q in parts {
-            if let Some(name) = w.unpack(q, luck) {
+            if let Some(name) = w.unpack(q, luck, Some(e)) {
                 w.feat(e.id, Feat::Opened(name));
             }
         }
     }
     let n = w.holder_size(h);
     let double = matches!(h, Holder::Pair(..));
+    // A chest on a jukebox shows which disc comes next.
+    let playlist = kind == id::GENERIC_9X3 && s.kind() != BarrelBlock && w.get(p.rel(Dir::Down)).kind() == JukeboxBlock;
+    let kind = if playlist { id::JUKEBOX } else { kind };
     let mut m = Menu::holding(if double { id::GENERIC_9X6 } else { kind }, h, n);
     m.at = Some(p);
     let first = match h {
@@ -1680,12 +2045,44 @@ pub fn open_block(e: &mut Entity, w: &mut World, p: BlockPos) -> bool {
     let name = name.into_iter().flatten().find_map(|p| w.block_data(p)?.items()?.name.clone());
     open(e, w, m, name.unwrap_or_else(|| text(if double { "container.chestDouble" } else { title })));
     if !e.is_spectator() {
+        opened(e, s.kind());
         watch(w, h, e.id, true);
     }
     if matches!(s.kind(), ChestBlock | TrappedChestBlock | CopperChestBlock | WeatheringCopperChestBlock | BarrelBlock | ShulkerBoxBlock) {
         theft(e, w);
     }
     true
+}
+
+/// Counts looking into a block.
+fn opened(e: &mut Entity, b: Kind) {
+    use Kind::*;
+    use custom_stat::*;
+    let what = match b {
+        CraftingTableBlock => INTERACT_WITH_CRAFTING_TABLE,
+        AnvilBlock => INTERACT_WITH_ANVIL,
+        GrindstoneBlock => INTERACT_WITH_GRINDSTONE,
+        SmithingTableBlock => INTERACT_WITH_SMITHING_TABLE,
+        StonecutterBlock => INTERACT_WITH_STONECUTTER,
+        LoomBlock => INTERACT_WITH_LOOM,
+        BeaconBlock => INTERACT_WITH_BEACON,
+        CartographyTableBlock => INTERACT_WITH_CARTOGRAPHY_TABLE,
+        EnderChestBlock => OPEN_ENDERCHEST,
+        ChestBlock | CopperChestBlock | WeatheringCopperChestBlock => OPEN_CHEST,
+        TrappedChestBlock => TRIGGER_TRAPPED_CHEST,
+        BarrelBlock => OPEN_BARREL,
+        ShulkerBoxBlock => OPEN_SHULKER_BOX,
+        FurnaceBlock => INTERACT_WITH_FURNACE,
+        SmokerBlock => INTERACT_WITH_SMOKER,
+        BlastFurnaceBlock => INTERACT_WITH_BLAST_FURNACE,
+        DispenserBlock => INSPECT_DISPENSER,
+        DropperBlock => INSPECT_DROPPER,
+        HopperBlock => INSPECT_HOPPER,
+        BrewingStandBlock => INTERACT_WITH_BREWINGSTAND,
+        LecternBlock => INTERACT_WITH_LECTERN,
+        _ => return,
+    };
+    e.tick_off(what);
 }
 
 /// Piglins mind if they see somebody open one of these.
@@ -1929,9 +2326,21 @@ pub fn close(e: &mut Entity, w: &mut World, tell: bool) {
     back.push(own.carried.take());
     back.extend(own.own[..4].iter_mut().map(Stack::take));
     own.own[4] = Stack::EMPTY;
+    if w.heeds(On::Closed)
+        && let Some(m) = &e.p().menu
+    {
+        // What lay in a chest of a plugin goes back to that. Of others, plugins only see what lies there.
+        let slots = m.slots[..m.first()].iter().filter_map(|s| if let Slot::Own(n) | Slot::Out(n) = s { Some(*n as usize) } else { None });
+        let left: Vec<_> = if m.lent { (0..m.own.len()).collect() } else { slots.collect() };
+        let data = if left.is_empty() { Vec::new() } else { left.into_iter().map(|i| crate::paper::item(&m.own[i])).collect::<Vec<_>>().packed() };
+        let text = m.title.as_ref().map(|t| crate::snbt::show(t)).unwrap_or_default();
+        let ev = Event { screen: m.shown_name(), list: m.behind(w), data, text, ..crate::plugins::event(On::Closed) };
+        crate::plugins::tell(Some(e), w, ev);
+    }
     if let Some(mut m) = e.p().menu.take() {
         back.push(m.carried.take());
-        if m.kind != id::CRAFTER_3X3 {
+        let shown: Vec<_> = m.slots.iter().copied().zip(std::mem::take(&mut m.remote)).collect();
+        if m.kind != id::CRAFTER_3X3 && !m.lent {
             let outs: Vec<usize> = m.slots.iter().filter_map(|s| if let Slot::Out(o) | Slot::Shown(o) = s { Some(*o as usize) } else { None }).collect();
             back.extend(m.own.into_iter().enumerate().filter(|(i, _)| !outs.contains(i)).map(|(_, s)| s));
         }
@@ -1952,8 +2361,7 @@ pub fn close(e: &mut Entity, w: &mut World, tell: bool) {
             p.varint(m.id as i32);
             e.p().send(&p);
         }
-        // The client no longer knows for sure what its own slots hold.
-        e.p().own_menu.forget();
+        e.p().own_menu.knows_from(shown);
     }
     let alive = !e.is_dead() && !e.p().gone;
     for s in back.into_iter().filter(|s| !s.is_empty()) {
@@ -1968,7 +2376,7 @@ pub fn aside(p: &crate::player::Player) -> Vec<Stack> {
     l.extend_from_slice(&p.own_menu.own[..4]);
     if let Some(m) = &p.menu {
         l.push(m.carried.clone());
-        if m.kind != id::CRAFTER_3X3 {
+        if m.kind != id::CRAFTER_3X3 && !m.lent {
             let shown = |i: usize| m.slots.iter().any(|s| matches!(s, Slot::Out(o) | Slot::Shown(o) if *o as usize == i));
             l.extend(m.own.iter().enumerate().filter(|(i, s)| !s.is_empty() && !shown(*i)).map(|(_, s)| s.clone()));
         }
@@ -2054,6 +2462,20 @@ pub fn packet(e: &mut Entity, w: &mut World, kind: i32, r: &mut Reader) -> Resul
                 resend(e, w);
                 return Ok(());
             }
+            if w.heeds(On::Click) {
+                // The end of a drag says the least, but it is the part that moves something.
+                let seen = with(e, w, own, |c| {
+                    let there = c.m.id as i32 == menu && c.valid() && (input != 5 || button & 3 == 2);
+                    there.then(|| (c.m.shown_name(), c.m.behind(c.w), if (0..c.m.slots.len() as i32).contains(&slot) { crate::plugins::an_item(c.get(slot as usize)) } else { None }))
+                });
+                if let Some(Some((screen, list, item))) = seen {
+                    let ev = Event { screen, list, item, text: how(slot, button, input), number: slot.max(-1) as f64, ..crate::plugins::event(On::Click) };
+                    if !crate::plugins::allow(e, w, ev) {
+                        with(e, w, own, |c| c.m.drag = Drag::default());
+                        return Ok(());
+                    }
+                }
+            }
             with(e, w, own, |c| {
                 if c.m.id as i32 != menu || !c.valid() {
                     return;
@@ -2087,6 +2509,12 @@ pub fn packet(e: &mut Entity, w: &mut World, kind: i32, r: &mut Reader) -> Resul
         play_in::PLACE_RECIPE => {
             let (menu, shown, most) = (r.varint()?, r.varint()?, r.bool()?);
             let own = e.p().menu.is_none();
+            if rare::on(Rare::BookClick) && let Some(name) = crate::book::name_shown(&e.p().book, shown) {
+                let ev = Event { list: vec![name], number: most as i32 as f64, ..rare::some() };
+                if w.rare(Some(&mut *e), Rare::BookClick, ev).is_none() {
+                    return Ok(());
+                }
+            }
             if !e.is_spectator() && !e.is_dead() {
                 with(e, w, own, |c| {
                     if c.m.id as i32 == menu && c.valid() {
@@ -2108,14 +2536,18 @@ pub fn packet(e: &mut Entity, w: &mut World, kind: i32, r: &mut Reader) -> Resul
         play_in::RENAME_ITEM => {
             let name = r.str(32767)?.to_owned();
             with(e, w, false, |c| {
-                if c.m.kind == id::ANVIL && name.chars().count() <= 50 {
-                    c.m.name = Some(name.chars().filter(|c| *c >= ' ' && *c != '\u{7f}' && *c != '§').collect());
+                let name: String = name.chars().filter(|c| *c >= ' ' && *c != '\u{7f}' && *c != '§').collect();
+                if c.m.kind == id::ANVIL && name.encode_utf16().count() <= 50 {
+                    c.m.name = Some(name);
                     c.update();
                 }
             });
         }
         play_in::SELECT_TRADE => {
             let n = r.varint()?;
+            if !w.rare_ok(Some(&mut *e), Rare::PickTrade, |_, _| Event { number: n as f64, ..rare::some() }) {
+                return Ok(());
+            }
             with(e, w, false, |c| {
                 if c.m.kind == id::MERCHANT {
                     c.m.choice = n;
@@ -2133,6 +2565,16 @@ pub fn packet(e: &mut Entity, w: &mut World, kind: i32, r: &mut Reader) -> Resul
                 if !b.allows(primary, secondary) {
                     return;
                 }
+                let (mut primary, mut secondary) = (primary, secondary);
+                if rare::on(Rare::PickEffect) {
+                    let all = vs_data::data().entries("mob_effect");
+                    let name = |i: Option<u8>| i.map_or(String::new(), |i| all[i as usize].clone());
+                    let ev = Event { list: vec![name(primary), name(secondary)], ..rare::at(c.w, p) };
+                    let Some(ev) = c.ask(Rare::PickEffect, ev) else { return };
+                    let find = |i: usize| ev.list.get(i).and_then(|n| vs_data::data().entry("mob_effect", n.trim_start_matches("minecraft:"))).map(|n| n as u8);
+                    (primary, secondary) = (find(0), find(1));
+                }
+                let Some(b) = crate::blocks::beacon::of(c.w, p) else { return };
                 (b.primary, b.secondary) = (primary, secondary);
                 c.m.own[0].shrink(1);
                 c.w.sound(None, p, sound::BLOCK_BEACON_POWER_SELECT, 1.0, 1.0);
@@ -2162,7 +2604,8 @@ pub fn packet(e: &mut Entity, w: &mut World, kind: i32, r: &mut Reader) -> Resul
             if !e.creative() || s.count > s.max_stack() && !s.is_empty() {
                 return Ok(());
             }
-            if slot < 0 {
+            if slot < 0 && !crate::plugins::may_drop(e, w, &s) {
+            } else if slot < 0 {
                 e.drop_stack(w, s, false, true);
             } else if (1..=45).contains(&slot) {
                 with(e, w, true, |c| {
@@ -2177,7 +2620,7 @@ pub fn packet(e: &mut Entity, w: &mut World, kind: i32, r: &mut Reader) -> Resul
             let id = r.varint()?;
             crate::interact::pick_entity(e, w, id);
         }
-        play_in::EDIT_BOOK => crate::interact::book_written(e, r)?,
+        play_in::EDIT_BOOK => crate::interact::book_written(e, w, r)?,
         play_in::MOVE_VEHICLE => crate::entity::vehicle::moved(e, w, r)?,
         play_in::PADDLE_BOAT => {
             let (left, right) = (r.bool()?, r.bool()?);

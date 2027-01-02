@@ -11,7 +11,7 @@ use vs_world::world::{Env, World};
 
 #[test]
 fn chests() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../reference/26.3");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../reference/26.4.1");
     let Ok(text) = std::fs::read_to_string(root.join("oracle/loot.txt")) else {
         eprintln!("no recording; skipped");
         return;
@@ -30,7 +30,7 @@ fn chests() {
         if let Some(i) = w.block_entity(p).and_then(|e| e.data.items_mut()) {
             i.loot = Some((table.to_owned(), seed));
         }
-        w.unpack(p, 0.0);
+        w.unpack(p, 0.0, None);
         let mut have = String::new();
         let Some(Data::Items(items)) = w.block_data(p) else { panic!("no chest") };
         for (i, s) in items.slots.iter().enumerate().filter(|(_, s)| !s.is_empty()) {

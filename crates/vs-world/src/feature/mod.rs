@@ -7,7 +7,7 @@ pub(crate) mod end;
 mod land;
 mod nether;
 mod place;
-mod provider;
+pub mod provider;
 pub mod sculk;
 mod sea;
 mod small;
@@ -64,6 +64,7 @@ pub enum Feature {
     Geode(Box<cave::Geode>),
     Dungeon,
     Dripstone(Box<cave::Dripstone>),
+    Crevasse(Box<cave::Crevasse>),
     Drips(Box<cave::Drips>),
     Drip(Box<cave::Drip>),
     Roots(Box<cave::Roots>),
@@ -118,11 +119,10 @@ impl Files {
     /// The names of everything of one kind, in alphabetical order.
     pub fn names(&self, kind: &str) -> Result<Vec<String>, DataError> {
         fn walk(dir: &Path, before: &str, out: &mut Vec<String>) -> std::io::Result<()> {
-            for e in std::fs::read_dir(dir)? {
-                let e = e?;
-                let name = format!("{before}{}", e.file_name().to_string_lossy());
-                if e.file_type()?.is_dir() {
-                    walk(&e.path(), &format!("{name}/"), out)?;
+            for (path, folder) in vs_data::files::list(dir)? {
+                let name = format!("{before}{}", path.file_name().unwrap_or_default().to_string_lossy());
+                if folder {
+                    walk(&path, &format!("{name}/"), out)?;
                 } else if let Some(n) = name.strip_suffix(".json") {
                     out.push(n.to_owned());
                 }
@@ -193,7 +193,8 @@ impl Files {
             "multiface_growth" => Feature::Growth(Box::new(cave::Growth::read(j))),
             "geode" => Feature::Geode(Box::new(cave::Geode::read(self, j)?)),
             "monster_room" => Feature::Dungeon,
-            "large_dripstone" => Feature::Dripstone(Box::new(cave::Dripstone::read(j))),
+            "large_speleothem" => Feature::Dripstone(Box::new(cave::Dripstone::read(j))),
+            "crevasse" => Feature::Crevasse(Box::new(cave::Crevasse::read(self, j)?)),
             "speleothem_cluster" => Feature::Drips(Box::new(cave::Drips::read(j))),
             "speleothem" => Feature::Drip(Box::new(cave::Drip::read(j))),
             "root_system" => Feature::Roots(Box::new(cave::Roots::read(self, j)?)),
@@ -289,6 +290,7 @@ impl Feature {
             Feature::Geode(g) => g.place(w, r, p),
             Feature::Dungeon => cave::dungeon(w, r, p),
             Feature::Dripstone(d) => d.place(w, r, p),
+            Feature::Crevasse(c) => c.place(w, r, p),
             Feature::Drips(d) => d.place(w, r, p),
             Feature::Drip(d) => d.place(w, r, p),
             Feature::Roots(f) => f.place(w, r, p),

@@ -25,6 +25,23 @@ fn forgive(e: &mut Entity) {
     (m.target, m.hates, m.anger) = (None, None, 0);
 }
 
+/// `forgetCurrentTargetAndRefreshUniversalAnger`, also for its kind around it.
+pub fn hate_all(e: &mut Entity, w: &mut World, others: bool) {
+    let rage = |e: &mut Entity, now: i64| {
+        forgive(e);
+        e.m().anger = now + 400 + e.rng.next_int_bounded(391) as i64;
+    };
+    let now = w.env.game_time;
+    rage(e, now);
+    if others {
+        let (p, far) = (e.pos, e.attr(attr::FOLLOW_RANGE));
+        let area = inflate([p[0], p[1], p[2], p[0] + 1.0, p[1] + 1.0, p[2] + 1.0], [far, 10.0, far]);
+        for o in w.entities.find(&area, |o| o.kind == e.kind && o.id != e.id) {
+            w.with_entity(o, |_, o| rage(o, now));
+        }
+    }
+}
+
 /// `updatePersistentAnger`.
 fn remember(e: &mut Entity, w: &World, lasts: bool) {
     let now = w.env.game_time;
@@ -44,9 +61,14 @@ fn remember(e: &mut Entity, w: &World, lasts: bool) {
         let m = e.m();
         (m.hates, m.anger) = (Some(u), now + 400 + more);
     }
-    let fair = |t: &Entity| t.player().is_some_and(|p| !p.mode.invulnerable());
+    let fair = |t: &Entity| t.player().is_some_and(|p| !p.mode.invulnerable() && w.env.difficulty > 0);
     let over = hates.is_some() && e.m().anger <= now && !(lasts && now_at.is_some_and(fair));
-    let gone = hates.and_then(|u| w.entities.by_uuid(u)).and_then(|i| w.entities.get(i)).is_some_and(|t| t.player().is_some() && !fair(t));
+    let gone = hates.and_then(|u| w.entities.by_uuid(u)).and_then(|i| w.entities.get(i)).is_some_and(|t| {
+        // A player who died close by is forgiven, if the rules say so.
+        let d = sub(t.pos, e.pos);
+        let rests = t.is_dead() && w.env.rules.forgive_dead_players && d[0].abs() <= 33.0 && d[1].abs() <= 12.0 && d[2].abs() <= 33.0;
+        t.player().is_some() && (rests || !fair(t))
+    });
     if over || gone {
         forgive(e);
     }
@@ -113,7 +135,11 @@ fn call_others(e: &mut Entity, w: &mut World) {
     let area = inflate([p[0], p[1], p[2], p[0] + 1.0, p[1] + 1.0, p[2] + 1.0], [far, 10.0, far]);
     let idle = |o: &Entity| o.kind == entity::ZOMBIFIED_PIGLIN && o.id != e.id && mob::of(o).is_some_and(|m| m.target.is_none());
     for o in w.entities.find(&area, idle) {
-        w.with_entity(o, |w, o| set_target(o, w, Some(t)));
+        w.with_entity(o, |w, o| {
+            if !w.entities.get(t).is_some_and(|t| w.allied(o, t)) {
+                set_target(o, w, Some(t));
+            }
+        });
     }
 }
 
@@ -143,7 +169,7 @@ pub fn hurt_zombie(e: &mut Entity, w: &mut World, by: Harm, n: f32) -> bool {
         if watched {
             continue;
         }
-        let mut new = mob::make(w, e.kind, at, 0.0);
+        let mut new = mob::make(w, e.kind, at, e.rng.next_float() * 360.0);
         let b = new.aabb();
         let taken = w.entities.any(&b, |o| o.living.is_some() && !o.is_dead() && !o.is_spectator());
         if taken || !w.is_free(&b, Mover3::NOBODY, 0) || e.kind != entity::DROWNED && w.any_liquid(&b) {
@@ -159,6 +185,7 @@ pub fn hurt_zombie(e: &mut Entity, w: &mut World, by: Harm, n: f32) -> bool {
         less(&mut new);
         less(e);
         set_target(&mut new, w, Some(t));
+        new.why = "reinforcements";
         mob::enter(new, w);
         break;
     }
@@ -176,6 +203,7 @@ fn warp(e: &mut Entity, w: &mut World, to: V3) -> bool {
     if w.get(block_at(at).rel(Dir::Down)).is_water() {
         return false;
     }
+    let Some(at) = rare::hop(e, w, at) else { return false };
     let (old, from) = (e.pos, e.block());
     mob::go(e, at);
     e.event_all(w, 46);

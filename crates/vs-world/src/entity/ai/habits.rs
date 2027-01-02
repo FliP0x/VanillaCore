@@ -274,7 +274,7 @@ fn sneezed(e: &mut Entity, w: &mut World) {
     if w.env.rules.mob_drops {
         let case = Case { pos: e.block(), this: Some(e.describe(w)), ..Default::default() };
         for s in w.loot("gameplay/panda_sneeze", &case) {
-            w.spawn_item(e.pos, s);
+            w.let_fall(e, e.pos, s);
         }
     }
 }
@@ -322,12 +322,16 @@ pub fn panda_meets(t: &mut Entity, e: &mut Entity, w: &mut World, off: bool, fee
     }
     let it = e.p().inv.hand(off).clone();
     if !it.tag(ItemTag::PandaFood) {
-        return Did::Pass;
+        return if t.is_baby() { feed(t, e, w, off) } else { Did::Pass };
     }
     if t.m().target.is_some() {
         kept_mut(t).got_bamboo = true;
     }
-    if t.is_baby() || t.m().age == 0 && t.m().love <= 0 {
+    let grows = super::super::mob::can_grow(t);
+    if t.is_baby() && !grows {
+        return Did::Pass;
+    }
+    if grows || t.m().age == 0 && t.m().love <= 0 {
         return match feed(t, e, w, off) {
             Did::Done => Did::Told,
             d => d,
@@ -383,7 +387,7 @@ fn come_to(e: &mut Entity) {
 // ---- parrots ----
 
 /// What a parrot makes of the voices of other mobs.
-const IMITATED: [(u16, u16); 41] = [
+const IMITATED: [(u16, u16); 42] = [
     (entity::BLAZE, sound::ENTITY_PARROT_IMITATE_BLAZE),
     (entity::BOGGED, sound::ENTITY_PARROT_IMITATE_BOGGED),
     (entity::BREEZE, sound::ENTITY_PARROT_IMITATE_BREEZE),
@@ -395,6 +399,7 @@ const IMITATED: [(u16, u16); 41] = [
     (entity::ENDER_DRAGON, sound::ENTITY_PARROT_IMITATE_ENDER_DRAGON),
     (entity::ENDERMITE, sound::ENTITY_PARROT_IMITATE_ENDERMITE),
     (entity::EVOKER, sound::ENTITY_PARROT_IMITATE_EVOKER),
+    (entity::FROSTBITE, sound::ENTITY_PARROT_IMITATE_FROSTBITE),
     (entity::GHAST, sound::ENTITY_PARROT_IMITATE_GHAST),
     (entity::GUARDIAN, sound::ENTITY_PARROT_IMITATE_GUARDIAN),
     (entity::HOGLIN, sound::ENTITY_PARROT_IMITATE_HOGLIN),
@@ -432,15 +437,14 @@ fn imitate(e: &mut Entity, w: &mut World) -> bool {
     if e.is_dead() || w.random(2) != 0 {
         return false;
     }
-    let known = |k: u16| k == entity::HAPPY_GHAST || IMITATED.iter().any(|i| i.0 == k);
-    let near = w.entities.find(&grow(e.aabb(), 20.0), |o| known(o.kind) && o.id != e.id && !o.is_dead());
+    let known = |k: u16| IMITATED.iter().any(|i| i.0 == k);
+    let near = w.entities.find(&grow(e.aabb(), 20.0), |o| !o.flags.silent && known(o.kind) && o.id != e.id && !o.is_dead());
     if near.is_empty() {
         return false;
     }
     let n = w.random(near.len() as i32) as usize;
     let kind = w.entities.get(near[n]).map_or(0, |o| o.kind);
     let pitch = (w.rng.next_float() - w.rng.next_float()) * 0.2 + 1.0;
-    // Happy ghasts are imitated with silence.
     if let Some(s) = IMITATED.iter().find(|i| i.0 == kind) {
         e.sound_for_all(w, s.1, 0.7, pitch);
     }
@@ -566,7 +570,7 @@ pub(super) fn has_bitten(e: &mut Entity, w: &mut World) {
             e.sound(w, sound::ENTITY_PANDA_BITE, 1.0, 1.0);
         }
         entity::DOLPHIN => e.sound(w, sound::ENTITY_DOLPHIN_ATTACK, 1.0, 1.0),
-        entity::RABBIT if mob::of(e).is_some_and(|m| m.look == 99) => {
+        entity::RABBIT if mob::of(e).is_some_and(|m| m.look == mob::KILLER) => {
             let pitch = e.spread() * 0.2 + 1.0;
             e.sound(w, sound::ENTITY_RABBIT_ATTACK, 1.0, pitch);
         }
@@ -652,7 +656,7 @@ fn is_turtle_egg(w: &World, p: BlockPos) -> bool {
 fn trail(w: &World, id: i32) -> (Option<i32>, Option<i32>, bool) {
     let Some(e) = w.entities.get(id) else { return (None, None, false) };
     let k = kept(e);
-    (k.and_then(|k| k.head), k.and_then(|k| k.tail), mob::of(e).is_some_and(|m| m.leash.is_some()))
+    (k.and_then(|k| k.head), k.and_then(|k| k.tail), e.leash().is_some())
 }
 
 impl Turn<'_> {
@@ -666,6 +670,11 @@ impl Turn<'_> {
             (entity::FOX, Goal::LookAt { .. }) => fox_flags(e) & (fox::STUCK | fox::INTERESTED) == 0,
             (entity::FOX, Goal::Avoid { .. }) => !kept(e).is_some_and(|k| k.defends),
             (entity::DROWNED, Goal::Melee { .. }) => mob::of(e).and_then(|m| self.w.entities.get(m.target?)).is_some_and(|t| within_reach(t, self.w)),
+            (entity::RABBIT, Goal::Melee { .. } | Goal::Revenge { .. } | Goal::Nearest { .. }) => mob::of(e).is_some_and(|m| m.look == mob::KILLER),
+            (entity::HAPPY_GHAST, Goal::Panic { .. } | Goal::Tempt { .. }) => e.is_baby(),
+            (entity::FROG, Goal::Stroll { .. }) => !e.in_water(),
+            (entity::HAPPY_GHAST, Goal::Float) => glad::waits(e) == 0,
+            (entity::RABBIT, Goal::Avoid { .. }) => mob::of(e).is_some_and(|m| m.look != mob::KILLER),
             _ => true,
         }
     }
@@ -734,7 +743,7 @@ impl Turn<'_> {
             }
         }
         let look = more::heading(self.e, self.w).unwrap_or_else(|| self.e.look());
-        self.fly_ahead(look, true).or_else(|| self.fly_ahead(look, false))
+        self.fly_ahead(look, true, 8, 7).or_else(|| self.fly_ahead(look, false, 8, 4))
     }
 
     fn tree(&self) -> Option<V3> {
@@ -755,21 +764,31 @@ impl Turn<'_> {
     }
 
     /// `HoverRandomPos` and `AirAndWaterRandomPos`.
-    fn fly_ahead(&mut self, look: V3, low: bool) -> Option<V3> {
-        const WIDE: f64 = 8.0;
+    pub(super) fn fly_ahead(&mut self, look: V3, low: bool, wide: i32, high: i32) -> Option<V3> {
+        let wide = wide as f64;
+        let home = bound(self.e);
+        let strict = home.is_some_and(|h| near_bound(self.e, h, wide));
         let solid = |w: &World, p: BlockPos| !w.get(p).collision().is_empty();
         let middle = mth::atan2(look[2], look[0]) - FRAC_PI_2 as f64;
         let mut best: Option<(f32, BlockPos)> = None;
         for _ in 0..10 {
             let a = middle + ((2.0 * self.e.rng.next_float() - 1.0) * FRAC_PI_2) as f64;
-            let far = self.e.rng.next_double().sqrt() * WIDE * std::f32::consts::SQRT_2 as f64;
+            let far = self.e.rng.next_double().sqrt() * wide * std::f32::consts::SQRT_2 as f64;
             let (x, z) = (-far * a.sin(), far * a.cos());
-            if x.abs() > WIDE || z.abs() > WIDE {
+            if x.abs() > wide || z.abs() > wide {
                 continue;
             }
-            let y = if low { self.e.rng.next_int_bounded(15) - 7 } else { self.e.rng.next_int_bounded(9) - 6 };
-            let mut p = block_at(add(self.e.pos, [x.floor(), y as f64, z.floor()]));
-            if !self.w.inside(p.y) || !self.w.loaded(p) {
+            let y = self.e.rng.next_int_bounded(2 * high + 1) - high - if low { 0 } else { 2 };
+            let mut by = [x.floor(), y as f64, z.floor()];
+            if let Some((h, _)) = home {
+                // A little towards home.
+                for (a, h) in [(0, h.x), (2, h.z)] {
+                    let pull = self.e.rng.next_double() * wide / 2.0;
+                    by[a] += if self.e.pos[a] > h as f64 { -pull } else { pull };
+                }
+            }
+            let mut p = block_at(add(self.e.pos, by));
+            if !self.w.inside(p.y) || !self.w.loaded(p) || strict && !within_bound(self.e, p) {
                 continue;
             }
             if low && !if self.e.kind == entity::BEE { !self.w.get(p.rel(Dir::Down)).is_air() } else { solid(self.w, p) } {
@@ -971,7 +990,7 @@ impl Turn<'_> {
                 self.avenges(friend, m, range(self.e)) && !m.who.and_then(|t| self.w.entities.get(t)).is_some_and(|t| trusts(self.e, t))
             }
             GuardTrader => {
-                let trader = self.e.m().leash.filter(|l| self.w.entities.get(*l).is_some_and(|l| l.kind == entity::WANDERING_TRADER));
+                let trader = self.e.leash().filter(|l| self.w.entities.get(*l).is_some_and(|l| l.kind == entity::WANDERING_TRADER));
                 self.avenges(trader, m, f64::MAX)
             }
             Shoulder => {
@@ -992,7 +1011,7 @@ impl Turn<'_> {
                 found.is_some()
             }
             Caravan => {
-                if self.e.m().leash.is_some() || kept(self.e).is_some_and(|k| k.head.is_some()) {
+                if self.e.leash().is_some() || kept(self.e).is_some_and(|k| k.head.is_some()) {
                     return false;
                 }
                 let me = self.e.id;
@@ -1046,7 +1065,7 @@ impl Turn<'_> {
                 self.seek(m, 0, far, high, 0, Self::dry_land)
             }
             SwimUp { .. } => self.w.env.sky_darken() >= 4 && self.e.in_water() && self.e.pos[1] < (crate::climate::SEA_LEVEL - 2) as f64,
-            FindWater => self.e.on_ground && !self.w.get(self.e.block()).is_water(),
+            FindWater => self.e.on_ground && !self.w.get(self.e.block()).is_water_source(),
             Escort { boats } => {
                 m.who = self.captain(boats);
                 m.who.is_some()
@@ -1094,7 +1113,7 @@ impl Turn<'_> {
         let (who, at) = (l.attacker, l.attacked_at);
         let Some(t) = who.filter(|_| at != m.a) else { return false };
         (m.who, m.b) = (Some(t), at);
-        good_target(self.c, self.w, self.e, t, far, true)
+        good_target(self.c, self.w, self.e, t, far, true) && self.w.entities.get(t).is_some_and(|t| within_bound(self.e, t.block()))
     }
 
     pub(super) fn habit_goes_on(&mut self, h: Habit, m: &mut Memo) -> bool {
@@ -1214,7 +1233,7 @@ impl Turn<'_> {
                     for y in lo.y..=hi.y {
                         for x in lo.x..=hi.x {
                             let p = BlockPos::new(x, y, z);
-                            if self.w.get(p).is_water() {
+                            if self.w.get(p).is_water_source() {
                                 return self.c.go(p.corner(), 1.0);
                             }
                         }
@@ -1296,7 +1315,7 @@ impl Turn<'_> {
                 self.c.look_with(at, turn, tilt);
             }
             Shoulder => {
-                if m.b != 0 || self.e.has_bit(bit::RESTING) || self.e.m().leash.is_some() {
+                if m.b != 0 || self.e.has_bit(bit::RESTING) || self.e.leash().is_some() {
                     return;
                 }
                 let Some(o) = self.owner().filter(|o| self.w.entities.get(*o).is_some_and(|o| overlap(&o.aabb(), &self.e.aabb()))) else { return };
@@ -1307,7 +1326,7 @@ impl Turn<'_> {
                 }
             }
             FollowMob { speed, stop, .. } => {
-                let Some(t) = m.who.filter(|_| self.e.m().leash.is_none()) else { return };
+                let Some(t) = m.who.filter(|_| self.e.leash().is_none()) else { return };
                 let tilt = self.tilt();
                 self.watch(t, 10.0, tilt);
                 m.path -= 1;
@@ -1389,7 +1408,7 @@ impl Turn<'_> {
         }
         if m.c % 2 == 0 {
             self.e.vel[1] = -0.3;
-            if m.c % 6 == 0 {
+            if m.c % 6 == 0 && !self.e.flags.silent {
                 let pitch = 0.9 + self.e.rng.next_float() * 0.2;
                 self.w.sound_at(None, block_at(m.at).center(), sound::ENTITY_ZOMBIE_DESTROY_EGG, crate::update::Source::Hostile, 0.5, pitch);
             }
@@ -1401,8 +1420,10 @@ impl Turn<'_> {
                 let spread = [r(), r(), r()];
                 self.w.particles(particle::POOF, [mid[0], egg.y as f64, mid[2]], 1, spread, 0.15f32 as f64);
             }
-            let pitch = 0.9 + self.w.rng.next_float() * 0.2;
-            self.w.sound_at(None, egg.center(), sound::ENTITY_TURTLE_EGG_BREAK, crate::update::Source::Blocks, 0.7, pitch);
+            if !self.e.flags.silent {
+                let pitch = 0.9 + self.w.rng.next_float() * 0.2;
+                self.w.sound_at(None, egg.center(), sound::ENTITY_TURTLE_EGG_BREAK, crate::update::Source::Blocks, 0.7, pitch);
+            }
         }
         m.c += 1;
     }

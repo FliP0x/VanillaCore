@@ -15,10 +15,68 @@ enum Blocks {
     Direct(Box<[u64; 1024]>),
 }
 
+/// One biome for each block, as numbers in a palette. They take 1, 2, 4 or 8 bits.
 #[derive(Clone, Debug)]
 pub enum Biomes {
     Single(u8),
-    Mixed(Box<[u8; 64]>),
+    Mixed(Vec<u8>, Box<[u64]>),
+}
+
+impl Biomes {
+    pub fn new(at: impl Fn(usize) -> u8) -> Self {
+        let mut palette = vec![at(0)];
+        let mut last = 0;
+        let mut codes = [0u8; 4096];
+        for (i, c) in codes.iter_mut().enumerate() {
+            let b = at(i);
+            if palette[last] != b {
+                last = palette.iter().position(|p| *p == b).unwrap_or_else(|| {
+                    palette.push(b);
+                    palette.len() - 1
+                });
+            }
+            *c = last as u8;
+        }
+        let bits = match palette.len() {
+            1 => return Self::Single(palette[0]),
+            2 => 1,
+            3..=4 => 2,
+            5..=16 => 4,
+            _ => 8,
+        };
+        let words = codes.chunks_exact(64 / bits).map(|c| c.iter().rev().fold(0, |a, v| a << bits | *v as u64));
+        Self::Mixed(palette, words.collect())
+    }
+
+    /// The biomes that are in here.
+    pub fn all(&self) -> &[u8] {
+        match self {
+            Self::Single(b) => std::slice::from_ref(b),
+            Self::Mixed(p, _) => p,
+        }
+    }
+
+    #[inline]
+    pub fn at(&self, i: usize) -> u8 {
+        match self {
+            Self::Single(b) => *b,
+            Self::Mixed(p, d) => {
+                // 64 words for each bit.
+                let bits = d.len() / 64;
+                let per = 64 / bits;
+                p[(d[i / per] >> (i % per * bits)) as usize & ((1 << bits) - 1)]
+            }
+        }
+    }
+}
+
+impl From<&vs_gen::terrain::Fine> for Biomes {
+    fn from(f: &vs_gen::terrain::Fine) -> Self {
+        match f {
+            vs_gen::terrain::Fine::One(b) => Self::Single(*b),
+            vs_gen::terrain::Fine::Many(all) => Self::new(|i| all[i]),
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -211,14 +269,11 @@ impl Section {
     /// Biome at block coordinates within the section.
     #[inline]
     pub fn biome(&self, x: usize, y: usize, z: usize) -> u8 {
-        match &self.biomes {
-            Biomes::Single(b) => *b,
-            Biomes::Mixed(d) => d[(y >> 2) << 4 | (z >> 2) << 2 | x >> 2],
-        }
+        self.biomes.at(index(x, y, z))
     }
 
     /// Network form, as in `LevelChunkSection.write`.
-    pub fn write(&self, w: &mut Writer, biome_count: usize) {
+    pub fn write(&self, w: &mut Writer) {
         w.i16(self.non_air as i16).i16(self.fluids as i16);
         let words = |w: &mut Writer, d: &[u64]| {
             let at = w.0.len();
@@ -250,34 +305,10 @@ impl Section {
         }
         match &self.biomes {
             Biomes::Single(b) => _ = w.u8(0).varint(*b as i32),
-            Biomes::Mixed(d) => {
-                let mut p: Vec<u16> = Vec::new();
-                d.iter().for_each(|b| {
-                    if !p.contains(&(*b as u16)) {
-                        p.push(*b as u16)
-                    }
-                });
-                if p.len() == 1 {
-                    w.u8(0).varint(p[0] as i32);
-                    return;
-                }
-                let mut bits = usize::BITS as usize - (p.len() - 1).leading_zeros() as usize;
-                if bits <= 3 {
-                    w.u8(bits as u8);
-                    palette(w, &p);
-                } else {
-                    bits = usize::BITS as usize - (biome_count - 1).leading_zeros() as usize;
-                    p.clear();
-                    w.u8(bits as u8);
-                }
-                let per_word = 64 / bits;
-                for part in d.chunks(per_word) {
-                    let word = part.iter().enumerate().fold(0u64, |a, (i, b)| {
-                        let code = if p.is_empty() { *b as usize } else { p.iter().position(|v| *v == *b as u16).unwrap_or(0) };
-                        a | (code as u64) << (i * bits)
-                    });
-                    w.i64(word as i64);
-                }
+            Biomes::Mixed(p, d) => {
+                w.u8((d.len() / 64) as u8).varint(p.len() as i32);
+                p.iter().for_each(|b| _ = w.varint(*b as i32));
+                words(w, d);
             }
         }
     }

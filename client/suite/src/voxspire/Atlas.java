@@ -18,7 +18,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.zip.DeflaterOutputStream;
 import java.util.zip.InflaterInputStream;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 
 /** Everything seen so far in one world: squares of 512 by 512 blocks, for each dimension and each level of caves. */
@@ -34,7 +33,7 @@ final class Atlas {
     static final class Square {
         final int[] px = new int[SIZE * SIZE];
         final Identifier id;
-        private DynamicTexture texture;
+        private Picture texture;
         private CompletableFuture<int[]> file;
         private boolean changed, unsaved;
         private long used;
@@ -94,13 +93,8 @@ final class Atlas {
         if (s.changed && uploads < 3) {
             uploads++;
             s.changed = false;
-            if (s.texture == null) {
-                s.texture = new DynamicTexture(() -> "Voxspire Suite map", SIZE, SIZE, false);
-                Minecraft.getInstance().getTextureManager().register(s.id, s.texture);
-            }
-            NativeImage i = s.texture.getPixels();
-            for (int z = 0; z < SIZE; z++) for (int x = 0; x < SIZE; x++) i.setPixel(x, z, s.px[z * SIZE + x]);
-            s.texture.upload();
+            if (s.texture == null) s.texture = new Picture(s.id, SIZE);
+            s.texture.show(s.px);
         }
         return s.texture == null ? null : s;
     }
@@ -159,8 +153,7 @@ final class Atlas {
     }
 
     private static void drop(Square s) {
-        // This closes the texture, too.
-        if (s.texture != null) Minecraft.getInstance().getTextureManager().release(s.id);
+        if (s.texture != null) s.texture.close();
         s.texture = null;
     }
 

@@ -1,4 +1,4 @@
-//! Wire format of Minecraft 26.3: primitive values, NBT and packet framing.
+//! Wire format of Minecraft 26.4.1: primitive values, NBT and packet framing.
 
 mod buf;
 pub mod frame;

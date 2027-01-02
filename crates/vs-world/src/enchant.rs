@@ -36,7 +36,7 @@ pub fn get(id: u16) -> Option<&'static Enchantment> {
 }
 
 pub fn load(root: &Path) -> Result<(), DataError> {
-    let base = root.join("datagen/generated/data/minecraft/enchantment");
+    let base = root.join("datagen/generated/data");
     let names = data().entries("enchantment");
     let curses = data().tagged("enchantment", "curse");
     let ids = |registry: &str, j: &Json| -> Vec<u16> {
@@ -51,10 +51,11 @@ pub fn load(root: &Path) -> Result<(), DataError> {
             _ => Vec::new(),
         }
     };
-    let mut all = Vec::new();
+    let (mut all, mut own) = (Vec::new(), Vec::new());
     for (id, n) in names.iter().enumerate() {
-        let path = base.join(format!("{}.json", n.trim_start_matches("minecraft:")));
-        let text = std::fs::read(&path).map_err(|e| DataError::Io(path.display().to_string(), e))?;
+        let (space, n) = n.split_once(':').unwrap_or(("minecraft", n));
+        let path = base.join(space).join("enchantment").join(format!("{n}.json"));
+        let text = vs_data::files::read(&path).map_err(|e| DataError::Io(path.display().to_string(), e))?;
         let j: Json = serde_json::from_slice(&text).map_err(|e| DataError::Json(path.display().to_string(), e))?;
         let int = |j: &Json| j.as_i64().unwrap_or(0) as i32;
         let cost = |k: &str| (int(&j[k]["base"]), int(&j[k]["per_level_above_first"]));
@@ -64,6 +65,7 @@ pub fn load(root: &Path) -> Result<(), DataError> {
             set
         };
         let supported = items("supported_items");
+        own.push((space != "minecraft").then(|| j.clone()));
         all.push(Enchantment {
             weight: int(&j["weight"]),
             most: int(&j["max_level"]),
@@ -77,6 +79,7 @@ pub fn load(root: &Path) -> Result<(), DataError> {
         });
     }
     let _ = ALL.set(all);
+    crate::charms::load(own);
     let _ = TABLE.set(data().tagged("enchantment", "in_enchanting_table"));
     let _ = MOBS.set(data().tagged("enchantment", "on_mob_spawn_equipment"));
     Ok(())

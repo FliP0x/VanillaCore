@@ -464,7 +464,7 @@ mod tests {
 
     #[test]
     fn nothing_is_doubled() {
-        crate::load(std::path::Path::new("../../reference/26.3")).unwrap();
+        crate::load(std::path::Path::new("../../reference/26.4.1")).unwrap();
         // Twenty were stolen, twelve are left.
         let o = reckon(&[chest(vec![Stack::EMPTY], vec![s(5, 20)])], &[thief(vec![s(5, 5), s(6, 9), s(5, 7)])], false);
         assert_eq!((o.spots[0].after[0].count, sum(&o.sources[0].slots), sum(&o.missing)), (12, 9, 8));
@@ -480,7 +480,7 @@ mod tests {
 
     #[test]
     fn blocks_need_what_they_gave() {
-        crate::load(std::path::Path::new("../../reference/26.3")).unwrap();
+        crate::load(std::path::Path::new("../../reference/26.4.1")).unwrap();
         let wall = |x, token: Stack| Spot { at: BlockPos::new(x, 0, 0), block: true, joined: None, before: vec![], base: vec![], after: vec![], drops: vec![s(5, 1)], spilled: vec![], token };
         let o = reckon(&[wall(0, Stack::EMPTY), wall(1, Stack::EMPTY), wall(2, s(5, 1))], &[thief(vec![s(5, 1)])], false);
         assert_eq!((o.spots.len(), o.away, sum(&o.missing), sum(&o.sources[0].slots)), (2, 1, 1, 0));
@@ -492,7 +492,7 @@ mod tests {
 
     #[test]
     fn large_ones_are_quick() {
-        crate::load(std::path::Path::new("../../reference/26.3")).unwrap();
+        crate::load(std::path::Path::new("../../reference/26.4.1")).unwrap();
         let spots: Vec<Spot> = (0..20_000).map(|x| Spot { at: BlockPos::new(x, 0, 0), block: true, joined: None, before: vec![], base: vec![], after: vec![], drops: vec![s(5, 1)], spilled: vec![], token: s(7, 1) }).collect();
         let ground: Vec<Source> = (0..300).map(|_| thief(vec![s(5, 64)])).collect();
         let t = std::time::Instant::now();
@@ -505,7 +505,7 @@ mod tests {
 
     #[test]
     fn chests_and_boxes() {
-        crate::load(std::path::Path::new("../../reference/26.3")).unwrap();
+        crate::load(std::path::Path::new("../../reference/26.4.1")).unwrap();
         // Only what they put in since may be taken from their chest.
         let mut c = thief(vec![s(5, 64)]);
         c.allowed = Some(vec![s(5, 10)]);

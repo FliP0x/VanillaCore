@@ -4,7 +4,7 @@ use vs_data::{AIR, Blocks, StateId, Support, default_state, game};
 
 #[test]
 fn tables_match_the_reports() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../reference/26.3");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../reference/26.4.1");
     let d = game::load(&root).unwrap();
     let blocks = Blocks::load(&root.join("datagen/generated/reports")).unwrap();
     for id in 0..d.states.len() as u16 {
@@ -18,9 +18,7 @@ fn tables_match_the_reports() {
             let want = blocks.property(StateId(id), name).unwrap();
             assert_eq!(s.get(p), Some(v));
             assert_eq!(s.with(p, v), s);
-            if v >= 32 || matches!(p, Prop::Facing | Prop::Axis | Prop::Level) {
-                assert_eq!(game::value_name(p, v), want);
-            }
+            assert_eq!(b.value_name(p, v), want, "{} of {}", name, b.name);
         }
     }
     let stairs = default_state(block::OAK_STAIRS).with(Prop::Facing, val::EAST).with_bool(Prop::Waterlogged, true);

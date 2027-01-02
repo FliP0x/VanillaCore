@@ -4,7 +4,8 @@ use crate::item::{Stack, Value};
 use rustc_hash::FxHashMap;
 use serde_json::Value as Json;
 use std::path::Path;
-use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::{Arc, OnceLock, RwLock};
 use vs_data::ids::{ItemTag, POTION_NAMES, component, item};
 use vs_net::{Reader, Writer};
 use vs_data::{DataError, data};
@@ -14,6 +15,7 @@ type Choice = Vec<u16>;
 
 #[derive(Debug)]
 struct Shaped {
+    name: Arc<str>,
     width: usize,
     height: usize,
     cells: Vec<Option<Choice>>,
@@ -23,14 +25,15 @@ struct Shaped {
 #[derive(Debug)]
 enum Loose {
     /// Any order.
-    Shapeless(Vec<Choice>, Stack),
+    Shapeless(Arc<str>, Vec<Choice>, Stack),
     /// One item changes its kind but keeps its components, such as a dyed shulker box.
     /// If `adds`, several of the material make as many more of the result.
-    Transmute { input: Choice, material: Choice, result: Option<u16>, most: usize, adds: bool },
+    Transmute { name: Arc<str>, input: Choice, material: Choice, result: Option<u16>, most: usize, adds: bool },
 }
 
 #[derive(Clone, Debug)]
 pub struct Cooking {
+    pub name: Arc<str>,
     pub result: Stack,
     pub time: i32,
     pub experience: f32,
@@ -46,6 +49,7 @@ pub enum Oven {
 
 #[derive(Debug)]
 struct Smithing {
+    name: Arc<str>,
     template: Choice,
     base: Choice,
     addition: Choice,
@@ -91,7 +95,7 @@ struct Recipes {
     shaped: FxHashMap<u16, Vec<Shaped>>,
     loose: FxHashMap<u16, Vec<Loose>>,
     cooking: FxHashMap<(Oven, u16), Cooking>,
-    cutting: FxHashMap<u16, Vec<Stack>>,
+    cutting: FxHashMap<u16, Vec<(Arc<str>, Stack)>>,
     smithing: Vec<Smithing>,
     /// By reagent: bottle, potion inside, resulting bottle and potion.
     brewing: FxHashMap<u16, Vec<(u16, u16, Stack)>>,
@@ -99,6 +103,11 @@ struct Recipes {
     fuel: FxHashMap<String, i32>,
     /// Number of a music disc's song, its length in ticks and its comparator signal.
     songs: FxHashMap<String, (u16, i64, i32)>,
+    /// What stonecutters make, in the order clients are told, and whether data packs had a say in it.
+    cuts: Vec<(Arc<str>, Choice, Stack)>,
+    more_cuts: bool,
+    /// What may go into ovens and onto smithing tables because of data packs, by the names that clients know.
+    fits: FxHashMap<&'static str, Vec<u16>>,
 }
 
 static RECIPES: OnceLock<Recipes> = OnceLock::new();
@@ -118,37 +127,56 @@ pub fn choice(j: &Json) -> Choice {
     }
 }
 
-fn result(j: &Json) -> Stack {
+pub(crate) fn result(j: &Json) -> Stack {
+    if j["components"].is_object() && j["components"]["minecraft:suspicious_stew_effects"].is_null() && j["components"]["minecraft:potion_contents"].is_null()
+        && let vs_net::nbt::Nbt::Compound(c) = crate::told::json(j)
+    {
+        return Stack::read_nbt(&c);
+    }
     let id = choice(&j["id"]).first().copied().unwrap_or(0);
-    Stack::new(id, j["count"].as_i64().unwrap_or(1) as i32)
+    let mut s = Stack::new(id, j["count"].as_i64().unwrap_or(1) as i32);
+    if let Some(l) = j["components"]["minecraft:suspicious_stew_effects"].as_array() {
+        let mut w = vs_net::Writer::new();
+        w.varint(l.len() as i32);
+        for e in l {
+            let kind = data().entry("mob_effect", e["id"].as_str().unwrap_or_default().trim_start_matches("minecraft:")).unwrap_or(0);
+            w.varint(kind as i32).varint(e["duration"].as_i64().unwrap_or(160) as i32);
+        }
+        s.set(component::SUSPICIOUS_STEW_EFFECTS, Value::Raw(w.0.into()));
+    }
+    s
+}
+
+/// The suspicious stew that a flower makes.
+pub fn stew_of(flower: u16) -> Option<Stack> {
+    all().loose.get(&item::BOWL)?.iter().find_map(|r| match r {
+        Loose::Shapeless(_, parts, stew) if stew.is(item::SUSPICIOUS_STEW) && parts.iter().any(|p| p.contains(&flower)) => Some(stew.clone()),
+        _ => None,
+    }).filter(|_| flower != item::BOWL && !data().item_tag(vs_data::ids::ItemTag::Mushrooms, flower))
 }
 
 pub fn load(root: &Path) -> Result<(), DataError> {
     let base = root.join("datagen/generated/data/minecraft/recipe");
     let io = |e| DataError::Io(base.display().to_string(), e);
-    let mut files = Vec::new();
-    let mut folders = vec![base.clone()];
-    while let Some(dir) = folders.pop() {
-        for f in std::fs::read_dir(&dir).map_err(io)? {
-            let path = f.map_err(io)?.path();
-            if path.is_dir() { folders.push(path) } else { files.push(path) }
-        }
-    }
-    files.sort();
+    let _ = HOME.set(base.clone());
+    let mut files = vs_data::files::all(root, "recipe").map_err(io)?;
+    // Those of packs come after Mojang's.
+    files.sort_by(|a, b| (a.0.contains(':'), &a.0).cmp(&(b.0.contains(':'), &b.0)));
     let mut r = Recipes::default();
-    for f in files {
-        let name = f.display().to_string();
-        let json: Json = serde_json::from_slice(&std::fs::read(&f).map_err(io)?).map_err(|e| DataError::Json(name, e))?;
-        r.add(f.file_stem().unwrap_or_default().to_string_lossy().as_ref(), &json);
+    for (name, f) in files {
+        match serde_json::from_slice::<Json>(&vs_data::files::read(&f).map_err(io)?) {
+            Ok(json) => r.add(&name, &json),
+            Err(e) if name.contains(':') => crate::warning!("the recipe {name} cannot be read: {e}"),
+            Err(e) => return Err(DataError::Json(name, e)),
+        }
     }
     let read = |folder: &str| -> Result<Vec<(String, Json)>, DataError> {
         let dir = root.join("datagen/generated/data/minecraft").join(folder);
         let io = |e| DataError::Io(dir.display().to_string(), e);
         let mut out = Vec::new();
-        for f in std::fs::read_dir(&dir).map_err(io)? {
-            let path = f.map_err(io)?.path();
+        for (path, _) in vs_data::files::list(&dir).map_err(io)? {
             let name = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-            let json = serde_json::from_slice(&std::fs::read(&path).map_err(io)?).map_err(|e| DataError::Json(name.clone(), e))?;
+            let json = serde_json::from_slice(&vs_data::files::read(&path).map_err(io)?).map_err(|e| DataError::Json(name.clone(), e))?;
             out.push((name, json));
         }
         Ok(out)
@@ -169,6 +197,7 @@ pub fn load(root: &Path) -> Result<(), DataError> {
 
 impl Recipes {
     fn add(&mut self, name: &str, j: &Json) {
+        let called: Arc<str> = name.into();
         let kind = j["type"].as_str().unwrap_or_default().trim_start_matches("minecraft:");
         let oven = match kind {
             "smelting" => Some(Oven::Furnace),
@@ -179,14 +208,23 @@ impl Recipes {
         };
         if let Some(oven) = oven {
             let c = Cooking {
+                name: called,
                 result: result(&j["result"]),
                 time: j["cookingtime"].as_i64().unwrap_or(200) as i32,
                 experience: j["experience"].as_f64().unwrap_or(0.0) as f32,
             };
+            if name.contains(':') {
+                self.fits.entry(set_of(oven)).or_default().extend(choice(&j["ingredient"]));
+            }
             for i in choice(&j["ingredient"]) {
                 self.cooking.insert((oven, i), c.clone());
             }
             return;
+        }
+        if name.contains(':') && kind.starts_with("smithing") {
+            for (n, k) in FORGE.iter().zip(["template", "base", "addition"]) {
+                self.fits.entry(n).or_default().extend(choice(&j[k]));
+            }
         }
         match kind {
             "crafting_shaped" => {
@@ -201,7 +239,7 @@ impl Recipes {
                 // The rarest ingredient leaves the fewest recipes to compare.
                 let key = cells.iter().flatten().min_by_key(|c| c.len()).cloned().unwrap_or_default();
                 for k in key {
-                    let same = Shaped { width, height: rows.len(), cells: cells.clone(), result: result(&j["result"]) };
+                    let same = Shaped { name: called.clone(), width, height: rows.len(), cells: cells.clone(), result: result(&j["result"]) };
                     self.shaped.entry(k).or_default().push(same);
                 }
             }
@@ -210,7 +248,7 @@ impl Recipes {
                 self.plans.insert(name.to_owned(), Plan::new(parts.iter().cloned(), result(&j["result"]), parts.len() > 4));
                 let key = parts.iter().min_by_key(|c| c.len()).cloned().unwrap_or_default();
                 for k in key {
-                    self.loose.entry(k).or_default().push(Loose::Shapeless(parts.clone(), result(&j["result"])));
+                    self.loose.entry(k).or_default().push(Loose::Shapeless(called.clone(), parts.clone(), result(&j["result"])));
                 }
             }
             "crafting_transmute" => {
@@ -219,12 +257,14 @@ impl Recipes {
                 let adds = j["add_material_count_to_result"] == true;
                 for k in &material {
                     let result = choice(&j["result"]["id"]).first().copied();
-                    self.loose.entry(*k).or_default().push(Loose::Transmute { input: input.clone(), material: material.clone(), result, most, adds });
+                    self.loose.entry(*k).or_default().push(Loose::Transmute { name: called.clone(), input: input.clone(), material: material.clone(), result, most, adds });
                 }
             }
             "stonecutting" => {
+                self.more_cuts |= name.contains(':');
+                self.cuts.push((called.clone(), choice(&j["ingredient"]), result(&j["result"])));
                 for i in choice(&j["ingredient"]) {
-                    self.cutting.entry(i).or_default().push(result(&j["result"]));
+                    self.cutting.entry(i).or_default().push((called.clone(), result(&j["result"])));
                 }
             }
             "brewing" => {
@@ -245,6 +285,7 @@ impl Recipes {
                 }
             }
             "smithing_transform" => self.smithing.push(Smithing {
+                name: called,
                 template: choice(&j["template"]),
                 base: choice(&j["base"]),
                 addition: choice(&j["addition"]),
@@ -254,6 +295,7 @@ impl Recipes {
                 let name = j["pattern"].as_str().unwrap_or_default().trim_start_matches("minecraft:");
                 let Some(pattern) = data().entry("trim_pattern", name) else { return };
                 self.smithing.push(Smithing {
+                    name: called,
                     template: choice(&j["template"]),
                     base: choice(&j["base"]),
                     addition: choice(&j["addition"]),
@@ -269,22 +311,118 @@ pub fn plan(name: &str) -> Option<&'static Plan> {
     all().plans.get(name)
 }
 
-pub fn cooked(oven: Oven, item: u16) -> Option<&'static Cooking> {
-    all().cooking.get(&(oven, item))
+pub fn cooked(oven: Oven, s: &Stack) -> Option<&'static Cooking> {
+    if ANY.load(Relaxed)
+        && let Some(o) = extra().list.iter().find(|o| o.way == Way::Oven(oven) && o.cells[0].as_ref().is_some_and(|n| n.fits(s)))
+    {
+        return Some(&o.cooking);
+    }
+    all().cooking.get(&(oven, s.item)).filter(|c| !gone(&c.name))
 }
 
-pub fn smelted(item: u16) -> Option<&'static Stack> {
-    cooked(Oven::Furnace, item).map(|c| &c.result)
+pub fn smelted(s: &Stack) -> Option<&'static Stack> {
+    cooked(Oven::Furnace, s).map(|c| &c.result)
 }
 
-pub fn cut(item: u16) -> &'static [Stack] {
-    all().cutting.get(&item).map_or(&[], |v| v)
+/// Adds what packs and plugins bring to the recipes that clients are told: what may go into ovens and onto smithing tables, and
+/// what stonecutters make.
+pub fn tell(packet: &[u8]) -> Vec<u8> {
+    told(packet, false)
+}
+
+fn told(packet: &[u8], anew: bool) -> Vec<u8> {
+    let more = extra();
+    let mut sets: FxHashMap<&str, Vec<u16>> = all().fits.clone();
+    for o in &more.list {
+        let names: &[&'static str] = match &o.way {
+            Way::Oven(o) => &[set_of(*o)],
+            Way::Forge | Way::Trim(_) => &FORGE,
+            _ => continue,
+        };
+        for (n, c) in names.iter().zip(&o.cells) {
+            sets.entry(n).or_default().extend(c.iter().flat_map(|c| &c.items).map(|i| i.item));
+        }
+    }
+    let cuts = anew || all().more_cuts || !more.gone.is_empty() || more.list.iter().any(|o| o.way == Way::Cut);
+    if !cuts && sets.is_empty() {
+        return packet.to_vec();
+    }
+    let go = || -> vs_net::Result<Vec<u8>> {
+        let mut r = Reader::new(packet);
+        let mut w = Writer::new();
+        w.varint(r.varint()?);
+        let n = r.count(1000)?;
+        w.varint(n as i32);
+        for _ in 0..n {
+            let name = r.str(1000)?;
+            let mut items = Vec::new();
+            for _ in 0..r.count(1 << 16)? {
+                items.push(r.varint()?);
+            }
+            for i in sets.get(name.trim_start_matches("minecraft:")).into_iter().flatten().map(|i| *i as i32) {
+                if !items.contains(&i) {
+                    items.push(i);
+                }
+            }
+            w.str(name).varint(items.len() as i32);
+            items.iter().for_each(|i| _ = w.varint(*i));
+        }
+        if !cuts {
+            w.bytes(r.remaining());
+            return Ok(w.0);
+        }
+        let own = more.list.iter().filter(|o| o.way == Way::Cut).map(|o| (o.cells[0].iter().flat_map(|c| &c.items).map(|i| i.item).collect(), &o.cooking.result));
+        let list: Vec<(Choice, &Stack)> = all().cuts.iter().filter(|c| !more.gone.contains(&*c.0)).map(|c| (c.1.clone(), &c.2)).chain(own).collect();
+        w.varint(list.len() as i32);
+        for (from, to) in list {
+            w.varint(from.len() as i32 + 1);
+            from.iter().for_each(|i| _ = w.varint(*i as i32));
+            w.varint(data().entry("slot_display", "item_stack").unwrap_or(5) as i32);
+            crate::item::write_template(to, &mut w);
+        }
+        Ok(w.0)
+    };
+    go().unwrap_or_else(|_| packet.to_vec())
+}
+
+const FORGE: [&str; 3] = ["smithing_template", "smithing_base", "smithing_addition"];
+
+/// The name of the list of what may go into an oven.
+fn set_of(o: Oven) -> &'static str {
+    match o {
+        Oven::Furnace => "furnace_input",
+        Oven::Blast => "blast_furnace_input",
+        Oven::Smoker => "smoker_input",
+        Oven::Campfire => "campfire_input",
+    }
+}
+
+/// What a stonecutter makes of something, in the order the client shows it.
+pub fn cut(item: u16) -> Vec<&'static Stack> {
+    let mut out: Vec<_> = all().cutting.get(&item).into_iter().flatten().filter(|c| !gone(&c.0)).map(|c| &c.1).collect();
+    if ANY.load(Relaxed) {
+        out.extend(extra().list.iter().filter(|o| o.way == Way::Cut && o.cells[0].as_ref().is_some_and(|n| n.items.iter().any(|i| i.item == item))).map(|o| &o.cooking.result));
+    }
+    out
 }
 
 pub fn forged(template: &Stack, base: &Stack, addition: &Stack) -> Option<Stack> {
     let fits = |s: &Stack, c: &Choice| !s.is_empty() && c.contains(&s.item);
-    let r = all().smithing.iter().find(|r| fits(template, &r.template) && fits(base, &r.base) && fits(addition, &r.addition))?;
-    match r.makes {
+    if ANY.load(Relaxed)
+        && let Some(o) = extra().list.iter().find(|o| o.way == Way::Forge && o.cells.iter().zip([template, base, addition]).all(|(n, s)| n.as_ref().map_or(s.is_empty(), |n| n.fits(s))))
+    {
+        // What was on the old one stays, and what the new one brings along comes on top.
+        let mut out = base.turned_into(o.cooking.result.item);
+        out.count = o.cooking.result.count;
+        o.cooking.result.components().iter().for_each(|(k, v)| out.set(*k, v.clone()));
+        return Some(out);
+    }
+    let trims = |o: &&&'static Own| matches!(o.way, Way::Trim(_)) && o.cells.iter().zip([template, base, addition]).all(|(n, s)| n.as_ref().map_or(s.is_empty(), |n| n.fits(s)));
+    let makes = match ANY.load(Relaxed).then(extra).and_then(|e| e.list.iter().find(trims).map(|o| &o.way)) {
+        Some(Way::Trim(p)) => Forged::Trim(*p),
+        _ => all().smithing.iter().filter(|r| !gone(&r.name)).find(|r| fits(template, &r.template) && fits(base, &r.base) && fits(addition, &r.addition))?.makes,
+    };
+    match makes {
         Forged::Item(i) => Some(base.turned_into(i)),
         Forged::Trim(pattern) => {
             let trim = crate::item::trim(trim_material(addition)?, pattern);
@@ -306,6 +444,11 @@ fn trim_material(s: &Stack) -> Option<u16> {
 
 /// What a crafting grid of the given width makes.
 pub fn crafted(grid: &[Stack], width: usize) -> Option<Stack> {
+    named(grid, width).map(|r| r.1)
+}
+
+/// The same, with the name of the recipe if it has one.
+pub fn named(grid: &[Stack], width: usize) -> Option<(Option<Arc<str>>, Stack)> {
     let height = grid.len() / width;
     let used = |x: usize, y: usize| !grid[y * width + x].is_empty();
     let columns: Vec<_> = (0..width).filter(|x| (0..height).any(|y| used(*x, y))).collect();
@@ -316,8 +459,24 @@ pub fn crafted(grid: &[Stack], width: usize) -> Option<Stack> {
     let at = |x: usize, y: usize| &grid[(top + y) * width + left + x];
     let items: Vec<&Stack> = grid.iter().filter(|s| !s.is_empty()).collect();
 
+    if ANY.load(Relaxed) {
+        // The one that was added last comes first, as in Paper.
+        for o in extra().list.iter().rev() {
+            let fits = match o.way {
+                Way::Shaped if (o.width, o.height) == (w, h) => {
+                    let all = |mirrored: bool| (0..h).all(|y| (0..w).all(|x| o.cells[y * w + if mirrored { w - 1 - x } else { x }].as_ref().map_or(at(x, y).is_empty(), |n| n.fits(at(x, y)))));
+                    all(false) || all(true)
+                }
+                Way::Loose if o.cells.len() == items.len() => all_placed(&o.cells, &items, 0),
+                _ => false,
+            };
+            if fits {
+                return Some((Some(o.cooking.name.clone()), o.cooking.result.clone()));
+            }
+        }
+    }
     for s in &items {
-        for r in all().shaped.get(&s.item).into_iter().flatten().filter(|r| r.width == w && r.height == h) {
+        for r in all().shaped.get(&s.item).into_iter().flatten().filter(|r| r.width == w && r.height == h && !gone(&r.name)) {
             let fits = |mirrored: bool| {
                 (0..h).all(|y| {
                     (0..w).all(|x| {
@@ -328,15 +487,15 @@ pub fn crafted(grid: &[Stack], width: usize) -> Option<Stack> {
                 })
             };
             if fits(false) || fits(true) {
-                return Some(r.result.clone());
+                return Some((Some(r.name.clone()), r.result.clone()));
             }
         }
     }
     for s in &items {
         for r in all().loose.get(&s.item).into_iter().flatten() {
             match r {
-                Loose::Shapeless(parts, result) if parts.len() == items.len() && matches(parts, &items) => return Some(result.clone()),
-                Loose::Transmute { input, material, result, most, adds } if (2..=most + 1).contains(&items.len()) => {
+                Loose::Shapeless(name, parts, result) if parts.len() == items.len() && !gone(name) && matches(parts, &items) => return Some((Some(name.clone()), result.clone())),
+                Loose::Transmute { name, input, material, result, most, adds } if !gone(name) && (2..=most + 1).contains(&items.len()) => {
                     let Some(n) = items.iter().position(|i| input.contains(&i.item)) else { continue };
                     if items.iter().enumerate().any(|(i, m)| i != n && !material.contains(&m.item)) {
                         continue;
@@ -344,18 +503,18 @@ pub fn crafted(grid: &[Stack], width: usize) -> Option<Stack> {
                     let from = items[n];
                     if *adds {
                         // Maps without anything on them cannot be copied.
-                        return from.get(component::MAP_ID).map(|_| from.with_count(items.len() as i32));
+                        return from.get(component::MAP_ID).map(|_| (Some(name.clone()), from.with_count(items.len() as i32)));
                     }
                     // Without a new kind, or when nothing would change, the recipe is of no use.
                     if let Some(result) = result.filter(|r| *r != from.item) {
-                        return Some(from.turned_into(result));
+                        return Some((Some(name.clone()), from.turned_into(result)));
                     }
                 }
                 _ => {}
             }
         }
     }
-    dyed(&items).or_else(|| if (w, h) == (3, 3) { imbued(&items) } else { None }).or_else(|| special(grid, width))
+    dyed(&items).or_else(|| if (w, h) == (3, 3) { imbued(&items) } else { None }).or_else(|| special(grid, width)).map(|s| (None, s))
 }
 
 /// Dyes and the one other item among them.
@@ -676,10 +835,242 @@ pub fn song(name: &str) -> Option<(u16, i64, i32)> {
     all().songs.get(name).copied()
 }
 
-pub fn can_smelt(kind: Oven, item: u16) -> bool {
-    cooked(kind, item).is_some()
+pub fn can_smelt(kind: Oven, s: &Stack) -> bool {
+    cooked(kind, s).is_some()
 }
 
 pub fn can_forge(place: usize, s: &Stack) -> bool {
-    all().smithing.iter().any(|r| [&r.template, &r.base, &r.addition][place].contains(&s.item))
+    ANY.load(Relaxed) && extra().list.iter().any(|o| o.way == Way::Forge && o.cells[place].as_ref().is_some_and(|n| n.fits(s)))
+        || all().smithing.iter().any(|r| [&r.template, &r.base, &r.addition][place].contains(&s.item))
+}
+
+// ---- those of plugins ----
+
+/// Where Mojang's recipes are, for plugins that want to read them all.
+static HOME: OnceLock<std::path::PathBuf> = OnceLock::new();
+/// Whether a plugin has changed anything. Mostly none has, and then nothing below costs anything.
+static ANY: AtomicBool = AtomicBool::new(false);
+static EXTRA: RwLock<Option<Arc<Extra>>> = RwLock::new(None);
+
+#[derive(Clone, Default)]
+struct Extra {
+    /// They stay for as long as the server runs, because the rest of the game holds on to recipes without counting.
+    list: Vec<&'static Own>,
+    gone: rustc_hash::FxHashSet<String>,
+}
+
+#[derive(Debug, PartialEq)]
+enum Way {
+    Shaped,
+    Loose,
+    Oven(Oven),
+    Forge,
+    /// Puts this pattern on armor.
+    Trim(u16),
+    Cut,
+}
+
+#[derive(Debug)]
+struct Own {
+    way: Way,
+    width: usize,
+    height: usize,
+    cells: Vec<Option<Need>>,
+    /// The name, the result, and time and experience for ovens.
+    cooking: Cooking,
+}
+
+#[derive(Debug)]
+struct Need {
+    items: Vec<Stack>,
+    /// Whether everything about the item counts, and not just its kind.
+    exact: bool,
+}
+
+impl Need {
+    fn fits(&self, s: &Stack) -> bool {
+        !s.is_empty() && self.items.iter().any(|i| if self.exact { i.same(s) } else { i.item == s.item })
+    }
+}
+
+fn all_placed(cells: &[Option<Need>], items: &[&Stack], taken: u16) -> bool {
+    let Some((first, rest)) = cells.split_first() else { return true };
+    (0..items.len()).any(|i| taken >> i & 1 == 0 && first.as_ref().is_some_and(|n| n.fits(items[i])) && all_placed(rest, items, taken | 1 << i))
+}
+
+fn extra() -> Arc<Extra> {
+    EXTRA.read().unwrap_or_else(|e| e.into_inner()).clone().unwrap_or_default()
+}
+
+fn gone(name: &str) -> bool {
+    ANY.load(Relaxed) && extra().gone.contains(name)
+}
+
+fn change(f: impl FnOnce(&mut Extra)) {
+    let mut now = EXTRA.write().unwrap_or_else(|e| e.into_inner());
+    let mut new = now.as_deref().cloned().unwrap_or_default();
+    f(&mut new);
+    ANY.store(!new.list.is_empty() || !new.gone.is_empty(), Relaxed);
+    *now = Some(Arc::new(new));
+}
+
+/// Adds the recipe of a plugin. One of the same name is replaced.
+pub fn add(c: &vs_net::nbt::Compound) -> Result<(), String> {
+    let name = c.str("key").ok_or("a recipe needs a name")?;
+    let result = c.compound("result").map_or(Stack::EMPTY, Stack::read_nbt);
+    let way = match c.str("way").unwrap_or_default() {
+        "trim" => Way::Trim(data().entry("trim_pattern", c.str("pattern").unwrap_or_default().trim_start_matches("minecraft:")).ok_or("there is no such pattern")?),
+        _ if result.is_empty() => return Err("a recipe needs a result".into()),
+        "shaped" => Way::Shaped,
+        "loose" => Way::Loose,
+        "smelting" => Way::Oven(Oven::Furnace),
+        "blasting" => Way::Oven(Oven::Blast),
+        "smoking" => Way::Oven(Oven::Smoker),
+        "campfire" => Way::Oven(Oven::Campfire),
+        "forge" => Way::Forge,
+        "cut" => Way::Cut,
+        o => return Err(format!("there are no recipes of the kind {o}")),
+    };
+    let cells: Vec<_> = c
+        .list("cells")
+        .iter()
+        .map(|n| {
+            let n = n.as_compound()?;
+            let items: Vec<Stack> = n.list("items").iter().filter_map(|i| i.as_compound()).map(Stack::read_nbt).collect();
+            (!items.is_empty()).then(|| Need { items, exact: n.int("exact") == Some(1) })
+        })
+        .collect();
+    let (width, height) = (c.int("width").unwrap_or(1) as usize, c.int("height").unwrap_or(1) as usize);
+    let right = match way {
+        Way::Shaped => width * height == cells.len() && (1..=9).contains(&cells.len()),
+        Way::Loose => (1..=9).contains(&cells.len()),
+        Way::Oven(_) | Way::Cut => cells.len() == 1,
+        Way::Forge | Way::Trim(_) => cells.len() == 3,
+    };
+    if !right {
+        return Err("the recipe has the wrong size".into());
+    }
+    let cooking = Cooking { name: name.into(), result, time: c.int("time").unwrap_or(200).max(1) as i32, experience: c.float("xp").unwrap_or(0.0) as f32 };
+    {
+        crate::book::add(crate::book::New {
+            name,
+            place: match way {
+                Way::Oven(Oven::Furnace) => 1,
+                Way::Oven(Oven::Blast) => 2,
+                Way::Oven(Oven::Smoker) => 3,
+                Way::Oven(_) | Way::Forge | Way::Trim(_) | Way::Cut => 4,
+                _ => 0,
+            },
+            size: if way == Way::Shaped { (width, height) } else { (0, 0) },
+            cells: cells.iter().map(|c| c.as_ref().map(|n| (n.items.clone(), n.exact))).collect(),
+            result: cooking.result.clone(),
+            group: c.str("group").unwrap_or_default(),
+            category: c.str("category").unwrap_or_default(),
+            time: cooking.time,
+            experience: cooking.experience,
+            quiet: false,
+        });
+    }
+    let own: &'static Own = Box::leak(Box::new(Own { way, width, height, cells, cooking }));
+    change(|e| {
+        e.list.retain(|o| &*o.cooking.name != name);
+        e.list.push(own);
+    });
+    Ok(())
+}
+
+/// Takes a recipe away: one of a plugin, or one of Mojang's until the server stops.
+pub fn remove(name: &str) {
+    change(|e| {
+        let before = e.list.len();
+        e.list.retain(|o| &*o.cooking.name != name);
+        crate::book::forget(name);
+        if e.list.len() == before {
+            e.gone.insert(name.trim_start_matches("minecraft:").to_owned());
+        }
+    });
+}
+
+/// Everything as Mojang made it again, or nothing left at all.
+pub fn reset(empty: bool) {
+    change(|e| {
+        *e = Extra::default();
+        if empty {
+            e.gone = written().into_iter().map(|w| w.0).collect();
+        }
+    });
+}
+
+/// Mojang's recipes as they are written, with their names.
+pub fn written() -> Vec<(String, Arc<[u8]>)> {
+    let Some(base) = HOME.get() else { return Vec::new() };
+    let mut out = Vec::new();
+    let mut folders = vec![base.clone()];
+    while let Some(dir) = folders.pop() {
+        for (path, folder) in vs_data::files::list(&dir).unwrap_or_default() {
+            if folder {
+                folders.push(path);
+            } else if let Ok(d) = vs_data::files::read(&path) {
+                out.push((path.file_stem().unwrap_or_default().to_string_lossy().into_owned(), d));
+            }
+        }
+    }
+    out.sort_by(|a, b| a.0.cmp(&b.0));
+    out
+}
+
+#[test]
+fn recipes_of_plugins() {
+    crate::load(std::path::Path::new("../../reference/26.4.1")).unwrap();
+    let s = |n: &str| Stack::new(data().item_id(n).unwrap(), 1);
+    let cell = |n: &str| Compound::new().with("items", vec![Nbt::from(crate::told::nbt(&s(n)))]);
+    use vs_net::nbt::{Compound, Nbt};
+    let c = Compound::new().with("key", "test:a").with("way", "loose").with("cells", vec![Nbt::from(cell("bedrock")), Nbt::from(cell("barrier"))]).with("result", crate::told::nbt(&s("elytra")));
+    add(&c).unwrap();
+    let grid = [s("barrier"), Stack::EMPTY, Stack::EMPTY, s("bedrock")];
+    assert_eq!(crafted(&grid, 2).map(|r| r.item), data().item_id("elytra"));
+    remove("test:a");
+    assert!(crafted(&grid, 2).is_none());
+    let (stone, before) = (data().item_id("stone").unwrap(), cut(data().item_id("stone").unwrap()).len());
+    add(&Compound::new().with("key", "test:b").with("way", "cut").with("cells", vec![Nbt::from(cell("stone"))]).with("result", crate::told::nbt(&s("elytra")))).unwrap();
+    assert_eq!((cut(stone).len(), cut(stone).last().map(|s| s.item)), (before + 1, data().item_id("elytra")));
+    // A trim that a plugin puts in the place of Mojang's.
+    let on = || forged(&s("vex_armor_trim_smithing_template"), &s("iron_helmet"), &s("gold_ingot"));
+    let theirs = on().unwrap();
+    remove("minecraft:vex_armor_trim_smithing_template_smithing_trim");
+    assert!(on().is_none());
+    let three = vec![Nbt::from(cell("vex_armor_trim_smithing_template")), Nbt::from(cell("iron_helmet")), Nbt::from(cell("gold_ingot"))];
+    add(&Compound::new().with("key", "minecraft:vex_armor_trim_smithing_template_smithing_trim").with("way", "trim").with("pattern", "minecraft:vex").with("cells", three)).unwrap();
+    assert!(on().unwrap().same(&theirs));
+    reset(false);
+}
+
+/// What stonecutters make has to come in the order in which Mojang's server tells it, or a click makes something else.
+#[test]
+fn cuts_in_order() {
+    crate::load(std::path::Path::new("../../reference/26.4.1")).unwrap();
+    let all = std::fs::read("../../reference/26.4.1/gamedata/packets.bin").unwrap();
+    let (mut rest, mut packets) = (&all[..], Vec::new());
+    while let Some((n, tail)) = rest.split_first_chunk::<4>() {
+        let (p, tail) = tail.split_at(u32::from_be_bytes(*n) as usize);
+        packets.push(p);
+        rest = tail;
+    }
+    // Only how a kind of item is written may differ: as a list instead of a tag.
+    let results = |p: &[u8]| {
+        let mut r = Reader::new(p);
+        r.varint().unwrap();
+        for _ in 0..r.count(1000).unwrap() {
+            r.str(1000).unwrap();
+            for _ in 0..r.count(1 << 16).unwrap() {
+                r.varint().unwrap();
+            }
+        }
+        let n = r.count(1 << 20).unwrap();
+        (n, r.remaining().to_vec())
+    };
+    let (theirs, ours) = (results(packets[2]), results(&told(packets[2], true)));
+    assert_eq!(theirs.0, ours.0);
+    let at = theirs.1.iter().zip(&ours.1).position(|(a, b)| a != b);
+    assert_eq!(at, None, "{:?} {:?}", at.map(|i| &theirs.1[i.saturating_sub(12)..i + 12]), at.map(|i| &ours.1[i.saturating_sub(12)..i + 12]));
 }
